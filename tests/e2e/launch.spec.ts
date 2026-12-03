@@ -9,7 +9,15 @@ test('launches one secure window', async () => {
   const app = await electron.launch({ args: [mainEntry] })
   try {
     const page = await app.firstWindow()
+    const consoleErrors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
     await page.waitForLoadState('domcontentloaded')
+
+    // Proves the bundled script ran under the production CSP.
+    await expect(page.locator('#root > main')).toBeAttached()
     expect(await page.title()).toBe(APP_NAME)
     expect(app.windows()).toHaveLength(1)
 
@@ -43,6 +51,11 @@ test('launches one secure window', async () => {
     const info = await page.evaluate(() => window.api.getAppInfo())
     expect(info.appName).toBe(APP_NAME)
     expect(['win32', 'darwin', 'linux']).toContain(info.platform)
+
+    // Every permission request is denied until a slice needs one (e.g. MIDI input).
+    expect(await page.evaluate(() => Notification.requestPermission())).toBe('denied')
+
+    expect(consoleErrors).toEqual([])
   } finally {
     await app.close()
   }

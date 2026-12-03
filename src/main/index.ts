@@ -1,8 +1,8 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, session } from 'electron'
 import { join } from 'path'
-import { pathToFileURL } from 'url'
 import { APP_ID, APP_NAME } from '@shared/constants'
 import { IPC_CHANNELS, type AppInfo, type AppPlatform } from '@shared/ipc'
+import { isOwnAppUrl } from './navigation'
 
 const rendererIndexFile = join(__dirname, '../renderer/index.html')
 const devServerUrl = !app.isPackaged ? process.env['ELECTRON_RENDERER_URL'] : undefined
@@ -13,12 +13,15 @@ function appPlatform(): AppPlatform {
   throw new Error(`Unsupported platform: ${platform}`)
 }
 
-function isOwnAppUrl(url: string): boolean {
-  if (devServerUrl) return new URL(url).origin === new URL(devServerUrl).origin
-  const target = new URL(url)
-  return (
-    target.protocol === 'file:' && target.pathname === pathToFileURL(rendererIndexFile).pathname
-  )
+const appLocation = { indexFile: rendererIndexFile, devServerUrl }
+
+// Deny every permission request (camera, notifications, MIDI, ...) until a slice
+// needs one; MIDI keyboard input will allow 'midi' explicitly.
+function denyAllPermissions(): void {
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => {
+    callback(false)
+  })
+  session.defaultSession.setPermissionCheckHandler(() => false)
 }
 
 function createWindow(): void {
@@ -43,7 +46,7 @@ function createWindow(): void {
   // The app never opens other windows or leaves its own page.
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!isOwnAppUrl(url)) event.preventDefault()
+    if (!isOwnAppUrl(url, appLocation)) event.preventDefault()
   })
 
   if (devServerUrl) {
@@ -64,6 +67,7 @@ function registerIpcHandlers(): void {
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
 
 void app.whenReady().then(() => {
+  denyAllPermissions()
   registerIpcHandlers()
   createWindow()
 
