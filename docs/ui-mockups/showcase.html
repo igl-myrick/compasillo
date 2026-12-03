@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Showcase</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary: #1d1d1f;
+      --bg-secondary: #2d2d2f;
+      --bg-tertiary: #3d3d3f;
+      --border: #424245;
+      --text-primary: #f5f5f7;
+      --text-secondary: #86868b;
+      --text-tertiary: #636366;
+      --accent: #0a84ff;
+    }
+    html { background: var(--bg-primary); }
+    body {
+      font-family: Manrope, system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 2rem;
+    }
+    h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+    h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--text-secondary); margin-bottom: 1.5rem; }
+    .fontnote { color: var(--text-tertiary); font-size: 0.8rem; margin: -1rem 0 1.5rem; }
+  </style>
+</head>
+<body>
+<style>
+  .sc { font-family:Manrope, system-ui; }
+  .g2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .frame { position:relative; aspect-ratio:16/9; border-radius:8px; overflow:hidden; border:1px solid #263055; }
+  .frame svg { position:absolute; inset:0; width:100%; height:100%; }
+  .cap { font:600 12px Manrope, system-ui; color:#8a93b8; margin:0 0 6px; }
+  .desc { font:13px/1.45 Manrope, system-ui; color:#8a93b8; margin:6px 0 0; }
+  .tcard { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#eef1ff; text-align:center; }
+  .tcard .t { font-size:30px; font-weight:800; letter-spacing:-.015em; }
+  .tcard .r { width:44px; height:2px; background:#45d3c4; margin:12px 0; border-radius:1px; }
+  .tcard .c { font-size:14px; color:#aab3d6; font-weight:500; }
+  .ctrl { position:absolute; left:50%; bottom:58px; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:7px 12px; border-radius:12px; background:rgba(14,19,40,.82); border:1px solid rgba(80,95,160,.5); backdrop-filter:blur(6px); color:#dfe5ff; font:600 11px Manrope, system-ui; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  .ctrl .ic { width:24px; height:24px; border-radius:6px; display:flex; align-items:center; justify-content:center; background:#1a2346; }
+  .ctrl .ic.play { background:#45d3c4; color:#06201d; }
+  .ctrl .track { width:150px; height:4px; border-radius:2px; background:#2c3766; position:relative; }
+  .ctrl .track i { position:absolute; left:0; top:0; bottom:0; width:38%; background:#45d3c4; border-radius:2px; }
+  .ctrl .track b { position:absolute; left:38%; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:#fff; }
+  .exit { position:absolute; top:10px; left:10px; font:600 11px Manrope, system-ui; color:#dfe5ff; padding:4px 9px; border-radius:7px; background:rgba(14,19,40,.82); border:1px solid rgba(80,95,160,.5); }
+  .fs { position:absolute; top:10px; right:10px; font:600 11px Manrope, system-ui; color:#dfe5ff; padding:4px 9px; border-radius:7px; background:rgba(14,19,40,.82); border:1px solid rgba(80,95,160,.5); }
+  .bgs { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; }
+  .bgs .sw { aspect-ratio:16/10; border-radius:8px; border:1px solid #263055; position:relative; }
+  .bgs .sw span { position:absolute; left:8px; bottom:6px; font:600 11px Manrope, system-ui; color:#dfe5ff; }
+</style>
+
+<div class="sc">
+<h2>Showcase</h2>
+<p class="subtitle">Four moments in a recording, in Manrope, with ♩ ♯ ♭ drawn as vectors. All are 16:9 frames as a viewer would see them.</p>
+<p class="fontnote">Shown in system fonts; the app bundles Manrope.</p>
+
+<div class="g2">
+  <div>
+    <div class="cap">1 · Title card (when turned on)</div>
+    <div class="frame"><svg id="f1"></svg>
+      <div class="tcard"><div class="t">Greensleeves</div><div class="r"></div><div class="c">Traditional</div><div class="c" style="margin-top:3px; font-size:12.5px; color:#8a93b8">arranged by Sam Rivera</div></div>
+    </div>
+    <p class="desc">Centered on the Showcase background, with only the filled-in fields. It holds for a few seconds, fades out, and the one-screen lead-in starts. The keyboard is already visible, so the cut to the piece is seamless.</p>
+  </div>
+  <div>
+    <div class="cap">2 · Playing: note names + key glow on, controls hidden</div>
+    <div class="frame"><svg id="f2"></svg></div>
+    <p class="desc">Names sit inside each note near its leading edge, in a dark tint of the note's color. They're hidden on notes too short to fit them. Key glow is a soft bloom rising from each pressed key in the hand's color. The cursor is hidden too.</p>
+  </div>
+  <div>
+    <div class="cap">3 · Mouse moved: controls fade in</div>
+    <div class="frame"><svg id="f3"></svg>
+      <div class="exit">‹ Editor</div><div class="fs">⛶ Full screen</div>
+      <div class="ctrl"><span class="ic">⏮</span><span class="ic play">❚❚</span><span>0:41</span><span class="track"><i></i><b></b></span><span>1:48</span></div>
+    </div>
+    <p class="desc">Moving the mouse shows a floating bar (restart, play/pause, seek) plus Editor and Full screen in the corners. Everything fades out after 2 s without movement, and again the moment playback resumes. Space, Home and Esc work with no controls showing.</p>
+  </div>
+  <div>
+    <div class="cap">4 · Ending hold</div>
+    <div class="frame"><svg id="f4"></svg></div>
+    <p class="desc">After the last note ends, the empty screen holds for 2 s with the keyboard unlit, so creators have a clean tail to trim. Then playback stops, and the controls appear only when the mouse moves.</p>
+  </div>
+</div>
+
+<h3 style="margin-top:26px">Background presets</h3>
+<p class="subtitle">Midnight is the default. The others are quiet enough to keep notes the brightest thing on screen. Picked in the Look drawer.</p>
+<div class="bgs">
+  <div class="sw" style="background:linear-gradient(#0b1020,#16204a)"><span>Midnight</span></div>
+  <div class="sw" style="background:#10162e"><span>Solid</span></div>
+  <div class="sw" style="background:linear-gradient(#120c22,#2a1846)"><span>Dusk</span></div>
+  <div class="sw" style="background:linear-gradient(#061417,#0c2f33)"><span>Deep sea</span></div>
+  <div class="sw" style="background:linear-gradient(#140d0b,#2d1a14)"><span>Ember</span></div>
+</div>
+</div>
+
+<script>
+(function () {
+  const W = 640, H = 360, KB = 58, KBTOP = H - KB;
+  const LOW = 36, HIGH = 96;
+  const isBlack = p => [1, 3, 6, 8, 10].includes(p % 12);
+  const whites = []; for (let p = LOW; p <= HIGH; p++) if (!isBlack(p)) whites.push(p);
+  const ww = W / whites.length, bw = ww * .6;
+  const kx = p => isBlack(p) ? { x: whites.indexOf(p + 1) * ww - bw / 2, w: bw } : { x: whites.indexOf(p) * ww, w: ww };
+  const col = { R: '#45d3c4', L: '#f4a259' }, ink = { R: '#0a3a35', L: '#4a2606' };
+  const names = { 48: 'C', 55: 'G', 52: 'E', 60: 'C', 64: 'E', 67: 'G', 71: 'B', 72: 'C', 69: 'A', 66: 'F#', 63: 'Eb', 74: 'D', 76: 'E', 79: 'G', 43: 'G', 50: 'D' };
+  const PPB = 46;
+  const notes = [[48, -0.6, 2, 'L'], [55, -0.6, 2, 'L'], [64, -0.2, 0.9, 'R'], [72, -0.2, 0.9, 'R'], [67, 0.9, 0.5, 'R'], [71, 1.4, 0.4, 'R'],
+                 [69, 1.9, 1.1, 'R'], [43, 1.5, 2, 'L'], [50, 1.5, 2, 'L'], [66, 3.1, 0.6, 'R'], [63, 3.8, 1.2, 'R'], [74, 3.8, 1.2, 'R'], [52, 4.0, 2, 'L'], [79, 5.2, 0.5, 'R']];
+
+  // ♯ and ♭ drawn as small vector paths, the way the app would
+  const sharp = (x, y, c) => `<g stroke="${c}" stroke-width="1.1" stroke-linecap="round"><line x1="${x + 1.5}" y1="${y - 8}" x2="${x + 1.5}" y2="${y + 1}"/><line x1="${x + 4.5}" y1="${y - 9}" x2="${x + 4.5}" y2="${y}"/></g>
+      <g stroke="${c}" stroke-width="1.6" stroke-linecap="round"><line x1="${x}" y1="${y - 4.5}" x2="${x + 6}" y2="${y - 5.8}"/><line x1="${x}" y1="${y - 1.5}" x2="${x + 6}" y2="${y - 2.8}"/></g>`;
+  const flat = (x, y, c) => `<line x1="${x}" y1="${y - 10}" x2="${x}" y2="${y}" stroke="${c}" stroke-width="1.1" stroke-linecap="round"/>
+      <path d="M${x} ${y} C ${x + 6} ${y - 3}, ${x + 6} ${y - 7}, ${x} ${y - 5}" fill="none" stroke="${c}" stroke-width="1.5"/>`;
+
+  function frame(id, opts) {
+    let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>
+      <linearGradient id="bg${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#16204a"/></linearGradient>
+      <linearGradient id="sh${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <radialGradient id="glR${id}" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#45d3c4" stop-opacity=".75"/><stop offset="1" stop-color="#45d3c4" stop-opacity="0"/></radialGradient>
+      <radialGradient id="glL${id}" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="#f4a259" stop-opacity=".75"/><stop offset="1" stop-color="#f4a259" stop-opacity="0"/></radialGradient></defs>
+      <rect width="${W}" height="${H}" fill="url(#bg${id})"/>`;
+    whites.forEach((p, i) => { if (p % 12 === 0 || p % 12 === 5) s += `<line x1="${i * ww}" x2="${i * ww}" y1="0" y2="${KBTOP}" stroke="rgba(160,180,255,.07)"/>`; });
+    const lit = {};
+    if (opts.notes) notes.forEach(([p, st, d, h]) => {
+      const k = kx(p), yB = Math.min(KBTOP, KBTOP - st * PPB), yT = KBTOP - (st + d) * PPB;
+      if (yB <= 0) return;
+      const on = st <= 0 && st + d > 0; if (on) lit[p] = h;
+      const x = k.x + 1, w = k.w - 2, hh = yB - yT - 1;
+      s += `<rect x="${x}" y="${yT}" width="${w}" height="${hh}" rx="${k.w * .22}" fill="${col[h]}"/><rect x="${x}" y="${yT}" width="${w}" height="${hh}" rx="${k.w * .22}" fill="url(#sh${id})"/>`;
+      if (opts.names && hh > 16 && names[p]) {
+        const n = names[p], cx = x + w / 2, by = yB - 5;
+        const letter = n[0], acc = n[1];
+        const lx = acc ? cx - 3.5 : cx;
+        s += `<text x="${lx}" y="${by}" fill="${ink[h]}" font-size="${Math.min(10, w * .7)}" font-weight="800" text-anchor="middle" font-family="Manrope, system-ui">${letter}</text>`;
+        if (acc === '#') s += sharp(cx + 0.5, by, ink[h]);
+        if (acc === 'b') s += flat(cx + 2, by, ink[h]);
+      }
+    });
+    if (opts.glow) Object.entries(lit).forEach(([p, h]) => { const k = kx(+p); s += `<rect x="${k.x - 14}" y="${KBTOP - 70}" width="${k.w + 28}" height="72" fill="url(#gl${h}${id})"/>`; });
+    s += `<rect x="0" y="${KBTOP}" width="${W}" height="${KB}" fill="#2a3360"/><rect x="0" y="${KBTOP}" width="${W}" height="2" fill="#45d3c4" opacity=".0"/>`;
+    whites.forEach((p, i) => s += `<rect x="${i * ww + .4}" y="${KBTOP + 3}" width="${ww - .8}" height="${KB - 3}" rx="1.5" fill="${lit[p] ? col[lit[p]] : '#e8ebf3'}"/>`);
+    for (let p = LOW; p <= HIGH; p++) if (isBlack(p)) { const k = kx(p); s += `<rect x="${k.x}" y="${KBTOP + 3}" width="${k.w}" height="${KB * .6}" rx="1.5" fill="${lit[p] ? col[lit[p]] : '#0f1426'}"/>`; }
+    document.getElementById(id).outerHTML = s + '</svg>';
+  }
+  frame('f1', {});
+  frame('f2', { notes: true, names: true, glow: true });
+  frame('f3', { notes: true });
+  frame('f4', {});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meter Editor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary: #1d1d1f;
+      --bg-secondary: #2d2d2f;
+      --bg-tertiary: #3d3d3f;
+      --border: #424245;
+      --text-primary: #f5f5f7;
+      --text-secondary: #86868b;
+      --text-tertiary: #636366;
+      --accent: #0a84ff;
+    }
+    html { background: var(--bg-primary); }
+    body {
+      font-family: Manrope, system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 2rem;
+    }
+    h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+    h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--text-secondary); margin-bottom: 1.5rem; }
+    .fontnote { color: var(--text-tertiary); font-size: 0.8rem; margin: -1rem 0 1.5rem; }
+  </style>
+</head>
+<body>
+<style>
+  .scr { width:980px; transform-origin:0 0; border:1px solid #263055; border-radius:8px; overflow:hidden; font:13px/1.35 system-ui, sans-serif; color:#dfe5ff; background:rgba(5,8,18,.9); display:flex; gap:40px; justify-content:center; padding:20px 10px; }
+  .btn { padding:4px 9px; border-radius:6px; background:#1a2346; border:1px solid #2c3766; color:#dfe5ff; white-space:nowrap; display:inline-block; }
+  .btn.primary { background:#45d3c4; color:#06201d; border-color:#45d3c4; font-weight:600; }
+  .btn.danger { color:#ff8a8a; border-color:#5a2f3c; background:transparent; }
+  .muted { color:#8a93b8; }
+  .dlg { width:360px; background:#121933; border:1px solid #2c3766; border-radius:10px; box-shadow:0 14px 36px rgba(0,0,0,.6); align-self:flex-start; }
+  .dlg h4 { margin:0; padding:10px 14px; border-bottom:1px solid #263055; font-size:13.5px; display:flex; justify-content:space-between; }
+  .pad { padding:16px 14px; display:flex; flex-direction:column; gap:14px; align-items:center; }
+  .foot { display:flex; gap:8px; padding:10px 14px; border-top:1px solid #263055; }
+  .lbl { font-size:10.5px; text-transform:uppercase; letter-spacing:.07em; color:#8a93b8; }
+  .sig { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .sig .bar { width:100%; height:3px; background:#dfe5ff; border-radius:2px; }
+  .box { min-width:70px; text-align:center; padding:4px 10px; border-radius:8px; background:#0b1020; border:1px solid #2c3766; font-size:24px; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .box.focus { border-color:#45d3c4; box-shadow:0 0 0 2px rgba(69,211,196,.25); }
+  .box .p { color:#8a93b8; font-weight:400; font-size:20px; padding:0 1px; }
+  .caret { display:inline-block; width:2px; height:22px; background:#45d3c4; vertical-align:middle; margin-left:2px; }
+  .denoms { display:flex; gap:4px; }
+  .denoms span { width:30px; text-align:center; padding:3px 0; border-radius:7px; font-size:18px; font-weight:700; color:#8a93b8; border:1px solid transparent; }
+  .denoms span.on { color:#dfe5ff; background:#0b1020; border-color:#45d3c4; }
+  .grid { display:grid; grid-template-columns:repeat(3, auto); gap:5px; }
+  .mini { display:inline-flex; flex-direction:column; align-items:center; font-weight:700; font-size:13px; line-height:1; padding:4px 7px; border-radius:6px; background:#1a2346; border:1px solid #2c3766; }
+  .mini hr { width:100%; border:none; border-top:1.5px solid currentColor; margin:2px 0; opacity:.7; }
+  .flat { font-size:12px; padding:4px 0; width:38px; text-align:center; border-radius:6px; background:#1a2346; border:1px solid #2c3766; font-variant-numeric:tabular-nums; }
+  .seg { display:flex; } .seg span { padding:4px 12px; background:#1a2346; border:1px solid #2c3766; font-size:12px; }
+  .seg span:first-child { border-radius:6px 0 0 6px; } .seg span:last-child { border-radius:0 6px 6px 0; }
+  .seg span.on { background:#45d3c4; color:#06201d; border-color:#45d3c4; font-weight:600; }
+  .hint { font-size:11.5px; color:#8a93b8; text-align:center; }
+  .cap { color:#8a93b8; font-size:12px; text-align:center; margin-bottom:8px; }
+</style>
+
+<h2>Meter editor</h2>
+<p class="subtitle">A dialog opened from the marker popup. The signature is typed on the left (a single number, or beat groups such as 2+2+3); common meters are listed on the right with plain labels, 2 per row.</p>
+<p class="fontnote">Shown in system fonts; the app bundles Manrope.</p>
+
+<div class="scr">
+  <div data-variant="two"></div>
+</div>
+
+<script>
+(function () {
+  const commons = [[2,4],[3,4],[4,4],[2,2],[6,8],[9,8],[12,8],[5,8],[7,8]];
+  const dialog = half => `
+    <div class="dlg" style="width:${half ? 460 : 360}px">
+      <h4><span>Meter at measure 9</span><span class="muted">✕</span></h4>
+      <div style="display:flex">
+        <div class="pad" style="flex:1; border-right:1px solid #263055">
+          <div class="seg"><span>Number</span><span class="on">Group</span></div>
+          <div class="sig">
+            <div class="box focus">2<span class="p">+</span>2<span class="p">+</span>3<span class="caret"></span></div>
+            <div class="bar"></div>
+            <div class="denoms"><span>2</span><span>4</span><span class="on">8</span><span>16</span></div>
+          </div>
+          <div class="hint">= 7 · one digit per group</div>
+        </div>
+        <div class="pad" style="${half ? 'flex:1' : 'width:130px'}">
+          <div class="lbl">Common</div>
+          <div class="grid" style="grid-template-columns:repeat(${half ? 3 : 2}, auto); gap:${half ? 7 : 6}px">${commons.map(([n, d]) =>
+              `<span class="flat" style="width:${half ? 44 : 42}px">${n}/${d}</span>`).join('')}</div>
+        </div>
+      </div>
+      <div class="foot"><span class="btn danger">Remove</span><span style="flex:1"></span><span class="btn">Cancel</span><span class="btn primary">Apply</span></div>
+    </div>`;
+  document.querySelectorAll('[data-variant]').forEach(el => { el.innerHTML = dialog(el.dataset.variant === 'half'); });
+
+  const fit = () => document.querySelectorAll('.scr').forEach(ed => {
+    let wrap = ed.parentElement;
+    if (!wrap.classList.contains('fitwrap')) {
+      wrap = document.createElement('div'); wrap.className = 'fitwrap';
+      wrap.style.cssText = 'width:100%;overflow:hidden;position:relative';
+      ed.parentElement.insertBefore(wrap, ed); wrap.appendChild(ed);
+    }
+    const k = Math.min(1, wrap.clientWidth / 980);
+    ed.style.transform = `scale(${k})`;
+    wrap.style.height = (ed.offsetHeight * k) + 'px';
+  });
+  fit(); addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>

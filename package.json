@@ -1,0 +1,47 @@
+{
+  "name": "compasillo",
+  "productName": "Compasillo",
+  "version": "0.1.0",
+  "description": "Write piano arrangements in a falling-notes editor and export MIDI.",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "main": "./out/main/index.js",
+  "scripts": {
+    "postinstall": "install-electron",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "lint": "node -e \"process.exit(0)\"",
+    "format": "node -e \"process.exit(0)\"",
+    "test": "node -e \"process.exit(0)\"",
+    "test:e2e": "node -e \"process.exit(0)\"",
+    "package": "node -e \"process.exit(0)\""
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "electron": "44.7.2",
+    "electron-builder": "26.15.3",
+    "electron-vite": "6.0.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "prettier": "3.9.10",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.4"
+  },
+  "packageManager": "pnpm@12.25.1",
+  "dependencies": {
+    "@tonejs/midi": "2.0.28",
+    "immer": "11.2.14",
+    "spessasynth_lib": "4.4.12",
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

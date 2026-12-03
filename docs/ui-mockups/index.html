@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI mockups</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary: #1d1d1f;
+      --bg-secondary: #2d2d2f;
+      --bg-tertiary: #3d3d3f;
+      --border: #424245;
+      --text-primary: #f5f5f7;
+      --text-secondary: #86868b;
+      --text-tertiary: #636366;
+      --accent: #0a84ff;
+    }
+    html { background: var(--bg-primary); }
+    body {
+      font-family: Manrope, system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 2rem;
+    }
+    h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+    h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--text-secondary); margin-bottom: 1.5rem; }
+    .fontnote { color: var(--text-tertiary); font-size: 0.8rem; margin: -1rem 0 1.5rem; }
+    .list { list-style: none; display: flex; flex-direction: column; gap: 0.75rem; max-width: 760px; }
+    .list li { display: flex; flex-direction: column; padding: 0.75rem 1rem; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px; }
+    .list a { color: #45d3c4; font-weight: 600; text-decoration: none; }
+    .list a:hover { text-decoration: underline; }
+    .list span { color: var(--text-secondary); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+<h2>UI mockups</h2>
+<p class="subtitle">Standalone reference pages for the design spec. Each opens offline.</p>
+<ul class="list">
+  <li><a href="start-and-new-project.html">Start screen and new-project dialog</a><span>Centered start screen with recent files, and the New arrangement dialog with its defaults.</span></li>
+  <li><a href="editor.html">Editor</a><span>Editor layout: slim top and bottom bars, floating selection strip, icon rail with a drawer over the canvas.</span></li>
+  <li><a href="editor-states.html">Editor states</a><span>Hover, selection, box select, insertion point, playhead, drag conflicts and the hand side-bar cue.</span></li>
+  <li><a href="look-drawer.html">Look drawer</a><span>Hand colors, color picker and Showcase settings in the drawer opened from the right rail.</span></li>
+  <li><a href="markers.html">Measure markers</a><span>Add tabs on downbeat lines and inline change labels, in falling-notes and piano-roll views.</span></li>
+  <li><a href="marker-editors.html">Marker editors</a><span>The marker popup plus the tempo and key editors, anchored to their downbeat line.</span></li>
+  <li><a href="meter-editor.html">Meter editor</a><span>Meter dialog with typed signature or beat groups and common meters 2 per row.</span></li>
+  <li><a href="showcase.html">Showcase</a><span>Title card, playback, controls and ending hold as 16:9 frames, plus background presets.</span></li>
+</ul>
+</body>
+</html>

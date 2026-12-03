@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Marker Editors</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary: #1d1d1f;
+      --bg-secondary: #2d2d2f;
+      --bg-tertiary: #3d3d3f;
+      --border: #424245;
+      --text-primary: #f5f5f7;
+      --text-secondary: #86868b;
+      --text-tertiary: #636366;
+      --accent: #0a84ff;
+    }
+    html { background: var(--bg-primary); }
+    body {
+      font-family: Manrope, system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 2rem;
+    }
+    h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+    h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--text-secondary); margin-bottom: 1.5rem; }
+    .fontnote { color: var(--text-tertiary); font-size: 0.8rem; margin: -1rem 0 1.5rem; }
+  </style>
+</head>
+<body>
+<style>
+  .page { width:980px; transform-origin:0 0; font:13px/1.35 system-ui, sans-serif; color:#dfe5ff; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; align-items:start; }
+  .stage { height:440px; border:1px solid #263055; border-radius:8px; background:linear-gradient(#0b1020,#16204a); position:relative; overflow:hidden; }
+  .line { position:absolute; left:0; right:0; height:1px; background:rgba(200,210,255,.32); }
+  .tab { position:absolute; left:0; width:22px; height:6px; background:#45d3c4; clip-path:polygon(0 0,100% 0,82% 100%,0 100%); }
+  .lbl { position:absolute; left:0; right:0; text-align:center; color:rgba(223,229,255,.55); font-size:12px; }
+  .pop { position:absolute; left:28px; background:#121933; border:1px solid #2c3766; border-radius:10px; box-shadow:0 14px 36px rgba(0,0,0,.6); width:256px; }
+  .pop h4 { margin:0; padding:9px 12px; border-bottom:1px solid #263055; font-size:12.5px; display:flex; }
+  .pop h4 span { margin-left:auto; color:#8a93b8; font-weight:400; }
+  .it { display:flex; align-items:center; gap:8px; padding:7px 12px; font-size:12.5px; }
+  .it.ex { background:#1a2346; }
+  .it .v { font-weight:600; }
+  .it .m { color:#8a93b8; margin-left:auto; font-size:12px; }
+  .ic { width:22px; height:22px; border-radius:5px; display:flex; align-items:center; justify-content:center; color:#8a93b8; border:1px solid #2c3766; font-size:11px; }
+  .ft { padding:9px 12px; border-top:1px solid #263055; display:flex; gap:8px; justify-content:flex-end; align-items:center; }
+  .btn { padding:5px 12px; border-radius:6px; background:#1a2346; border:1px solid #2c3766; font-size:12.5px; }
+  .btn.p { background:#45d3c4; color:#06201d; border-color:#45d3c4; font-weight:600; }
+  .btn.d { color:#ff5d6c; border-color:transparent; background:transparent; padding-left:0; margin-right:auto; }
+  .big { display:flex; align-items:center; justify-content:center; gap:8px; padding:16px 12px 6px; }
+  .big .q { font-size:30px; }
+  .big .in { font-size:28px; font-weight:700; width:96px; text-align:center; padding:4px 0; border:1px solid #45d3c4; border-radius:8px; background:#0b1020; font-variant-numeric:tabular-nums; }
+  .step { display:flex; flex-direction:column; gap:3px; }
+  .step span { width:24px; height:18px; border-radius:4px; border:1px solid #2c3766; background:#1a2346; display:flex; align-items:center; justify-content:center; font-size:11px; color:#8a93b8; }
+  .hint { text-align:center; color:#8a93b8; font-size:11.5px; padding:0 12px 10px; }
+  .segm { display:flex; border:1px solid #2c3766; border-radius:6px; overflow:hidden; font-size:12px; margin:10px 12px 8px; }
+  .segm span { flex:1; text-align:center; padding:5px 0; color:#8a93b8; } .segm span.on { background:#1a2346; color:#dfe5ff; font-weight:600; }
+  .keys { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; padding:0 12px 8px; }
+  .keys div { padding:6px 0 4px; border-radius:6px; border:1px solid #2c3766; background:#0f1530; text-align:center; font-weight:600; font-size:13px; }
+  .keys div small { display:block; color:#8a93b8; font-weight:400; font-size:10px; margin-top:1px; }
+  .keys div.on { border-color:#45d3c4; background:#123236; }
+  .scale { margin:2px 12px 10px; padding:7px 10px; border-radius:6px; background:#0b1020; border:1px solid #263055; font-size:12px; color:#8a93b8; }
+  .scale b { color:#dfe5ff; letter-spacing:.04em; }
+  .cap { font-size:12.5px; line-height:1.45; color:#8a93b8; margin-top:8px; }
+  .cap b { color:#dfe5ff; font-weight:600; }
+  h4.t { margin:0 0 8px; font-size:13px; }
+</style>
+
+<h2>Marker popup, tempo editor, key editor</h2>
+<p class="subtitle">All three open anchored to the downbeat line they belong to, over the grid. The meter editor stays a dialog (it needs more room); it opens from the same popup.</p>
+<p class="fontnote">Shown in system fonts; the app bundles Manrope.</p>
+
+<div class="page" id="page"><div class="grid3">
+  <div><h4 class="t">1 · Tab popup on a line that already has changes</h4>
+    <div class="stage">
+      <div class="line" style="top:90px"></div><div class="tab" style="top:91px; opacity:1"></div>
+      <div class="lbl" style="top:82px"><span style="background:#0d1328; padding:0 8px">♩=88, 3/4</span></div>
+      <div class="pop" style="top:104px">
+        <h4>Measure 9</h4>
+        <div class="it ex">Tempo <span class="v">♩ = 88</span><span class="m"></span><span class="ic">✎</span><span class="ic">✕</span></div>
+        <div class="it ex">Meter <span class="v">3/4</span><span class="m"></span><span class="ic">✎</span><span class="ic">✕</span></div>
+        <div class="it">+ Key change</div>
+      </div>
+    </div>
+    <p class="cap">Changes already on this line are listed first, highlighted, with <b>edit</b> and <b>remove</b>. What isn't here yet shows as <b>+ Add</b> with the current value. Remove is one undo step, no confirmation. On measure 1 the remove buttons are absent. Clicking the label itself opens this same popup.</p>
+  </div>
+
+  <div><h4 class="t">2 · Tempo editor</h4>
+    <div class="stage">
+      <div class="line" style="top:90px"></div><div class="tab" style="top:91px"></div>
+      <div class="pop" style="top:104px">
+        <h4>Tempo · measure 9<span>✕</span></h4>
+        <div class="big"><span class="q">♩</span><span class="q" style="font-size:22px">=</span><span class="in">88</span><span class="step"><span>▲</span><span>▼</span></span></div>
+        <div style="display:flex; justify-content:center; padding:8px 12px 12px"><span class="btn" style="padding:7px 26px">Tap</span></div>
+        <div class="ft"><span class="btn d">Remove</span><span class="btn">Cancel</span><span class="btn p">Apply</span></div>
+      </div>
+    </div>
+    <p class="cap">The number is selected on open, so you just type and press <b>Enter</b>. ▲▼ and the arrow keys step by 1 (Shift: by 10). <b>Tap</b> sets the tempo from the average of your last few taps, for when you know the feel but not the number. In compound meters like 6/8 a line under the number adds "♩. = 58.67" so it reads the way the music is counted; the stored value is still quarter notes (§4). A mid-measure tempo notch opens the same editor, titled "measure 5, beat 2½".</p>
+  </div>
+
+  <div><h4 class="t">3 · Key editor</h4>
+    <div class="stage">
+      <div class="line" style="top:40px"></div><div class="tab" style="top:41px"></div>
+      <div class="pop" style="top:54px; width:268px">
+        <h4>Key · measure 9<span>✕</span></h4>
+        <div class="segm"><span class="on">Major</span><span>Minor</span></div>
+        <div class="keys">
+          <div class="on">C<small>–</small></div><div>G<small>1♯</small></div><div>D<small>2♯</small></div><div>A<small>3♯</small></div>
+          <div>E<small>4♯</small></div><div>B<small>5♯</small></div><div>F♯<small>6♯</small></div><div>G♭<small>6♭</small></div>
+          <div>D♭<small>5♭</small></div><div>A♭<small>4♭</small></div><div>E♭<small>3♭</small></div><div>B♭<small>2♭</small></div>
+          <div>F<small>1♭</small></div>
+        </div>
+        <div class="ft"><span class="btn d">Remove</span><span class="btn">Cancel</span><span class="btn p">Apply</span></div>
+      </div>
+    </div>
+    <p class="cap">Thirteen keys in circle-of-fifths order, each with its sharps or flats. F♯ and G♭ are both offered because they spell differently; the 7-sharp and 7-flat keys are left out (C♯ and C♭ sound the same as D♭ and B). Minor swaps the labels (A, E, B, F♯, C♯, G♯, D♯, E♭, B♭, F, C, G, D).</p>
+  </div>
+</div></div>
+
+<script>
+(function () {
+  const fit = () => { const pg = document.getElementById('page'); let wrap = pg.parentElement;
+    if (!wrap.classList.contains('fitwrap')) { wrap = document.createElement('div'); wrap.className = 'fitwrap'; wrap.style.cssText = 'width:100%;overflow:hidden;position:relative'; pg.parentElement.insertBefore(wrap, pg); wrap.appendChild(pg); }
+    const k = Math.min(1, wrap.clientWidth / 980); pg.style.transform = `scale(${k})`; wrap.style.height = (pg.offsetHeight * k) + 'px'; };
+  fit(); addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Editor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary: #1d1d1f;
+      --bg-secondary: #2d2d2f;
+      --bg-tertiary: #3d3d3f;
+      --border: #424245;
+      --text-primary: #f5f5f7;
+      --text-secondary: #86868b;
+      --text-tertiary: #636366;
+      --accent: #0a84ff;
+    }
+    html { background: var(--bg-primary); }
+    body {
+      font-family: Manrope, system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 2rem;
+    }
+    h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+    h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--text-secondary); margin-bottom: 1.5rem; }
+    .fontnote { color: var(--text-tertiary); font-size: 0.8rem; margin: -1rem 0 1.5rem; }
+  </style>
+</head>
+<body>
+<style>
+  .ed { background:#0b1020; border:1px solid #263055; border-radius:8px; overflow:hidden; font:12px/1.3 system-ui, sans-serif; color:#dfe5ff; width:980px; transform-origin:0 0; }
+  .bar { display:flex; flex-wrap:nowrap; align-items:center; gap:8px; padding:6px 10px; background:#121933; border-bottom:1px solid #263055; }
+  .bar.bottom { border-bottom:none; border-top:1px solid #263055; }
+  .grp { display:flex; align-items:center; gap:4px; padding:0 6px; border-right:1px solid #263055; }
+  .grp:last-child { border-right:none; }
+  .sp { flex:1; }
+  .btn { padding:3px 8px; border-radius:5px; background:#1a2346; border:1px solid #2c3766; color:#dfe5ff; white-space:nowrap; }
+  .btn.on { background:#45d3c4; color:#06201d; border-color:#45d3c4; font-weight:600; }
+  .btn.amber.on { background:#f4a259; color:#2a1503; border-color:#f4a259; }
+  .btn.primary { background:#45d3c4; color:#06201d; border-color:#45d3c4; font-weight:600; }
+  .btn.active { border-color:#45d3c4; color:#45d3c4; }
+  .seg { display:flex; } .seg .btn { border-radius:0; } .seg .btn:first-child { border-radius:5px 0 0 5px; } .seg .btn:last-child { border-radius:0 5px 5px 0; }
+  .muted { color:#8a93b8; }
+  .pos { font-variant-numeric:tabular-nums; font-family:ui-monospace, monospace; background:#0b1020; padding:3px 8px; border-radius:5px; border:1px solid #263055; }
+  .body { display:flex; position:relative; }
+  .canvas { flex:1; min-width:0; }
+  .float { position:absolute; display:flex; gap:6px; align-items:center; background:#1a2346; border:1px solid #2c3766; border-radius:8px; padding:5px 8px; box-shadow:0 6px 18px rgba(0,0,0,.45); font-size:11px; }
+  .rail { width:40px; background:#121933; border-left:1px solid #263055; display:flex; flex-direction:column; align-items:center; gap:8px; padding-top:10px; }
+  .rail span { width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:6px; color:#8a93b8; font-size:14px; }
+  .rail span.sel { background:#1a2346; color:#45d3c4; box-shadow:inset 2px 0 0 #45d3c4; }
+  .panel { width:230px; background:#121933; border-left:1px solid #263055; padding:12px; display:flex; flex-direction:column; gap:9px; }
+  .panel.overlay { position:absolute; right:40px; top:0; bottom:0; box-shadow:-10px 0 24px rgba(0,0,0,.45); }
+  .panel h5 { margin:4px 0 0; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#8a93b8; }
+  .row { display:flex; justify-content:space-between; align-items:center; }
+  .tog { width:26px; height:14px; border-radius:7px; background:#2c3766; position:relative; }
+  .tog::after { content:""; position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:#8a93b8; }
+  .tog.on { background:#45d3c4; } .tog.on::after { left:14px; background:#06201d; }
+  .sw { width:16px; height:16px; border-radius:4px; display:inline-block; border:1px solid rgba(255,255,255,.2); vertical-align:middle; }
+  .slider { height:4px; background:#263055; border-radius:2px; position:relative; flex:1; margin-left:10px; }
+  .slider i { position:absolute; left:0; top:0; bottom:0; width:22%; background:#45d3c4; border-radius:2px; }
+  .dlg { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:420px; background:#121933; border:1px solid #2c3766; border-radius:10px; box-shadow:0 20px 50px rgba(0,0,0,.6); }
+  .dlg .tabs { display:flex; gap:2px; padding:8px 10px 0; border-bottom:1px solid #263055; }
+  .dlg .tabs span { padding:6px 10px; color:#8a93b8; }
+  .dlg .tabs span.sel { color:#dfe5ff; box-shadow:inset 0 -2px 0 #45d3c4; }
+  .dlg .content2 { padding:12px 14px; display:flex; flex-direction:column; gap:9px; }
+  .scrim { position:absolute; inset:0; background:rgba(5,8,18,.55); }
+  .note-q { font-size:13px; color:#8a93b8; margin:4px 0 14px; }
+</style>
+
+<h2>Editor</h2>
+<p class="subtitle">Slim top and bottom bars and a floating selection strip around the canvas. Less-used options (project settings, hand colors, Showcase settings) live behind an icon rail on the right edge; here the Look drawer is open. This page shows the layout only: the drawer's contents are an early draft, and <a href="look-drawer.html" style="color:#45d3c4">look-drawer.html</a> shows the final Look drawer.</p>
+<p class="fontnote">Shown in system fonts; the app bundles Manrope.</p>
+
+<h3>Icon rail + drawer that slides over the canvas</h3>
+<p class="note-q">A thin rail of icons on the right edge. Clicking one slides a panel over the canvas, and clicking it again (or Esc) closes it. The canvas never shrinks, and the rail takes 40px.</p>
+<div class="ed" data-ed="b1"></div>
+
+<script>
+(function () {
+  const LOW = 48, HIGH = 84, LANE = 54, H = 330, KB = 56, KBTOP = H - KB, PPB = 34;
+  const isBlack = p => [1, 3, 6, 8, 10].includes(((p % 12) + 12) % 12);
+  const whites = []; for (let p = LOW; p <= HIGH; p++) if (!isBlack(p)) whites.push(p);
+  const notes = [
+    [48, 0, 2, 'L'], [55, 0, 2, 'L'], [53, 2, 2, 'L'], [57, 2, 2, 'L'], [55, 4, 2, 'L'], [59, 4, 2, 'L'],
+    [64, 0, 1, 'R', 1], [67, 1, 0.5, 'R', 1], [72, 1.5, 1, 'R', 1], [71, 2.5, 0.5, 'R'], [69, 3, 1, 'R'],
+    [67, 4, 1.5, 'R'], [76, 4, 1.5, 'R'], [74, 5.5, 0.5, 'R'], [79, 5.5, 0.5, 'R']
+  ];
+  const col = { R: '#45d3c4', L: '#f4a259' };
+  function canvas(W, id) {
+    const KW = W - LANE, ww = KW / whites.length, bw = ww * 0.6;
+    const keyX = p => isBlack(p) ? { x: LANE + whites.indexOf(p + 1) * ww - bw / 2, w: bw } : { x: LANE + whites.indexOf(p) * ww, w: ww };
+    const s = [`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block" xmlns="http://www.w3.org/2000/svg">`];
+    s.push(`<defs><linearGradient id="g-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#141c40"/></linearGradient></defs>`);
+    s.push(`<rect width="${W}" height="${H}" fill="url(#g-${id})"/>`);
+    s.push(`<rect width="${LANE}" height="${KBTOP}" fill="#0e1430"/><line x1="${LANE}" x2="${LANE}" y1="0" y2="${KBTOP}" stroke="#263055"/>`);
+    for (let p = LOW; p <= HIGH; p++) if (isBlack(p)) { const k = keyX(p); s.push(`<rect x="${k.x}" y="0" width="${k.w}" height="${KBTOP}" fill="rgba(0,0,0,0.18)"/>`); }
+    for (let e = 0; e * PPB / 2 < KBTOP; e++) {
+      const y = KBTOP - e * PPB / 2, down = e % 8 === 0, beat = e % 2 === 0;
+      s.push(`<line x1="${LANE}" x2="${W}" y1="${y}" y2="${y}" stroke="rgba(160,180,255,${down ? 0.28 : beat ? 0.11 : 0.05})"/>`);
+      if (down) s.push(`<text x="8" y="${y - 4}" fill="#8a93b8" font-size="11" font-family="system-ui">${2 + e / 8}</text>`);
+    }
+    const yM3 = KBTOP - 4 * PPB;
+    s.push(`<rect x="22" y="${yM3 - 34}" width="30" height="14" rx="3" fill="#1a2346" stroke="#45d3c4"/><text x="37" y="${yM3 - 24}" fill="#dfe5ff" font-size="9" text-anchor="middle" font-family="system-ui">3/4</text>`);
+    s.push(`<rect x="22" y="${yM3 - 18}" width="30" height="14" rx="3" fill="#1a2346" stroke="#8a93b8"/><text x="37" y="${yM3 - 8}" fill="#dfe5ff" font-size="9" text-anchor="middle" font-family="system-ui">♩=96</text>`);
+    notes.forEach(([p, st, d, h, sel]) => {
+      const k = keyX(p), yBot = KBTOP - st * PPB, yTop = KBTOP - (st + d) * PPB;
+      s.push(`<rect x="${k.x + 1.5}" y="${yTop + 1}" width="${k.w - 3}" height="${yBot - yTop - 2}" rx="4" fill="${col[h]}" ${sel ? 'stroke="#ffffff" stroke-width="2"' : ''}/>`);
+    });
+    s.push(`<rect x="${LANE}" y="${KBTOP}" width="${KW}" height="${KB}" fill="#2a3360"/>`);
+    whites.forEach((p, i) => s.push(`<rect x="${LANE + i * ww + 0.5}" y="${KBTOP + 3}" width="${ww - 1}" height="${KB - 4}" rx="2" fill="#e8ebf3"/>`));
+    for (let p = LOW; p <= HIGH; p++) if (isBlack(p)) { const k = keyX(p); s.push(`<rect x="${k.x}" y="${KBTOP + 3}" width="${k.w}" height="${KB * 0.6}" rx="2" fill="#0f1426"/>`); }
+    s.push(`<rect x="0" y="${KBTOP}" width="${LANE}" height="${KB}" fill="#0e1430"/></svg>`);
+    return s.join('');
+  }
+  const top = (extraLeft, extraRight) => `<div class="bar">
+      <div class="grp">${extraLeft || ''}<span class="btn">‹ Start</span><b>Untitled</b><span class="muted">•</span></div>
+      <div class="sp"></div>
+      <div class="grp"><div class="seg"><span class="btn on">Falling</span><span class="btn">Roll</span></div></div>
+      <div class="grp">${extraRight || ''}<span class="btn primary">Showcase ▶</span></div></div>`;
+  const bottom = `<div class="bar bottom">
+      <div class="grp"><span class="btn">⏮</span><span class="btn">▶</span><span class="pos">m 3 · 2 · 1</span><span class="muted">♩ = 120</span></div>
+      <div class="sp"></div>
+      <div class="grp"><span class="muted">Grid</span><span class="btn">♪ Eighth ▾</span></div>
+      <div class="grp"><span class="muted">Hand</span><div class="seg"><span class="btn amber">L</span><span class="btn on">R</span></div></div>
+      <div class="grp"><span class="btn">↶</span><span class="btn">↷</span></div>
+      <div class="grp"><span class="btn">−</span><span class="btn">+</span></div></div>`;
+  const strip = `<div class="float" style="left:330px; top:118px">Vel <b>80</b><span class="muted">|</span><div class="seg"><span class="btn amber">L</span><span class="btn on">R</span><span class="btn">–</span></div><span class="btn">Split…</span></div>`;
+  const showcaseSettings = `
+      <h5>Showcase</h5>
+      <div class="row">Title card <span class="tog"></span></div>
+      <div class="row">Note names <span class="tog"></span></div>
+      <div class="row">Guide lines <span class="tog on"></span></div>
+      <div class="row">Background <span class="btn">Midnight ▾</span></div>
+      <div class="row">Effect <div class="seg"><span class="btn on">None</span><span class="btn">Key glow</span></div></div>
+      <div class="row">Fall time <div class="slider"><i></i></div><span class="muted" style="margin-left:8px">3 s</span></div>`;
+  const colors = `
+      <h5>Hand colors</h5>
+      <div class="row">Right hand <span><span class="sw" style="background:#45d3c4"></span> <span class="muted">▾</span></span></div>
+      <div class="row">Left hand <span><span class="sw" style="background:#f4a259"></span> <span class="muted">▾</span></span></div>
+      <div class="row">Unassigned <span><span class="sw" style="background:#7a849f"></span> <span class="muted">▾</span></span></div>
+      <span class="btn" style="align-self:flex-start">Reset to defaults</span>`;
+  const rail = `<div class="rail"><span title="Project">ⓘ</span><span class="sel" title="Look">◐</span><span title="Shortcuts">⌨</span></div>`;
+
+  const W = 980;
+  const eds = {
+    b1: top() + `<div class="body"><div class="canvas">${canvas(W - 40, 'b1')}</div>${strip}<div class="panel overlay">${colors}${showcaseSettings}</div>${rail}</div>` + bottom
+  };
+  document.querySelectorAll('[data-ed]').forEach(el => { el.innerHTML = eds[el.dataset.ed]; });
+
+  // Lay each mockup out at desktop width, then scale it to the pane.
+  const fit = () => document.querySelectorAll('.ed').forEach(ed => {
+    let wrap = ed.parentElement;
+    if (!wrap.classList.contains('fitwrap')) {
+      wrap = document.createElement('div'); wrap.className = 'fitwrap';
+      wrap.style.cssText = 'width:100%;overflow:hidden;position:relative';
+      ed.parentElement.insertBefore(wrap, ed); wrap.appendChild(ed);
+    }
+    const k = Math.min(1, wrap.clientWidth / 980);
+    ed.style.transform = `scale(${k})`;
+    wrap.style.height = (ed.offsetHeight * k) + 'px';
+  });
+  fit(); addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>

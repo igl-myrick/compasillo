@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Measure Markers</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary: #1d1d1f;
+      --bg-secondary: #2d2d2f;
+      --bg-tertiary: #3d3d3f;
+      --border: #424245;
+      --text-primary: #f5f5f7;
+      --text-secondary: #86868b;
+      --text-tertiary: #636366;
+      --accent: #0a84ff;
+    }
+    html { background: var(--bg-primary); }
+    body {
+      font-family: Manrope, system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 2rem;
+    }
+    h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+    h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--text-secondary); margin-bottom: 1.5rem; }
+    .fontnote { color: var(--text-tertiary); font-size: 0.8rem; margin: -1rem 0 1.5rem; }
+  </style>
+</head>
+<body>
+<style>
+  .scr { width:980px; transform-origin:0 0; border:1px solid #263055; border-radius:8px; overflow:hidden; font:13px/1.35 system-ui, sans-serif; color:#dfe5ff; background:#0b1020; position:relative; }
+  .legend { display:flex; flex-direction:column; gap:6px; font-size:13px; color:#8a93b8; margin:10px 0 0; }
+  .legend b { color:#dfe5ff; }
+</style>
+
+<h2>Measure markers: add tabs and inline change labels</h2>
+<p class="subtitle">Falling-notes view on the Midnight background, nothing hovered. Every downbeat line has a small add tab at its left end. Lines with a change carry their label inline, as a gap in the line. Labels and grid lines sit behind the notes at reduced opacity.</p>
+<p class="fontnote">Shown in system fonts; the app bundles Manrope.</p>
+
+<div class="scr" id="fall" style="height:520px"></div>
+<div class="legend">
+  <div><b>Add tab:</b> a small teal tab hanging under the left end of every downbeat line, at low opacity until hovered.</div>
+  <div><b>Change label:</b> text set into a gap in the line ("3/4, C♯m"), centered in the visible width. It's drawn at about half opacity behind notes, so a note crossing it stays fully visible and the label still reads around it. Measure 5 shows a note crossing it.</div>
+  <div><b>Order inside a label:</b> tempo, meter, key, separated by commas: "♩=88, 3/4, C♯m".</div>
+</div>
+
+<h3 style="margin-top:24px">Same in piano roll</h3>
+<p class="subtitle">The add tab hangs off the top end of each measure line, and the label is set into a gap in the vertical line.</p>
+<div class="scr" id="roll" style="height:240px"></div>
+
+<script>
+(function () {
+  const W = 980, H = 520, BOT = 500, PPM = 120;
+  const LOW = 36, HIGH = 84;
+  const isBlack = p => [1, 3, 6, 8, 10].includes(p % 12);
+  const whites = []; for (let p = LOW; p <= HIGH; p++) if (!isBlack(p)) whites.push(p);
+  const ww = W / whites.length, bw = ww * .6;
+  const kx = p => isBlack(p) ? { x: whites.indexOf(p + 1) * ww - bw / 2, w: bw } : { x: whites.indexOf(p) * ww, w: ww };
+  const yOf = beat => BOT - beat * PPM / 4;
+  const changes = { 3: '3/4, C♯m', 5: '♩=88' };
+  let s = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#141c40"/></linearGradient></defs>
+    <rect width="${W}" height="${H}" fill="url(#g)"/>`;
+  for (let p = LOW; p <= HIGH; p++) if (isBlack(p)) { const k = kx(p); s += `<rect x="${k.x}" y="0" width="${k.w}" height="${BOT}" fill="rgba(0,0,0,.18)"/>`; }
+  for (let m = 1; m <= 5; m++) {
+    const y = yOf((m - 1) * 4), ch = changes[m];
+    for (let b = 1; b < 4; b++) s += `<line x1="0" x2="${W}" y1="${yOf((m - 1) * 4 + b)}" y2="${yOf((m - 1) * 4 + b)}" stroke="rgba(160,180,255,.07)"/>`;
+    if (ch) {
+      const tw = ch.length * 7.4 + 24, cx = W / 2;
+      s += `<line x1="0" x2="${cx - tw / 2}" y1="${y}" y2="${y}" stroke="rgba(200,210,255,.32)"/>`;
+      s += `<line x1="${cx + tw / 2}" x2="${W}" y1="${y}" y2="${y}" stroke="rgba(200,210,255,.32)"/>`;
+      s += `<text x="${cx}" y="${y + 4.5}" fill="rgba(223,229,255,.55)" font-size="13" text-anchor="middle" font-family="system-ui" font-weight="500">${ch}</text>`;
+    } else {
+      s += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="rgba(200,210,255,.22)"/>`;
+    }
+    s += `<path d="M0 ${y} h22 l-4 6 h-18 z" fill="#45d3c4" opacity=".45"/>`;
+    s += `<text x="4" y="${y - 5}" fill="#5d668c" font-size="10" font-family="system-ui">${m}</text>`;
+  }
+  const notes = [[55, 2, 4, 'L'], [53, 5, 3, 'L'], [71, 7.5, 1, 'R'], [76, 9, 2, 'R'], [64, 11, 3, 'R'], [69, 14, 3, 'R'], [62, 15, 2.5, 'R'], [48, 12, 4, 'L']];
+  const col = { R: '#45d3c4', L: '#f4a259' };
+  notes.forEach(([p, st, d, h]) => { const k = kx(p), yB = yOf(st), yT = yOf(st + d);
+    s += `<rect x="${k.x + 1.5}" y="${yT + 1}" width="${k.w - 3}" height="${yB - yT - 2}" rx="4" fill="${col[h]}"/>`; });
+  s += `<rect x="0" y="${BOT}" width="${W}" height="${H - BOT}" fill="#2a3360"/>`;
+  whites.forEach((p, i) => s += `<rect x="${i * ww + .5}" y="${BOT + 2}" width="${ww - 1}" height="${H - BOT}" fill="#e8ebf3"/>`);
+  document.getElementById('fall').innerHTML = s + '</svg>';
+
+  (function () {
+    const Hh = 240, PPMx = 190, X0 = 10;
+    let r = `<svg width="${W}" height="${Hh}" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${Hh}" fill="#0b1020"/>`;
+    for (let m = 1; m <= 5; m++) {
+      const x = X0 + (m - 1) * PPMx, ch = changes[m];
+      for (let b = 1; b < 4; b++) r += `<line x1="${x + b * PPMx / 4}" x2="${x + b * PPMx / 4}" y1="0" y2="${Hh}" stroke="rgba(160,180,255,.07)"/>`;
+      if (ch) {
+        const cy = Hh / 2;
+        r += `<line x1="${x}" x2="${x}" y1="0" y2="${cy - 12}" stroke="rgba(200,210,255,.32)"/><line x1="${x}" x2="${x}" y1="${cy + 12}" y2="${Hh}" stroke="rgba(200,210,255,.32)"/>`;
+        r += `<text x="${x}" y="${cy + 4.5}" fill="rgba(223,229,255,.55)" font-size="13" text-anchor="middle" font-family="system-ui" font-weight="500">${ch}</text>`;
+      } else r += `<line x1="${x}" x2="${x}" y1="0" y2="${Hh}" stroke="rgba(200,210,255,.22)"/>`;
+      r += `<path d="M${x} 0 v22 l6 -4 v-18 z" fill="#45d3c4" opacity=".45"/>`;
+      r += `<text x="${x + 9}" y="12" fill="#5d668c" font-size="10" font-family="system-ui">${m}</text>`;
+    }
+    [[X0 + 40, 70, 160], [X0 + 300, 130, 120], [X0 + 360, 112, 90], [X0 + 560, 170, 140], [X0 + 740, 90, 110]].forEach(([x, y, w], i) =>
+      r += `<rect x="${x}" y="${y}" width="${w}" height="13" rx="4" fill="${i % 2 ? '#f4a259' : '#45d3c4'}"/>`);
+    document.getElementById('roll').innerHTML = r + '</svg>';
+  })();
+
+  const fit = () => document.querySelectorAll('.scr').forEach(ed => {
+    let wrap = ed.parentElement;
+    if (!wrap.classList.contains('fitwrap')) {
+      wrap = document.createElement('div'); wrap.className = 'fitwrap';
+      wrap.style.cssText = 'width:100%;overflow:hidden;position:relative';
+      ed.parentElement.insertBefore(wrap, ed); wrap.appendChild(ed);
+    }
+    const k = Math.min(1, wrap.clientWidth / 980);
+    ed.style.transform = `scale(${k})`;
+    wrap.style.height = (ed.offsetHeight * k) + 'px';
+  });
+  fit(); addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>

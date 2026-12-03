@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Look Drawer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary: #1d1d1f;
+      --bg-secondary: #2d2d2f;
+      --bg-tertiary: #3d3d3f;
+      --border: #424245;
+      --text-primary: #f5f5f7;
+      --text-secondary: #86868b;
+      --text-tertiary: #636366;
+      --accent: #0a84ff;
+    }
+    html { background: var(--bg-primary); }
+    body {
+      font-family: Manrope, system-ui, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      padding: 2rem;
+    }
+    h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+    h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .subtitle { color: var(--text-secondary); margin-bottom: 1.5rem; }
+    .fontnote { color: var(--text-tertiary); font-size: 0.8rem; margin: -1rem 0 1.5rem; }
+  </style>
+</head>
+<body>
+<style>
+  .scr { width:980px; height:640px; transform-origin:0 0; border:1px solid #263055; border-radius:8px; overflow:hidden; font:13px/1.35 system-ui, sans-serif; color:#dfe5ff; background:#0b1020; position:relative; }
+  .top { position:absolute; left:0; right:0; top:0; height:40px; background:#121933; border-bottom:1px solid #263055; display:flex; align-items:center; gap:10px; padding:0 12px; font-size:12.5px; }
+  .top .t { font-weight:600; } .top .dim { color:#8a93b8; }
+  .seg { display:flex; border:1px solid #2c3766; border-radius:6px; overflow:hidden; }
+  .seg span { padding:3px 10px; color:#8a93b8; } .seg span.on { background:#1a2346; color:#dfe5ff; }
+  .canvas { position:absolute; left:0; right:40px; top:40px; bottom:52px; }
+  .bot { position:absolute; left:0; right:40px; bottom:0; height:52px; background:#121933; border-top:1px solid #263055; }
+  .rail { position:absolute; right:0; top:40px; bottom:0; width:40px; background:#121933; border-left:1px solid #263055; display:flex; flex-direction:column; align-items:center; gap:6px; padding-top:8px; }
+  .rail i { width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#8a93b8; font-style:normal; font-size:14px; }
+  .rail i.on { background:#1a2346; color:#45d3c4; box-shadow:inset 2px 0 0 #45d3c4; }
+  .drawer { position:absolute; right:40px; top:40px; bottom:0; width:330px; background:#121933; border-left:1px solid #2c3766; box-shadow:-18px 0 40px rgba(0,0,0,.45); overflow:hidden; }
+  .dh { display:flex; align-items:center; padding:10px 14px; border-bottom:1px solid #263055; font-weight:600; }
+  .dh span { margin-left:auto; color:#8a93b8; font-weight:400; }
+  .sec { padding:10px 14px 4px; }
+  .sec h5 { margin:0 0 8px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:#8a93b8; font-weight:600; }
+  .row { display:flex; align-items:center; gap:10px; min-height:28px; }
+  .row .lab { flex:1; }
+  .sw { width:26px; height:18px; border-radius:4px; border:1px solid rgba(255,255,255,.25); }
+  .tg { width:30px; height:17px; border-radius:9px; background:#2c3766; position:relative; }
+  .tg::after { content:''; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#8a93b8; }
+  .tg.on { background:#45d3c4; } .tg.on::after { left:15px; background:#06201d; }
+  .bgs { display:flex; gap:7px; }
+  .bgs div { width:50px; height:32px; border-radius:6px; border:1px solid #2c3766; position:relative; }
+  .bgs div.on { outline:2px solid #45d3c4; outline-offset:1px; }
+  .bgs small { position:absolute; top:35px; left:0; right:0; text-align:center; font-size:10px; color:#8a93b8; }
+  .slider { height:4px; background:#2c3766; border-radius:2px; position:relative; flex:1; }
+  .slider b { position:absolute; left:0; width:22%; top:0; bottom:0; background:#45d3c4; border-radius:2px; }
+  .slider i { position:absolute; left:22%; top:-5px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:#dfe5ff; }
+  .btn { padding:6px 12px; border-radius:6px; background:#1a2346; border:1px solid #2c3766; font-size:12.5px; }
+  .btn.p { background:#45d3c4; color:#06201d; border-color:#45d3c4; font-weight:600; }
+  .pop { position:absolute; width:214px; background:#0f1530; border:1px solid #2c3766; border-radius:10px; box-shadow:0 14px 36px rgba(0,0,0,.6); padding:10px; z-index:3; }
+  .pal { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
+  .pal div { height:22px; border-radius:4px; }
+  .pal div.on { outline:2px solid #fff; outline-offset:1px; }
+  .hex { margin-top:9px; display:flex; gap:6px; align-items:center; font-size:12px; }
+  .hex span.f { flex:1; padding:4px 8px; border:1px solid #2c3766; border-radius:6px; background:#0b1020; font-family:ui-monospace, monospace; }
+  .legend { display:flex; flex-direction:column; gap:6px; font-size:13px; color:#8a93b8; margin:10px 0 0; }
+  .legend b { color:#dfe5ff; }
+  .segm { display:flex; border:1px solid #2c3766; border-radius:6px; overflow:hidden; font-size:12px; }
+  .segm span { padding:4px 12px; color:#8a93b8; } .segm span.on { background:#1a2346; color:#dfe5ff; }
+</style>
+
+<h2>Look drawer</h2>
+<p class="subtitle">Editor with the Look drawer open from the right rail (it slides over the canvas; Esc or the icon closes it). The right-hand color picker is open.</p>
+<p class="fontnote">Shown in system fonts; the app bundles Manrope.</p>
+
+<div class="scr" id="ed">
+  <div class="top"><span class="dim">‹ Start</span><span class="t">River Flows in You</span><span style="margin-left:auto" class="seg"><span class="on">Falling</span><span>Roll</span></span><span class="btn p" style="padding:4px 10px">Showcase ▶</span></div>
+  <div class="canvas" id="cv"></div>
+  <div class="bot"></div>
+  <div class="rail"><i title="Project">≡</i><i class="on" title="Look">◐</i><i title="Shortcuts">⌘</i></div>
+  <div class="drawer">
+    <div class="dh">Look <span>✕</span></div>
+    <div class="sec"><h5>Hand colors</h5>
+      <div class="row"><span class="lab">Left hand</span><span class="sw" style="background:#f4a259"></span></div>
+      <div class="row"><span class="lab">Right hand</span><span class="sw" style="background:#45d3c4; outline:2px solid #fff; outline-offset:1px"></span></div>
+      <div class="row"><span class="lab">Unassigned</span><span class="sw" style="background:#7a849f"></span></div>
+      <div class="row" style="justify-content:flex-end"><span class="dim" style="font-size:12px; color:#8a93b8; text-decoration:underline">Reset to defaults</span></div>
+    </div>
+    <div class="sec" style="border-top:1px solid #263055"><h5>Showcase</h5>
+      <div class="row" style="margin-bottom:22px"><div class="bgs">
+        <div class="on" style="background:linear-gradient(#0b1020,#16204a)"><small>Midnight</small></div>
+        <div style="background:#10162e"><small>Solid</small></div>
+        <div style="background:linear-gradient(#120c22,#2a1846)"><small>Dusk</small></div>
+        <div style="background:linear-gradient(#061417,#0c2f33)"><small>Deep sea</small></div>
+        <div style="background:linear-gradient(#140d0b,#2d1a14)"><small>Ember</small></div></div></div>
+      <div class="row"><span class="lab">Title card</span><span class="tg on"></span></div>
+      <div class="row"><span class="lab">Note names</span><span class="tg on"></span></div>
+      <div class="row"><span class="lab">Guide lines</span><span class="tg on"></span></div>
+      <div class="row"><span class="lab">Hand side bars</span><span class="tg"></span></div>
+      <div class="row"><span class="lab">Effect</span><span class="segm"><span>None</span><span class="on">Key glow</span></span></div>
+      <div class="row" style="margin-top:4px"><span class="lab" style="flex:none">Fall speed</span><span style="font-size:11px;color:#8a93b8">Fast</span><span class="slider"><b></b><i></i></span><span style="font-size:11px;color:#8a93b8">Slow</span></div>
+      <div class="row" style="justify-content:flex-end; font-size:11.5px; color:#8a93b8; min-height:16px">Notes take 3 s to fall</div>
+    </div>
+    <div class="sec" style="border-top:1px solid #263055; padding-top:12px"><span class="btn" style="display:block; text-align:center">Preview in Showcase ▶</span></div>
+  </div>
+  <div class="pop" style="right:384px; top:110px">
+    <div style="font-size:12px; color:#8a93b8; margin-bottom:8px">Right hand</div>
+    <div style="position:relative; height:120px; border-radius:6px; background:linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,hsl(174,100%,50%)); margin-bottom:8px">
+      <span style="position:absolute; left:67%; top:17%; width:12px; height:12px; margin:-6px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.5)"></span></div>
+    <div style="position:relative; height:12px; border-radius:6px; background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); margin-bottom:10px">
+      <span style="position:absolute; left:48%; top:-2px; width:8px; height:16px; margin-left:-4px; border-radius:3px; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.5)"></span></div>
+    <div class="pal" id="pal"></div>
+    <div class="hex"><span style="color:#8a93b8">Hex</span><span class="f">#45D3C4</span><span class="btn" style="padding:3px 8px">Default</span></div>
+  </div>
+</div>
+<div class="legend">
+  <div><b>Hand colors</b> apply to this project everywhere: Editor, Showcase and the L | R toggle. Changes show live on the canvas behind the drawer and are one undo step each (they're saved in the project).</div>
+  <div><b>Color picker:</b> a saturation/brightness square with a hue strip (drag either, arrow keys nudge), then 18 presets chosen to read well on dark backgrounds, then a hex field. Built in-app, no new dependency. No OS color dialog: Windows' native one is dated and differs per platform. "Default" restores that hand's app default.</div>
+  <div><b>Showcase</b> holds every D19 setting, plus "Hand side bars" (the non-color hand cue, for videos). Background presets only affect Showcase; the Editor stays Midnight. Fall speed maps to fallSeconds 1–10 with the readout underneath; the slider runs fast to slow.</div>
+  <div><b>Preview in Showcase</b> opens Showcase from the start, same as the top-bar button. Its job here is "check the result" without hunting for the button.</div>
+  <div><b>Not shown:</b> the Editor's own canvas doesn't change with these settings except hand colors, so what you see behind the drawer is just the colors updating.</div>
+</div>
+
+<script>
+(function () {
+  const pal = ['#45d3c4','#3fb6e8','#6c8cff','#a78bfa','#e879c6','#ff7a8a','#f4a259','#ffc857','#d4e157','#7ddc8a','#2fbf8f','#9aa5c4',
+               '#2a9d8f','#2f7fd1','#7b5cd6','#c2549d','#d9534f','#b9772f'];
+  document.getElementById('pal').innerHTML = pal.map((c, i) => `<div style="background:${c}" class="${i === 0 ? 'on' : ''}"></div>`).join('');
+  const W = 940, H = 548, BOT = 520;
+  const LOW = 36, HIGH = 84, isBlack = p => [1, 3, 6, 8, 10].includes(p % 12);
+  const whites = []; for (let p = LOW; p <= HIGH; p++) if (!isBlack(p)) whites.push(p);
+  const ww = W / whites.length, bw = ww * .6;
+  const kx = p => isBlack(p) ? { x: whites.indexOf(p + 1) * ww - bw / 2, w: bw } : { x: whites.indexOf(p) * ww, w: ww };
+  const yOf = b => BOT - b * 32;
+  let s = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#16204a"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/>`;
+  for (let p = LOW; p <= HIGH; p++) if (isBlack(p)) { const k = kx(p); s += `<rect x="${k.x}" y="0" width="${k.w}" height="${BOT}" fill="rgba(0,0,0,.18)"/>`; }
+  for (let b = 0; b <= 16; b++) s += `<line x1="0" x2="${W}" y1="${yOf(b)}" y2="${yOf(b)}" stroke="${b % 4 ? 'rgba(160,180,255,.07)' : 'rgba(200,210,255,.22)'}"/>`;
+  [[48,0,4,'L'],[55,4,4,'L'],[52,8,4,'L'],[43,12,4,'L'],[60,0,2,'R'],[64,2,1,'R'],[67,3,1,'R'],[69,4,3,'R'],[72,7,1,'R'],[71,8,2,'R'],[67,10,2,'R'],[64,12,3,'R'],[62,15,1,'R'],[58,9,2,'U']]
+    .forEach(([p, st, d, h]) => { const k = kx(p); s += `<rect x="${k.x + 1.5}" y="${yOf(st + d) + 1}" width="${k.w - 3}" height="${d * 32 - 2}" rx="4" fill="${{ L: '#f4a259', R: '#45d3c4', U: '#7a849f' }[h]}"/>`; });
+  s += `<rect x="0" y="${BOT}" width="${W}" height="${H - BOT}" fill="#2a3360"/>`;
+  whites.forEach((p, i) => s += `<rect x="${i * ww + .5}" y="${BOT + 2}" width="${ww - 1}" height="${H - BOT}" fill="#e8ebf3"/>`);
+  document.getElementById('cv').innerHTML = s + '</svg>';
+  const fit = () => document.querySelectorAll('.scr').forEach(ed => { let wrap = ed.parentElement;
+    if (!wrap.classList.contains('fitwrap')) { wrap = document.createElement('div'); wrap.className = 'fitwrap'; wrap.style.cssText = 'width:100%;overflow:hidden;position:relative'; ed.parentElement.insertBefore(wrap, ed); wrap.appendChild(ed); }
+    const k = Math.min(1, wrap.clientWidth / 980); ed.style.transform = `scale(${k})`; wrap.style.height = (ed.offsetHeight * k) + 'px'; });
+  fit(); addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>
