@@ -1,0 +1,38 @@
+import { resolve } from 'node:path'
+import { ESLint } from 'eslint'
+import { describe, expect, it } from 'vitest'
+
+const repoRoot = resolve(import.meta.dirname, '../..')
+// The paths below don't exist on disk, so type-aware parsing is turned off and
+// only the boundary rule runs.
+const eslint = new ESLint({
+  cwd: repoRoot,
+  overrideConfig: { languageOptions: { parserOptions: { projectService: false, project: null } } },
+  ruleFilter: ({ ruleId }) => ruleId === 'no-restricted-imports',
+})
+
+const cases: Array<[string, string, boolean]> = [
+  // [filePath, code, shouldError]
+  ['src/renderer/src/audio/engine.ts', "import 'spessasynth_lib'", false],
+  ['src/renderer/src/render/x.ts', "import 'spessasynth_lib'", true],
+  ['src/renderer/src/midi/io.ts', "import '@tonejs/midi'", false],
+  ['src/renderer/src/model/x.ts', "import '@tonejs/midi'", true],
+  ['src/renderer/src/model/x.ts', "import 'react'", true],
+  ['src/renderer/src/model/x.ts', "import '../render/transform'", true],
+  ['src/renderer/src/model/x.ts', "import '../audio/engine'", true],
+  ['src/renderer/src/model/x.ts', "import '../midi/io'", true],
+  ['src/renderer/src/model/x.ts', "import '@shared/constants'", false],
+  ['src/renderer/src/app/App.tsx', "import 'electron'", true],
+  ['src/renderer/src/app/App.tsx', "import 'node:fs'", true],
+  ['src/renderer/src/app/App.tsx', "import 'fs'", true],
+  ['src/main/index.ts', "import 'electron'", false],
+]
+
+describe('import boundaries', () => {
+  it.each(cases)('%s: %s → error=%s', async (filePath, code, shouldError) => {
+    const [result] = await eslint.lintText(`${code}\n`, { filePath: resolve(repoRoot, filePath) })
+    expect(result?.messages.filter((m) => m.fatal)).toEqual([])
+    const hit = result?.messages.some((m) => m.ruleId === 'no-restricted-imports') ?? false
+    expect(hit).toBe(shouldError)
+  })
+})

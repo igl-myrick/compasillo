@@ -1,0 +1,10 @@
+{
+  "extends": "../../../../tsconfig.web.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "jsx": "preserve",
+    "baseUrl": "../../../..",
+    "paths": { "@shared/*": ["src/shared/*"] }
+  },
+  "include": ["./**/*", "../../../shared/**/*"]
+}
