@@ -13,9 +13,19 @@ test('launches one secure window', async () => {
     expect(await page.title()).toBe(APP_NAME)
     expect(app.windows()).toHaveLength(1)
 
+    // getLastWebPreferences exists at runtime but isn't in Electron's type
+    // definitions, so it is reached through a narrow structural type.
     const prefs = await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows()[0]
-      const p = window?.webContents.getLastWebPreferences()
+      type WithPrefs = {
+        getLastWebPreferences(): {
+          contextIsolation?: boolean
+          nodeIntegration?: boolean
+          sandbox?: boolean
+        } | null
+      }
+      const contents = BrowserWindow.getAllWindows()[0]?.webContents as unknown as
+        WithPrefs | undefined
+      const p = contents?.getLastWebPreferences()
       return { ci: p?.contextIsolation, ni: p?.nodeIntegration, sb: p?.sandbox }
     })
     expect(prefs).toEqual({ ci: true, ni: false, sb: true })
