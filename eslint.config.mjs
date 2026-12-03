@@ -1,7 +1,8 @@
 import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
+import { builtinModules } from 'node:module'
 
-const nodeBuiltins = ['fs', 'path', 'os', 'child_process', 'crypto', 'url', 'module']
+const nodeBuiltins = builtinModules.filter((m) => !m.startsWith('_'))
 
 // Flat config replaces (does not merge) a rule configured in an earlier object,
 // so each folder lists its complete set of bans.
@@ -14,15 +15,12 @@ const ban = {
     group: ['@tonejs/midi', '@tonejs/midi/*'],
     message: 'Only renderer/src/midi/ may use @tonejs/midi.',
   },
+  // Bare module names go in `paths` (exact match): as gitignore-style patterns they
+  // would also match local files such as '@shared/constants'.
   nodeAndElectron: {
-    group: [
-      'electron',
-      'electron/*',
-      'node:*',
-      ...nodeBuiltins,
-      ...nodeBuiltins.map((m) => `${m}/*`),
-    ],
-    message: 'The renderer talks to main only through the preload API.',
+    paths: ['electron', ...nodeBuiltins],
+    group: ['electron/*', 'node:*'],
+    message: 'Renderer and shared code reach Node and Electron only through the preload API.',
   },
   modelOnly: {
     group: [
@@ -38,12 +36,33 @@ const ban = {
       '**/audio/**',
       '**/midi',
       '**/midi/**',
+      '**/state',
+      '**/state/**',
+      '**/components',
+      '**/components/**',
+      '**/features',
+      '**/features/**',
+      '**/app',
+      '**/app/**',
     ],
-    message: 'model/ is pure TypeScript: no React, state stores, rendering, audio or MIDI.',
+    message: 'model/ is pure TypeScript: no React, state stores, UI, rendering, audio or MIDI.',
+  },
+  // A sandboxed preload can only require electron at runtime; shared code is bundled in.
+  preloadOnly: {
+    regex: '^(?!electron$|@shared/|\.\./shared/).*',
+    message: 'The sandboxed preload may import only electron and shared code.',
   },
 }
 
-const restrict = (...entries) => ['error', { patterns: entries }]
+const restrict = (...entries) => [
+  'error',
+  {
+    paths: entries.flatMap(({ paths = [], message }) => paths.map((name) => ({ name, message }))),
+    patterns: entries
+      .map(({ paths: _paths, ...pattern }) => pattern)
+      .filter((pattern) => pattern.group || pattern.regex),
+  },
+]
 
 export default tseslint.config(
   {
@@ -91,7 +110,15 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['src/renderer/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': restrict(ban.spessasynth, ban.tonejsMidi) },
+  },
+  {
+    files: ['src/preload/**/*.ts'],
+    rules: { 'no-restricted-imports': restrict(ban.preloadOnly) },
+  },
+  {
+    files: ['src/shared/**/*.ts', 'src/renderer/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': restrict(ban.spessasynth, ban.tonejsMidi, ban.nodeAndElectron),
     },

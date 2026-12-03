@@ -26,6 +26,21 @@ const cases: Array<[string, string, boolean]> = [
   ['src/renderer/src/app/App.tsx', "import 'node:fs'", true],
   ['src/renderer/src/app/App.tsx', "import 'fs'", true],
   ['src/main/index.ts', "import 'electron'", false],
+  ['src/renderer/src/app/App.tsx', "import 'events'", true],
+  ['src/renderer/src/model/x.ts', "import '../state/project'", true],
+  ['src/renderer/src/model/x.ts', "import '../features/editor/x'", true],
+  ['src/renderer/src/model/x.ts', "import '../components/Button'", true],
+  ['src/renderer/src/model/x.ts', "import '../app/App'", true],
+  ['src/renderer/src/model/x.ts', "import './time'", false],
+  ['src/shared/x.ts', "import 'spessasynth_lib'", true],
+  ['src/shared/x.ts', "import '@tonejs/midi'", true],
+  ['src/shared/x.ts', "import 'electron'", true],
+  ['src/shared/x.ts', "import 'node:fs'", true],
+  ['src/shared/x.ts', "import 'zod'", false],
+  ['src/main/x.ts', "import 'spessasynth_lib'", true],
+  ['src/main/x.ts', "import 'node:fs'", false],
+  ['src/preload/index.ts', "import 'zod'", true],
+  ['src/preload/index.ts', "import '@shared/ipc'", false],
 ]
 
 describe('import boundaries', () => {
