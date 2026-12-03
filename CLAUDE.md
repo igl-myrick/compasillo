@@ -297,6 +297,7 @@ This project is licensed under **GPL v3**.
 ## Working agreements for agents
 
 - Ask before: changing the stack or any dependency, changing the project file schema, changing IPC contracts, changing Electron security settings, or making large structural refactors.
+- All in-app text users see or hear (menus, labels, tooltips, messages, accessibility labels, installer text) needs the maintainer's approval before a slice is done. Start from the wording in `UI_SPEC.md` where it exists (it's reviewed too), and list every new or changed string in your summary for review (`ARCHITECTURE_SPEC.md` §9).
 - Prefer small, focused changes. Don't reformat or refactor unrelated code.
 - If a task is ambiguous, ask a question rather than guessing.
 - When a decision here turns out to be wrong or incomplete, propose an update to this file rather than silently working around it.

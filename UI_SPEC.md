@@ -432,6 +432,8 @@ The grid number keys match MuseScore's duration keys, and Ctrl+3 matches its tri
 
 **Rules:** short, plain, sentence case. No helper text that repeats a control's label or options. Limits appear only when broken, as the reason an action is disabled. The app name is never written literally; it comes from the single name constant (shown here as [app]).
 
+**Review:** all in-app text needs the maintainer's approval before a slice is done (`ARCHITECTURE_SPEC.md` §9). That includes the wording in this file, which is a starting point.
+
 **Import banner** (slim, top of Editor, after a MIDI import; only lines that apply; **Details** expands, ✕ dismisses):
 "Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · 5/4 converted to … · hands split at middle C"
 
