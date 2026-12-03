@@ -61,18 +61,33 @@ pnpm is configured to save exact versions (`save-exact=true` in `.npmrc`) and `p
 
 | Package | Version |
 |---|---|
-| electron | TBD |
-| electron-vite | TBD |
-| electron-builder | TBD |
-| react / react-dom | TBD |
-| typescript | TBD |
-| zustand | TBD |
-| immer | TBD |
-| spessasynth_lib | TBD |
-| @tonejs/midi | TBD |
-| zod | TBD |
+| electron | 44.7.2 |
+| electron-vite | 6.0.0 |
+| electron-builder | 26.15.3 |
+| react / react-dom | 19.3.0 |
+| typescript | 5.9.3 |
+| zustand | 5.1.0 |
+| immer | 11.2.14 |
+| spessasynth_lib | 4.4.12 |
+| @tonejs/midi | 2.0.28 |
+| zod | 4.6.7 |
 
-Beyond the table above, the only approved packages are what the stack cannot run without (`@vitejs/plugin-react`, the needed `@types/*`, the Vitest and Playwright packages, ESLint, typescript-eslint, Prettier) plus `eslint-plugin-react-hooks`. Anything else the electron-vite template adds is removed, including `electron-updater` and `@electron-toolkit/*` (`ARCHITECTURE_SPEC.md` D22). Record the exact list here during scaffolding.
+Node 24 (`.nvmrc`), matching the Node bundled in Electron 44. pnpm 12.25.1 (`packageManager`).
+
+Beyond the table above, the only approved packages are what the stack cannot run without (`@vitejs/plugin-react`, the needed `@types/*`, the Vitest and Playwright packages, ESLint, typescript-eslint, Prettier) plus `eslint-plugin-react-hooks`. Anything else the electron-vite template adds is removed, including `electron-updater` and `@electron-toolkit/*` (`ARCHITECTURE_SPEC.md` D22). The approved development packages:
+
+| Package | Version |
+|---|---|
+| vite (electron-vite's peer dependency) | 8.3.4 |
+| @vitejs/plugin-react | 6.1.2 |
+| @types/node | 24.19.2 |
+| @types/react / @types/react-dom | 19.3.0 |
+| vitest | 5.1.2 |
+| @playwright/test | 1.65.2 |
+| eslint | 9.39.5 |
+| typescript-eslint | 8.74.0 |
+| eslint-plugin-react-hooks | 7.1.1 |
+| prettier | 3.9.10 |
 
 ## Commands
 
