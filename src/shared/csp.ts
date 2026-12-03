@@ -1,5 +1,7 @@
 export type BuildMode = 'development' | 'production'
 
+// Delivered by a meta tag, so frame-ancestors, report-uri and sandbox are left
+// out: browsers ignore them there and log an error.
 const productionDirectives: ReadonlyArray<readonly [string, string]> = [
   ['default-src', "'self'"],
   ['script-src', "'self'"],
@@ -12,7 +14,6 @@ const productionDirectives: ReadonlyArray<readonly [string, string]> = [
   ['object-src', "'none'"],
   ['base-uri', "'none'"],
   ['form-action', "'none'"],
-  ['frame-ancestors', "'none'"],
 ]
 
 // Vite's dev server injects <style> tags and talks over a websocket for HMR.
