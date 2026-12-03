@@ -1,0 +1,39 @@
+import { resolve } from 'node:path'
+import { _electron as electron, expect, test } from '@playwright/test'
+import { APP_NAME } from '../../src/shared/constants'
+import { cspFor } from '../../src/shared/csp'
+
+const mainEntry = resolve(__dirname, '../../out/main/index.js')
+
+test('launches one secure window', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    await page.waitForLoadState('domcontentloaded')
+    expect(await page.title()).toBe(APP_NAME)
+    expect(app.windows()).toHaveLength(1)
+
+    const prefs = await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      const p = window?.webContents.getLastWebPreferences()
+      return { ci: p?.contextIsolation, ni: p?.nodeIntegration, sb: p?.sandbox }
+    })
+    expect(prefs).toEqual({ ci: true, ni: false, sb: true })
+
+    expect(await page.evaluate(() => typeof (window as { require?: unknown }).require)).toBe(
+      'undefined',
+    )
+    expect(await page.evaluate(() => typeof (globalThis as { process?: unknown }).process)).toBe(
+      'undefined',
+    )
+
+    const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content')
+    expect(csp).toBe(cspFor('production'))
+
+    const info = await page.evaluate(() => window.api.getAppInfo())
+    expect(info.appName).toBe(APP_NAME)
+    expect(['win32', 'darwin', 'linux']).toContain(info.platform)
+  } finally {
+    await app.close()
+  }
+})
