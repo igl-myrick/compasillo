@@ -159,6 +159,7 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
 ### D11. Meter changes re-bar; notes keep their timing
 
 - **Decision:** Notes and markers are stored in ticks. Adding, editing or removing a meter change re-bars everything after it, and every note keeps its tick. A later meter or key marker that no longer lands on a measure start moves to the next measure start, in the same undo step. Tempo markers stay at their ticks.
+- **Collisions are refused:** if a moved marker would land on a tick that already holds a marker of the same type, the whole meter edit is refused, as with overlapping notes (D10): nothing changes, no undo step is created, and the markers involved are reported so the UI can show why. No marker is ever dropped silently.
 - **Alternatives:** Shift later content so each measure keeps its contents (B): closer to intent, but it changes the timing of everything after, and needs rules for notes that no longer fit.
 - **Consequences:** An "insert/delete measures" command is a stretch goal for restructuring.
 

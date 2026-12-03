@@ -24,7 +24,7 @@
 - Notes and markers keep their ticks when meters change. Meter/key markers left off a measure start move to the next measure start, in the same command.
 - One command = one undo step. Selection before and after is stored per step. Selection-only changes never create steps. Empty patches are never recorded.
 - No `finger` field. No split point stored anywhere.
-- IDs: `crypto.randomUUID()` in the app. Commands receive `newId` through `ctx`.
+- IDs: `crypto.randomUUID()` in the app, wrapped as `randomId` in `src/renderer/src/state/ids.ts`, outside `model/`: the model's ES2023-only tsconfig has no `crypto` global, and D17 already passes the generator in. Commands receive `newId` through `ctx`.
 - `model/` imports only `@shared/*`, `zod`, `immer` and itself. Its tsconfig has no DOM lib.
 - No new dependencies.
 - Named exports only. No `any`.
@@ -34,7 +34,7 @@
 1. **Hostile or damaged `.cmps` files**: empty file, a JSON array, `NaN` or `1e400` ticks, fractional ticks, negative durations, duplicate IDs across tracks, a meter with groups that don't sum to the numerator. Each must return a typed load error, never throw. Pinned in Task 6.
 2. **Floating-point drift in tempo math**: `secondsToTick(tickToSeconds(t))` must round back to exactly `t` for awkward tempos like 120.33 and 37.5 across several tempo changes. Pinned in Task 3.
 3. **Boundary edits**: moving a note to a negative tick or past the layout edge, or resizing it below 1 tick, is refused, not clamped. Pinned in Task 7.
-4. **Meter edits that collide markers**: re-barring that pushes a marker onto a tick where another marker of the same type already sits. The moved marker is dropped. Removing the tick-0 marker is refused. Pinned in Task 8.
+4. **Meter edits that collide markers**: re-barring that pushes a marker onto a tick where another marker of the same type already sits. The whole edit is refused with `marker-collision` (D11); no marker is dropped. Removing the tick-0 marker is refused. Pinned in Task 8.
 5. **Undo restoring a selection that names notes which no longer exist**: restored selections are filtered to existing IDs. Pinned in Task 9.
 
 ---
@@ -45,6 +45,7 @@
 - Modify: `src/shared/constants.ts`
 - Create: `src/shared/project-schema.ts`, `src/shared/project-schema.test.ts`
 - Create: `src/renderer/src/model/types.ts`, `src/renderer/src/model/ids.ts`, `src/renderer/src/model/factory.ts`, `src/renderer/src/model/factory.test.ts`
+- Create: `src/renderer/src/state/ids.ts` (the app's `randomId`; type-checked by `tsconfig.web.json`, which has the DOM lib)
 
 **Interfaces:**
 - Produces, in `@shared/constants`:
@@ -57,7 +58,8 @@
 - Produces, in `model/types.ts` (inferred from the schemas): `Project`, `Track`, `Note`, `Hand = 'left' | 'right' | null`, `TempoChange`, `Meter`, `MeterChange`, `Key`, `KeyChange`, `Layout = 61 | 88 | 128`, `ShowcaseSettings`, and `NewNote = Omit<Note, 'id'>`.
 - `ShowcaseSettings = { titleCard: boolean; noteNames: boolean; guideLines: boolean; handBars: boolean; effect: 'none' | 'keyGlow'; background: string; fallSeconds: number }`. `background` is a preset ID. `@shared/constants` exports `BACKGROUND_PRESETS = ['midnight', 'solid', 'dusk', 'deepSea', 'ember'] as const` and `DEFAULT_BACKGROUND = 'midnight'`. The schema accepts any non-empty string, so a file from a later version with a new preset still opens; the renderer draws unknown IDs as Midnight (`UI_SPEC.md` §13 item 1).
 - `Track` gains optional `handColors?: { left?: string; right?: string; unassigned?: string }`, each matching `/^#[0-9a-f]{6}$/` (lowercase, normalized by the command that sets it). A missing color means the app default. `@shared/constants` exports `HEX_COLOR = /^#[0-9a-f]{6}$/`.
-- Produces, in `model/ids.ts`: `type IdGenerator = () => string`, `randomId: IdGenerator`, `sequentialIds(prefix: string): IdGenerator` (yields `prefix1`, `prefix2`, …, for tests).
+- Produces, in `model/ids.ts`: `type IdGenerator = () => string` and `sequentialIds(prefix: string): IdGenerator` (yields `prefix1`, `prefix2`, …, for tests).
+- Produces, in `state/ids.ts`: `randomId: IdGenerator`, calling `crypto.randomUUID()`. Slice 3 imports it from here.
 - Produces, in `model/factory.ts`: `createProject(options: NewProjectOptions, newId: IdGenerator): Project`, where `NewProjectOptions = { title?: string; composer?: string; arranger?: string; layout?: Layout; meter?: Meter; bpm?: number; key?: Key }`.
 
 The schema validates shape and local rules only: types, ranges, integer ticks, two-decimal BPM, group sums, first marker at tick 0, strictly increasing marker ticks, non-empty title. Rules that need time math or the whole project (layout range, measure starts, unique IDs, overlaps) belong to Task 5.
@@ -303,6 +305,12 @@ No double sharps or flats can come out of this.
 **Files:**
 - Create: `src/renderer/src/model/persistence.ts`, `src/renderer/src/model/migrations.ts`, `src/renderer/src/model/persistence.test.ts`
 - Create: `tests/fixtures/projects/basic-v1.cmps`, `overlapping-v1.cmps`, `wrong-format.json`, `newer-version.cmps`
+- Create: `tests/model/persistence-fixtures.test.ts`
+- Modify: `vitest.config.mts` (add `tests/model/**/*.test.ts` to `include`)
+
+**Where the tests go:** `model/` can't read files: ESLint bans Node imports there, and its tsconfig has no Node types. So the tests split:
+- `model/persistence.test.ts` holds everything that works on strings built in the test: hostile input, the migration framework, the round trip.
+- `tests/model/persistence-fixtures.test.ts` reads the fixture files with `node:fs` and passes their text to `loadProject`. It's type-checked and linted through `tsconfig.tooling.json`, which already covers `tests/**`.
 
 **Interfaces:**
 - Consumes: Tasks 1, 5.
@@ -316,7 +324,7 @@ No double sharps or flats can come out of this.
   - `LoadResult = { ok: true; project: Project; repairs: OverlapRepair[]; needsSave: boolean } | { ok: false; error: { code: LoadErrorCode; details: string[] } }`
   - `LoadErrorCode = 'not-json' | 'wrong-format' | 'newer-version' | 'invalid' | 'broken-invariant'`
   - The UI maps codes to wording later (UI spec). `needsSave` is true when repairs happened or a migration ran.
-- `serializeProject` writes 2-space JSON with LF and a trailing newline. Keys start with `format`, `schemaVersion`, then the remaining Project keys in the schema's order.
+- `serializeProject` writes 2-space JSON with LF and a trailing newline. It serializes `projectSchemaV1.parse(project)`, not the object it was given: Zod's output follows the schema's key order at every level (`format`, `schemaVersion` first), so the same project always gives the same bytes however it was built.
 
 Load order: parse JSON (else `not-json`) → must be a plain object with `format === PROJECT_FORMAT_ID` (else `wrong-format`, even if it has a `.cmps` name) → `schemaVersion` an integer ≥ 1, and > current → `newer-version` → migrate → `projectSchemaV1.safeParse` (else `invalid`, details from Zod issues) → `checkInvariants` (else `broken-invariant`) → `repairOverlaps`. **`loadProject` never throws.**
 
@@ -327,18 +335,21 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
   - `newer-version.cmps`: `basic-v1` with `schemaVersion: 2`.
 
 - [ ] **Step 2: Write the failing tests.**
-  - `basic-v1` loads with `ok: true`, `repairs: []`, `needsSave: false`. `serializeProject(result.project)` equals the fixture text byte for byte.
-  - `overlapping-v1` loads with one `'trimmed'` repair (to 480) and `needsSave: true`.
-  - `wrong-format.json` → `wrong-format`. The same content with a `.cmps` name is irrelevant: only content counts.
-  - `newer-version` → `newer-version`.
+  - In `tests/model/persistence-fixtures.test.ts`:
+    - `basic-v1` loads with `ok: true`, `repairs: []`, `needsSave: false`. `serializeProject(result.project)` equals the fixture text byte for byte.
+    - `overlapping-v1` loads with one `'trimmed'` repair (to 480) and `needsSave: true`.
+    - `wrong-format.json` → `wrong-format`. The same content with a `.cmps` name is irrelevant: only content counts.
+    - `newer-version` → `newer-version`.
+  - In `model/persistence.test.ts`, the "base project" is built in the test: `createProject` plus two notes, a meter change with groups, and a second track only where a case needs it.
+    - `serializeProject` gives identical text for two copies of a project whose objects were built with keys in different orders.
   - **Hostile input (Review Focus 1):** each of these returns `ok: false` with the stated code and doesn't throw:
     - `''` → `not-json`
     - `'[]'` → `wrong-format`
     - `'null'` → `wrong-format`
-    - `basic-v1` with `startTick: 1.5` → `invalid`
-    - `basic-v1` with `durationTicks: -5` → `invalid`
-    - `basic-v1` with `1e400` in a tick (JSON parses to `Infinity`) → `invalid`
-    - `basic-v1` with groups `[3,3]` and numerator 7 → `invalid`
+    - the base project with `startTick: 1.5` → `invalid`
+    - the base project with `durationTicks: -5` → `invalid`
+    - the base project with `1e400` in a tick (JSON parses to `Infinity`) → `invalid`
+    - the base project with groups `[3,3]` and numerator 7 → `invalid`
     - two tracks sharing a note ID → `broken-invariant`
     - pitch 10 in layout 88 → `broken-invariant`
   - **Migration framework:** with `table = new Map([[1, (r) => ({ ...r, schemaVersion: 2, extra: true })]])`, `migrate(raw, 1, table, 2)` adds `extra`. `migrate(raw, 1, new Map(), 2)` throws `MissingMigrationError`. Real schema changes later add a migration plus an old-version fixture (`CLAUDE.md`).
@@ -352,7 +363,7 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
 
 - [ ] **Step 6: Commit.**
   ```bash
-  git add src/renderer/src/model tests/fixtures
+  git add src/renderer/src/model tests/fixtures tests/model vitest.config.mts
   git commit -m "feat(model): load, save and migration framework with fixtures"
   ```
 
@@ -374,6 +385,7 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
     | { ok: false; reason: 'overlap' | 'out-of-range'; noteIds: string[]; newNoteIndexes: number[] }
     | { ok: false; reason: 'invalid'; detail: string }
     | { ok: false; reason: 'not-measure-start'; tick: number }
+    | { ok: false; reason: 'marker-collision'; markers: Array<{ type: 'meter' | 'key'; fromTick: number; toTick: number }> }
   type Command<A> = (project: Project, args: A, ctx: CommandContext) => CommandResult
   ```
   `model/immer.ts` calls `enablePatches()` once. Every command module imports it.
@@ -443,14 +455,15 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
   - Tempo ticks may be any integer ≥ 0.
   - Meter and key ticks must be measure starts under the meters *before* them → otherwise `not-measure-start`.
   - Adding at an occupied tick, removing a tick-0 marker, or changing a missing one → `invalid`.
-  - **Re-barring:** after any meter add, change or remove, walk the later meter markers, then the key markers, in tick order. Each one not on a measure start moves to `nextMeasureStartAtOrAfter`. If that tick already holds a marker of the same type, the moved marker is dropped. It all happens in the same patches.
+  - **Re-barring:** after any meter add, change or remove, walk the later meter markers, then the key markers, in tick order. Each one not on a measure start moves to `nextMeasureStartAtOrAfter`. If that tick already holds a marker of the same type, the whole command is refused with `marker-collision`, listing every marker that would collide (D11): nothing changes and no patches are produced. Otherwise it all happens in the same patches.
   - `setLayout` refuses with `out-of-range` and every note ID outside the new range.
   - `setMetadata` refuses an empty or whitespace title with `invalid`. An empty composer or arranger removes the field.
   - `setShowcase` validates against `showcaseSchema`.
 
 - [ ] **Step 1: Write the failing tests.**
   - **Re-bar (spec D11, Review Focus 4):** start with meters `[0: 4/4, 3840: 3/4]` and key `[0: C, 5280: D]`. `changeMeterChange({ tick: 0, meter: 3/4 })` gives meters `[0: 3/4, 4320: 3/4]` and keys `[0: C, 5760: D]`. Every note keeps its tick.
-  - **Collision:** with meters `[0: 4/4, 1920: 3/4, 3360: 4/4]`, removing the marker at 1920 makes 3360 a non-measure start, so it moves to 3840. Build a case where the moved marker lands on an existing marker of the same type, and assert it's dropped.
+  - **Collision:** with meters `[0: 4/4, 1920: 3/4, 3360: 4/4]`, removing the marker at 1920 makes 3360 a non-measure start, so it moves to 3840. That one has no collision and succeeds.
+  - **Refused collision:** meters `[0: 4/4, 1920: 2/4]`, keys `[0: C, 2880: G, 3840: D]` (2880 and 3840 are measure starts under 2/4). `changeMeterChange({ tick: 1920, meter: 4/4 })` would move G from 2880 to 3840, where D is, so it returns `{ ok: false, reason: 'marker-collision', markers: [{ type: 'key', fromTick: 2880, toTick: 3840 }] }` and the project is unchanged.
   - `removeMeterChange({ tick: 0 })` → `invalid`.
   - `addMeterChange({ tick: 1000, … })` under 4/4 → `{ ok: false, reason: 'not-measure-start', tick: 1000 }`.
   - `addTempoChange({ tick: 1000, bpm: 90.456 })` stores `90.46` at tick 1000.
@@ -535,7 +548,8 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
 - [ ] **Step 1: Write the failing tests.**
   - `GRID_TICKS` deep-equals the table above.
   - 4/4, eighth: `250` → `240`, `359` → `240`, `360` → `240` (tie goes earlier), `370` → `480`.
-  - 5/8, quarter (measure 600): `590` → `600`, `520` → `480`, `1250` → `1200`.
+  - 5/16, quarter (measure 600): `590` → `600`, `520` → `480`, `1250` → `1200`.
+  - 5/8, quarter (measure 1200): `1100` → `1200` (next measure start beats the last grid point at 960), `1000` → `960`, `500` → `480`.
   - `'none'`: `333.6` → `334`, and `-4` → `0`.
   - `snapDurationTicks(500, 'eighth')` → `480`, `(100, 'eighth')` → `240`, `(700, 'quarter-triplet')` → `640`.
 
