@@ -392,7 +392,7 @@
   - While a dialog is open, every command except text commands is disabled.
 - The platform comes from `window.api.getAppInfo()` once at startup and is kept in `ui-store`. It's never read from the user agent.
 - **Start screen** (`UI_SPEC.md` §5):
-  - Centered wordmark from `APP_NAME` and the placeholder tagline "Write it. Watch it fall."
+  - Centered wordmark from `APP_NAME`. No tagline.
   - Three large actions: **+ New arrangement**, plus **Open…** and **Import MIDI…** shown disabled.
   - A footer with the version from `getAppInfo`.
   - No recent list, Settings or Credits links yet (slices 5 and 7).

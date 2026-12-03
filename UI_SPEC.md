@@ -136,7 +136,6 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
 
 ```
                      ◆ Compasillo
-              Write it. Watch it fall.
 
    [ + New arrangement ] [ Open… ] [ Import MIDI… ]
 
@@ -148,7 +147,8 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
    Settings · Credits · v0.1.0
 ```
 
-- Centered wordmark. The wordmark styling and the tagline are **placeholders** for the maintainer to replace. The name comes from the single name constant.
+- Centered wordmark. The wordmark styling is a **placeholder** for the maintainer to replace. The name comes from the single name constant.
+- No tagline. One may be added later, only once the maintainer has chosen and approved it (`ARCHITECTURE_SPEC.md` §9).
 - Three large actions. Recent list rows: thumbnail, title, path, date, and **Showcase ▶**. Clicking the row opens the Editor.
 - Missing files (D21) are dimmed and show **Remove** instead of Showcase.
 - Footer: Settings · Credits · version.
@@ -501,4 +501,5 @@ No project file has shipped and no code exists yet, so changes 1–3 go **straig
 ## 15. Open items
 
 - The Common meter list contents (§7.3).
-- Wordmark and tagline on the start screen (placeholders).
+- Wordmark styling on the start screen (placeholder).
+- Whether the start screen gets a tagline, and its wording.
