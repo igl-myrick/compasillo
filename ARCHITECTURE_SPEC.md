@@ -462,6 +462,8 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 
 **In-app text needs the maintainer's approval.** A slice that adds or changes any text users can see or hear is done only when the maintainer has reviewed and approved that text. That covers screens, menus, buttons, tooltips, dialogs, banners, error messages, empty states, the start screen (including any tagline, which is added only once the maintainer has chosen and approved one), Credits, accessibility labels read by screen readers, and the installer. The slice summary lists every new or changed string, with where it appears, for review. Getting terms right matters in an app this terminology-heavy, and it has little enough text that reviewing all of it is feasible.
 
+**The README stays current.** When a slice changes something the README describes (status, features, platforms, build commands), it updates the README in the same slice. README changes need the maintainer's approval like in-app text and are listed with it in the slice summary.
+
 ### Slice 1: Scaffolding
 - electron-vite React + TypeScript project with the six script names. `.npmrc` with `node-linker=hoisted` and `save-exact=true`. Node pinned via `engines` and `.nvmrc` to match Electron's bundled Node.
 - `git init` with a public GitHub repository as the remote. macOS runners are free on public repos, so CI runs the full matrix on every push.
