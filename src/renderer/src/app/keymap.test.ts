@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import {
+  formatBinding,
+  labelForCode,
+  matchRendererKey,
+  shouldHandleKey,
+  type KeyLike,
+} from './keymap'
+
+const key = (over: Partial<KeyLike>): KeyLike => ({
+  code: '',
+  key: '',
+  ctrlKey: false,
+  metaKey: false,
+  shiftKey: false,
+  altKey: false,
+  ...over,
+})
+
+describe('matchRendererKey', () => {
+  it('matches hand keys by position', () => {
+    expect(matchRendererKey(key({ code: 'KeyE', key: 'e' }), 'win32')).toBe('hand.active.left')
+    expect(matchRendererKey(key({ code: 'KeyE', key: 'E', shiftKey: true }), 'win32')).toBe(
+      'hand.set.left',
+    )
+  })
+
+  it('matches grid digits by position on AZERTY', () => {
+    expect(matchRendererKey(key({ code: 'Digit1', key: '&' }), 'linux')).toBe('grid.64th')
+    expect(matchRendererKey(key({ code: 'Digit7', key: 'è' }), 'linux')).toBe('grid.whole')
+  })
+
+  it('ignores keys held with Ctrl, Cmd or Alt', () => {
+    expect(matchRendererKey(key({ code: 'KeyE', key: 'e', ctrlKey: true }), 'win32')).toBeNull()
+    expect(matchRendererKey(key({ code: 'KeyE', key: 'e', altKey: true }), 'win32')).toBeNull()
+    expect(matchRendererKey(key({ code: 'KeyE', key: 'e', metaKey: true }), 'darwin')).toBeNull()
+  })
+
+  it('matches named keys', () => {
+    expect(matchRendererKey(key({ code: 'Space', key: ' ' }), 'win32')).toBe('playback.toggle')
+    expect(matchRendererKey(key({ code: 'Backspace', key: 'Backspace' }), 'win32')).toBe(
+      'edit.delete',
+    )
+    expect(matchRendererKey(key({ code: 'Escape', key: 'Escape' }), 'darwin')).toBe('edit.deselect')
+    expect(matchRendererKey(key({ code: 'ArrowLeft', key: 'ArrowLeft' }), 'darwin')).toBe(
+      'edit.nudge',
+    )
+  })
+
+  it('matches a numpad Delete by key, whatever its code', () => {
+    expect(matchRendererKey(key({ code: 'NumpadDecimal', key: 'Delete' }), 'win32')).toBe(
+      'edit.delete',
+    )
+  })
+
+  it('matches the far nudge with the platform modifier', () => {
+    const up = { code: 'ArrowUp', key: 'ArrowUp' }
+    expect(matchRendererKey(key({ ...up, ctrlKey: true }), 'win32')).toBe('edit.nudgeFar')
+    expect(matchRendererKey(key({ ...up, ctrlKey: true }), 'darwin')).toBeNull()
+    expect(matchRendererKey(key({ ...up, metaKey: true }), 'darwin')).toBe('edit.nudgeFar')
+  })
+})
+
+describe('shouldHandleKey', () => {
+  it('leaves text fields alone except for Escape', () => {
+    expect(shouldHandleKey(key({ code: 'Space', key: ' ' }), true)).toBe(false)
+    expect(shouldHandleKey(key({ code: 'Escape', key: 'Escape' }), true)).toBe(true)
+    expect(shouldHandleKey(key({ code: 'Space', key: ' ' }), false)).toBe(true)
+  })
+})
+
+describe('labels', () => {
+  it("uses the keyboard's own character, else the US label", () => {
+    expect(labelForCode('Digit1', { Digit1: '&' })).toBe('&')
+    expect(labelForCode('KeyE', {})).toBe('E')
+    expect(labelForCode('KeyY', { KeyY: 'z' })).toBe('Z')
+  })
+
+  it('formats per platform', () => {
+    const redo = { kind: 'letter', key: 'Z', mod: true, shift: true } as const
+    expect(formatBinding(redo, 'win32', {})).toBe('Ctrl+Shift+Z')
+    expect(formatBinding(redo, 'darwin', {})).toBe('⇧⌘Z')
+    expect(
+      formatBinding({ kind: 'letter', key: 'F', mod: true, macCtrl: true }, 'darwin', {}),
+    ).toBe('⌃⌘F')
+    expect(
+      formatBinding({ kind: 'position', code: 'KeyY', shift: true }, 'linux', { KeyY: 'z' }),
+    ).toBe('Shift+Z')
+    expect(formatBinding({ kind: 'key', key: 'Space' }, 'win32', {})).toBe('Space')
+  })
+})
