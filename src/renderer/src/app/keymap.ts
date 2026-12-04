@@ -48,6 +48,25 @@ export const matchRendererKey = (e: KeyLike, platform: Platform): CommandId | nu
   return null
 }
 
+const EDIT_COMMANDS: readonly CommandId[] = ['edit.undo', 'edit.redo', 'edit.selectAll']
+
+/**
+ * The editing command a Ctrl chord runs outside a text field (not on macOS, whose menu
+ * claims the key first). The page would otherwise take Ctrl+A for its own text
+ * selection before the menu accelerator ever fires.
+ */
+export const matchEditKey = (e: KeyLike, platform: Platform): CommandId | null => {
+  if (platform === 'darwin' || e.altKey || e.metaKey || !e.ctrlKey) return null
+  for (const id of EDIT_COMMANDS) {
+    for (const b of bindingsFor(id, platform)) {
+      if (b.kind === 'letter' && b.mod && (b.shift ?? false) === e.shiftKey) {
+        if (b.key === e.key.toUpperCase()) return id
+      }
+    }
+  }
+  return null
+}
+
 /** Text fields keep every key except Escape. */
 export const shouldHandleKey = (e: KeyLike, targetIsEditable: boolean): boolean =>
   !targetIsEditable || e.key === 'Escape'

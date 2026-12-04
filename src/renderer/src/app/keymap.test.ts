@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatBinding,
   labelForCode,
+  matchEditKey,
   matchRendererKey,
   shouldHandleKey,
   type KeyLike,
@@ -87,5 +88,23 @@ describe('labels', () => {
       formatBinding({ kind: 'position', code: 'KeyY', shift: true }, 'linux', { KeyY: 'z' }),
     ).toBe('Shift+Z')
     expect(formatBinding({ kind: 'key', key: 'Space' }, 'win32', {})).toBe('Space')
+  })
+})
+
+describe('matchEditKey', () => {
+  it('matches undo, redo and select all on Ctrl', () => {
+    const ctrl = (k: string, shiftKey = false) => key({ key: k, ctrlKey: true, shiftKey })
+    expect(matchEditKey(ctrl('z'), 'win32')).toBe('edit.undo')
+    expect(matchEditKey(ctrl('Z', true), 'linux')).toBe('edit.redo')
+    expect(matchEditKey(ctrl('y'), 'win32')).toBe('edit.redo')
+    expect(matchEditKey(ctrl('a'), 'win32')).toBe('edit.selectAll')
+  })
+
+  it('leaves macOS to its menu and ignores other chords', () => {
+    expect(matchEditKey(key({ key: 'z', metaKey: true }), 'darwin')).toBeNull()
+    expect(matchEditKey(key({ key: 'z', ctrlKey: true }), 'darwin')).toBeNull()
+    expect(matchEditKey(key({ key: 'z' }), 'win32')).toBeNull()
+    expect(matchEditKey(key({ key: 'y', ctrlKey: true }), 'darwin')).toBeNull()
+    expect(matchEditKey(key({ key: 'x', ctrlKey: true }), 'win32')).toBeNull()
   })
 })

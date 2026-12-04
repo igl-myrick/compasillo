@@ -1,12 +1,38 @@
 import { runCommand } from '../../app/app-commands'
 import { Button } from '../../components/Button'
+import { canRedo, canUndo } from '../../model/history'
+import { useProjectStore } from '../../state/project-store'
 import styles from './BottomBar.module.css'
 
 // Transport, position, tempo, grid, hands and undo join this bar in later slices.
 export function BottomBar(): React.JSX.Element {
+  const undoable = useProjectStore((s) => canUndo(s.history))
+  const redoable = useProjectStore((s) => canRedo(s.history))
   return (
     <footer className={styles.bar}>
       <span className={styles.spacer} />
+      <Button
+        aria-label="Undo"
+        tooltip="Undo"
+        shortcut="edit.undo"
+        disabled={!undoable}
+        onClick={() => {
+          runCommand('edit.undo')
+        }}
+      >
+        ↶
+      </Button>
+      <Button
+        aria-label="Redo"
+        tooltip="Redo"
+        shortcut="edit.redo"
+        disabled={!redoable}
+        onClick={() => {
+          runCommand('edit.redo')
+        }}
+      >
+        ↷
+      </Button>
       <Button
         aria-label="Zoom out"
         tooltip="Zoom out"

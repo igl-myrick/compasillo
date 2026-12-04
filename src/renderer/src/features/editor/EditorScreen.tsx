@@ -1,19 +1,24 @@
+import { useEffect } from 'react'
 import { useUiStore } from '../../state/ui-store'
 import { ShortcutsDrawer } from '../shortcuts/ShortcutsDrawer'
 import { BottomBar } from './BottomBar'
 import { EditorCanvas } from './EditorCanvas'
+import { registerEditCommands } from './edit-commands'
+import { EmptyHint } from './EmptyHint'
 import { Rail } from './Rail'
 import { TopBar } from './TopBar'
 import styles from './EditorScreen.module.css'
 
 export function EditorScreen(): React.JSX.Element {
   const drawer = useUiStore((s) => s.drawer)
+  useEffect(() => registerEditCommands(), [])
   return (
     <main className={styles.screen}>
       <TopBar />
       <div className={styles.body}>
         <div className={styles.stage}>
           <EditorCanvas />
+          <EmptyHint />
           {drawer === 'shortcuts' && <ShortcutsDrawer />}
         </div>
         <Rail />
