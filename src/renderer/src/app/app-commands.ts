@@ -1,7 +1,9 @@
 // The app's command registry, wired to the stores, and the commands that belong to
 // no single screen.
+import { ZOOM_STEP } from '../render/viewport'
 import { useProjectStore } from '../state/project-store'
 import { useUiStore } from '../state/ui-store'
+import { useViewStore } from '../state/view-store'
 import { createCommandRegistry, type CommandContext } from './commands'
 
 const context = (): CommandContext => ({
@@ -27,10 +29,12 @@ export const startCommandSync = (): (() => void) => {
   }
   const offUi = useUiStore.subscribe(push)
   const offProject = useProjectStore.subscribe(push)
+  const offView = useViewStore.subscribe(push)
   push()
   return () => {
     offUi()
     offProject()
+    offView()
   }
 }
 
@@ -40,6 +44,54 @@ export const refreshMenuState = (): void => {
 }
 
 const hasArrangement = (ctx: CommandContext): boolean => ctx.hasArrangement
+
+const view = (): ReturnType<typeof useViewStore.getState> => useViewStore.getState()
+
+const registerViewCommands = (): void => {
+  const whenOpen = { isEnabled: hasArrangement }
+  registerCommand(
+    'view.falling',
+    () => {
+      view().setOrientation('falling')
+    },
+    { ...whenOpen, isChecked: () => view().orientation === 'falling' },
+  )
+  registerCommand(
+    'view.roll',
+    () => {
+      view().setOrientation('roll')
+    },
+    { ...whenOpen, isChecked: () => view().orientation === 'roll' },
+  )
+  registerCommand(
+    'view.switch',
+    () => {
+      view().setOrientation(view().orientation === 'falling' ? 'roll' : 'falling')
+    },
+    whenOpen,
+  )
+  registerCommand(
+    'view.zoomIn',
+    () => {
+      view().zoomBy(ZOOM_STEP)
+    },
+    whenOpen,
+  )
+  registerCommand(
+    'view.zoomOut',
+    () => {
+      view().zoomBy(1 / ZOOM_STEP)
+    },
+    whenOpen,
+  )
+  registerCommand(
+    'view.zoomFit',
+    () => {
+      view().zoomFit()
+    },
+    whenOpen,
+  )
+}
 
 export const registerAppCommands = (): void => {
   registerCommand('file.new', () => {
@@ -64,4 +116,5 @@ export const registerAppCommands = (): void => {
     // Selection arrives in slice 4; for now Esc only closes an open drawer.
     useUiStore.getState().closeDrawer()
   })
+  registerViewCommands()
 }

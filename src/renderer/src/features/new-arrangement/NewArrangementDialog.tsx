@@ -18,6 +18,7 @@ import { Select } from '../../components/Select'
 import { TextField } from '../../components/TextField'
 import { useProjectStore } from '../../state/project-store'
 import { randomId } from '../../state/ids'
+import { useViewStore } from '../../state/view-store'
 import { useUiStore } from '../../state/ui-store'
 import { MeterEditor } from '../meter-editor/MeterEditor'
 import {
@@ -75,7 +76,9 @@ export function NewArrangementDialog(): React.JSX.Element {
 
   const create = (): void => {
     if (!result.ok) return
-    useProjectStore.getState().openProject(createProject(result.options, randomId))
+    const project = createProject(result.options, randomId)
+    useProjectStore.getState().openProject(project)
+    useViewStore.getState().resetForProject(project)
     const ui = useUiStore.getState()
     ui.closeDialog()
     ui.setScreen('editor')

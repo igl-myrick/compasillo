@@ -12,7 +12,7 @@ export const createDrawLoop = ({
   cancelFrame = (h) => {
     cancelAnimationFrame(h)
   },
-}: DrawLoopOptions): { invalidate(): void; stop(): void } => {
+}: DrawLoopOptions): { invalidate: () => void; stop: () => void } => {
   let pending: number | null = null
   let stopped = false
   return {

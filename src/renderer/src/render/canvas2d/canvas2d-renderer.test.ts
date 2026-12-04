@@ -80,6 +80,17 @@ describe('Canvas 2D renderer', () => {
     expect(x).toBeLessThan(1)
   })
 
+  it('extends the white keys behind the black keys in the piano roll', () => {
+    const { ctx, renderer, frame } = setup('roll', { width: 1000, height: 600 })
+    renderer.resize({ width: 1000, height: 600 }, 1)
+    renderer.draw(frame())
+    const fill = ctx.calls.findIndex(
+      (c) => c.op === 'fillRect' && JSON.stringify(c.args) === JSON.stringify([0, 0, 72, 600]),
+    )
+    const style = ctx.calls.slice(0, fill).findLast((c) => c.op === 'set:fillStyle')
+    expect(style?.args[0]).toBe(buildTheme().colors['key.white'])
+  })
+
   it('draws every key of the keyboard', () => {
     const { ctx, renderer, frame, layout } = setup('falling', { width: 1040, height: 800 })
     renderer.resize({ width: 1040, height: 800 }, 1)

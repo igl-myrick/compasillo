@@ -14,6 +14,11 @@
   box-sizing: border-box;
 }
 
+/* Native parts (scrollbars, form controls) follow the dark theme. */
+:root {
+  color-scheme: dark;
+}
+
 html,
 body,
 #root {

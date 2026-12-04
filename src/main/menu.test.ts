@@ -21,7 +21,7 @@ const build = (
   })
 
 const children = (item: Item | undefined): Item[] =>
-  Array.isArray(item?.submenu) ? (item.submenu) : []
+  Array.isArray(item?.submenu) ? item.submenu : []
 
 const all = (items: Item[]): Item[] => items.flatMap((i) => [i, ...all(children(i))])
 
