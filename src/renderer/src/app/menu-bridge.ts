@@ -22,7 +22,10 @@ export const isEditable = (el: EventTarget | null): boolean => {
   return el instanceof HTMLTextAreaElement || el.isContentEditable
 }
 
-export const startMenuBridge = (run: (id: CommandId) => void): (() => void) => {
+export const startMenuBridge = (
+  run: (id: CommandId) => void,
+  onLabels: (labels: Readonly<Record<string, string>>) => void,
+): (() => void) => {
   const stopCommands = window.api.onMenuCommand(run)
 
   let textFocus = false
@@ -39,6 +42,7 @@ export const startMenuBridge = (run: (id: CommandId) => void): (() => void) => {
 
   const sendLabels = (): void => {
     void readKeyLabels().then((labels) => {
+      onLabels(labels)
       window.api.setKeyLabels({ ...labels })
     })
   }
