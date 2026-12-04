@@ -212,7 +212,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 | Alt held while dragging | Flip snap for this drag only. **Linux:** some desktops use Alt-drag to move windows; flag both Alt gestures for manual Linux testing (E/R and the menu remain the fallback for hands) |
 
 - **Empty-state hint:** "Double-click to place your first note." centered on the canvas whenever the arrangement has no notes. It disappears when a note exists and returns if all notes are deleted.
-- **Auditioning** on place and select follows the Audition Notes setting.
+- **Auditioning** on place and select follows the Preview Note Audio setting.
 
 ### 6.3 Grid and snap
 
@@ -408,7 +408,7 @@ Ctrl means Cmd on macOS. Keys in *italics* are **position-based** (§10.2).
   - Grid ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole)
   - Snap to Grid *G*
 - **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Zoom to Fit (Ctrl+0), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
-- **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Audition Notes.
+- **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Preview Note Audio.
 - **Help:** Keyboard Shortcuts (Ctrl+/), Credits & Licenses; About on Windows/Linux.
 
 On the start screen, items that need an open arrangement are disabled. Showcase has no menu bar in full screen.
@@ -453,7 +453,7 @@ The grid number keys match MuseScore's duration keys, and Ctrl+3 matches its tri
 
 **Settings** (dialog; File › Settings… or the macOS app menu, and the start-screen footer):
 - **Sound:** soundfont name, Choose…, Use built-in.
-- **Editing:** Audition notes (on/off, default on).
+- **Editing:** Preview note audio (on/off, default on).
 - **Accessibility:** Hand side bars (off by default). Applies in the Editor; Showcase uses its own per-project toggle, since a video's viewers can't change the creator's settings.
 - Grid value and snap are remembered automatically (D21) and have no control here.
 

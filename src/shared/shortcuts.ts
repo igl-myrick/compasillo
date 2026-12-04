@@ -155,7 +155,7 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
   { id: 'playback.toggle', group: 'Playback', label: 'Play/pause', bindings: named('Space') },
   { id: 'playback.toStart', group: 'Playback', label: 'Back to start', bindings: named('Home') },
   { id: 'playback.goTo', group: 'Playback', label: 'Go to measure', bindings: [mod('G')] },
-  { id: 'playback.audition', group: 'Playback', label: 'Audition notes', bindings: [] },
+  { id: 'playback.audition', group: 'Playback', label: 'Preview note audio', bindings: [] },
 
   { id: 'view.falling', group: 'View', label: 'Falling notes', bindings: [] },
   { id: 'view.roll', group: 'View', label: 'Piano roll', bindings: [] },

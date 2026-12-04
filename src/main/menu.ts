@@ -224,7 +224,7 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
       item('playback.toStart', 'Back to Start'),
       item('playback.goTo', 'Go to Measure…'),
       SEPARATOR,
-      item('playback.audition', 'Audition Notes', { type: 'checkbox' }),
+      item('playback.audition', 'Preview Note Audio', { type: 'checkbox' }),
     ],
   }
 
