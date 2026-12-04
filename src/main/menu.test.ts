@@ -91,6 +91,26 @@ describe('buildMenuTemplate', () => {
     expect(dispatch).toHaveBeenCalledWith('view.zoomIn')
   })
 
+  it('ignores a renderer-handled key that fires as a menu key equivalent', () => {
+    // macOS may honour E, Space or Backspace as key equivalents despite
+    // registerAccelerator: false; those keys belong to the renderer, which skips
+    // them while a text field has focus.
+    const dispatch = vi.fn()
+    const click = (id: string, triggeredByAccelerator: boolean): void => {
+      const item = find(build('darwin', ['hand.active.left', 'view.zoomIn'], dispatch), id)
+      ;(item.click as (m: unknown, w: unknown, e: { triggeredByAccelerator: boolean }) => void)(
+        null,
+        null,
+        { triggeredByAccelerator },
+      )
+    }
+    click('hand.active.left', true)
+    expect(dispatch).not.toHaveBeenCalled()
+    click('hand.active.left', false)
+    click('view.zoomIn', true)
+    expect(dispatch.mock.calls).toEqual([['hand.active.left'], ['view.zoomIn']])
+  })
+
   it('has no menu item for the arrow keys', () => {
     const ids = all(build('win32')).map((i) => i.id)
     expect(ids).not.toContain('edit.nudge')

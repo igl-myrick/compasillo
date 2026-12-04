@@ -48,7 +48,9 @@ export function EditorCanvas(): React.JSX.Element {
       const size = { width: canvas.clientWidth, height: canvas.clientHeight }
       renderer.resize(size, dpr)
       useViewStore.getState().setCanvasSize(size)
-      loop.invalidate()
+      // Drawn now, not next frame: a resized canvas is blank until redrawn, and the
+      // observer runs just before paint.
+      draw()
     }
 
     // A media query matches one ratio only, so it is replaced each time the ratio

@@ -81,3 +81,19 @@ test('new-arrangement dialog: typing stays in the text field, and Create opens t
     await app.close()
   }
 })
+
+test('Esc closes the dialog and Space presses the focused button', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    const open = page.getByRole('button', { name: 'New arrangement' })
+    await open.focus()
+    await page.keyboard.press('Space')
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+  } finally {
+    await app.close()
+  }
+})

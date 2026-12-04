@@ -41,6 +41,36 @@ describe('Canvas 2D renderer', () => {
     expect([canvas.width, canvas.height]).toEqual([1560, 1200])
   })
 
+  it('leaves the backing store alone when its size is unchanged', () => {
+    // Assigning width or height clears the canvas, even to the same value.
+    const ctx = createRecordingContext()
+    let writes = 0
+    let width = 0
+    let height = 0
+    const canvas = {
+      get width() {
+        return width
+      },
+      set width(v: number) {
+        writes++
+        width = v
+      },
+      get height() {
+        return height
+      },
+      set height(v: number) {
+        writes++
+        height = v
+      },
+      getContext: () => ctx,
+    }
+    const renderer = createCanvas2DRenderer(canvas)
+    renderer.resize({ width: 1040, height: 800 }, 2)
+    expect(writes).toBe(2)
+    renderer.resize({ width: 1040, height: 800 }, 2)
+    expect(writes).toBe(2)
+  })
+
   it('numbers only the visible measures', () => {
     const { ctx, renderer, frame } = setup('falling', { width: 1040, height: 800 })
     renderer.resize({ width: 1040, height: 800 }, 1)

@@ -173,8 +173,11 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
     resize: (size, ratio) => {
       dpr = Number.isFinite(ratio) && ratio > 0 ? ratio : 1
       cssSize = { width: Math.max(0, size.width), height: Math.max(0, size.height) }
-      canvas.width = Math.round(cssSize.width * dpr)
-      canvas.height = Math.round(cssSize.height * dpr)
+      // Assigning a size clears the canvas, even an unchanged one.
+      const width = Math.round(cssSize.width * dpr)
+      const height = Math.round(cssSize.height * dpr)
+      if (canvas.width !== width) canvas.width = width
+      if (canvas.height !== height) canvas.height = height
     },
     draw: (frame) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

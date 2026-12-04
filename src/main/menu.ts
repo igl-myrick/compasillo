@@ -90,7 +90,11 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
     }
     if (extra.type === 'checkbox' || extra.type === 'radio') result.checked = checked.has(id)
     if (!extra.role) {
-      result.click = () => {
+      const rendererKey = binding !== undefined && isRendererHandled(binding)
+      result.click = (_item, _window, event) => {
+        // macOS can fire key equivalents despite registerAccelerator: false. Those
+        // keys belong to the renderer, which ignores them while a text field has focus.
+        if (rendererKey && event.triggeredByAccelerator) return
         dispatch(id)
       }
     }
