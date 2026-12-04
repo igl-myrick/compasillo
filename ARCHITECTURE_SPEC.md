@@ -465,6 +465,8 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 
 **The README stays current.** When a slice changes something the README describes (status, features, platforms, build commands), it updates the README in the same slice. README changes need the maintainer's approval like in-app text and are listed with it in the slice summary.
 
+**Branches and pull requests.** Each slice is built on its own branch and reaches `main` through pull requests that pass CI on all three OSes and that the maintainer approves. A slice can span several pull requests, and it's done when its last one merges. Fixes and doc changes follow the same path. The rules are in `CLAUDE.md`.
+
 ### Slice 1: Scaffolding
 - electron-vite React + TypeScript project with the six script names. `.npmrc` with `node-linker=hoisted` and `save-exact=true`. Node pinned via `engines` and `.nvmrc` to match Electron's bundled Node.
 - `git init` with a public GitHub repository as the remote. macOS runners are free on public repos, so CI runs the full matrix on every push.
