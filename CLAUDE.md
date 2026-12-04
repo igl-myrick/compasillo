@@ -303,6 +303,10 @@ This project is licensed under **GPL v3**.
 - A pull request merges only when CI passes on Windows, macOS and Linux **and** the maintainer has approved it. Only the maintainer merges. Agents never merge their own pull requests.
 - Pull requests are merged with a merge commit, so the task-by-task commits stay in history.
 
+### Slices are built in chunks
+
+The slice plan splits each slice into a handful of chunks (usually 3–5), each ending in something the maintainer can try. After each chunk the agent runs `pnpm typecheck`, `pnpm lint` and `pnpm test`, asks before pushing the slice branch so CI runs on all three OSes, and stops with a report: what changed, how to try it, CI status, new or changed in-app text, and anything flagged for manual macOS testing. The next chunk starts only after the maintainer approves. A slice still merges as one pull request at the end.
+
 ## Working agreements for agents
 
 - Ask before: changing the stack or any dependency, changing the project file schema, changing IPC contracts, changing Electron security settings, or making large structural refactors.
