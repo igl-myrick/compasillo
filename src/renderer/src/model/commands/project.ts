@@ -21,20 +21,27 @@ export const setLayout: Command<{ layout: Layout }> = (project, { layout }) => {
   })
 }
 
-/** An empty composer or arranger removes the field. The title can't be blank. */
+/**
+ * Text is stored trimmed, as createProject stores it, so an edit that only adds
+ * surrounding spaces changes nothing and makes no undo step. An empty composer or
+ * arranger removes the field. The title can't be blank.
+ */
 export const setMetadata: Command<{ title?: string; composer?: string; arranger?: string }> = (
   project,
-  { title, composer, arranger },
+  args,
 ) => {
-  if (title !== undefined && title.trim() === '') return invalid('The title cannot be empty')
+  const title = args.title?.trim()
+  const composer = args.composer?.trim()
+  const arranger = args.arranger?.trim()
+  if (title === '') return invalid('The title cannot be empty')
   return edit(project, (draft) => {
     if (title !== undefined) draft.title = title
     if (composer !== undefined) {
-      if (composer.trim() === '') delete draft.composer
+      if (composer === '') delete draft.composer
       else draft.composer = composer
     }
     if (arranger !== undefined) {
-      if (arranger.trim() === '') delete draft.arranger
+      if (arranger === '') delete draft.arranger
       else draft.arranger = arranger
     }
   })

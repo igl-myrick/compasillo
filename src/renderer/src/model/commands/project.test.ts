@@ -73,3 +73,22 @@ describe('setHandColor', () => {
     expect(out.tracks[0]?.handColors).toEqual({ right: '#ffffff' })
   })
 })
+
+describe('setMetadata trimming', () => {
+  it('stores text without surrounding whitespace, keeping inner spaces', () => {
+    const p = projectWith([])
+    const out = expectOk(
+      p,
+      setMetadata(p, { title: '  My Song ', composer: ' J. S. Bach ', arranger: ' Me ' }, ctx()),
+    )
+    expect(out).toMatchObject({ title: 'My Song', composer: 'J. S. Bach', arranger: 'Me' })
+  })
+
+  it('makes no change, and so no undo step, when only whitespace differs', () => {
+    const p = projectWith([])
+    const named = expectOk(p, setMetadata(p, { title: 'Song', composer: 'Bach' }, ctx()))
+    const r = setMetadata(named, { title: 'Song ', composer: ' Bach' }, ctx())
+    expect(r).toMatchObject({ ok: true, patches: [], inversePatches: [] })
+    expect(r.ok && r.project).toBe(named)
+  })
+})
