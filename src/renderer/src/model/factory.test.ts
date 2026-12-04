@@ -50,3 +50,27 @@ describe('createProject', () => {
     expect([next(), next()]).toEqual(['n1', 'n2'])
   })
 })
+
+describe('createProject options', () => {
+  it('rounds the BPM to two decimals', () => {
+    const p = createProject({ bpm: 90.456 }, sequentialIds('id'))
+    expect(p.tempoChanges[0]?.bpm).toBe(90.46)
+    expect(projectSchemaV1.safeParse(p).success).toBe(true)
+  })
+  it('trims text fields and leaves out blank ones', () => {
+    const p = createProject(
+      { title: '  Song  ', composer: '   ', arranger: ' Someone ' },
+      sequentialIds('id'),
+    )
+    expect(p.title).toBe('Song')
+    expect('composer' in p).toBe(false)
+    expect(p.arranger).toBe('Someone')
+  })
+  it.each([
+    ['a BPM out of range', { bpm: 5 }],
+    ['a meter that is not allowed', { meter: { numerator: 32, denominator: 4 as const } }],
+    ['an unknown key', { key: { tonic: 'D#', mode: 'major' as const } }],
+  ])('throws for %s rather than build a project that will not save', (_name, options) => {
+    expect(() => createProject(options, sequentialIds('id'))).toThrow(RangeError)
+  })
+})
