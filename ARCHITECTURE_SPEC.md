@@ -520,6 +520,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - User soundfont (app-wide setting, fallback plus notice).
 - Credits screen. `THIRD_PARTY_NOTICES.md` completed.
 - Installers: Windows NSIS, macOS DMG (ad-hoc signed, not notarized; see D26), Linux AppImage, deb and rpm.
+- Menu bar review on each OS. On Windows in dark mode, a thin light line shows under the native menu bar. Windows draws it in the window frame, which the page can't paint over. Check Linux menu bars too, then decide whether the native menus stay as they are.
 - **Smoke test:** export MIDI.
 - **Done:** a shippable MVP.
 
