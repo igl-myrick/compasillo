@@ -57,6 +57,12 @@ describe('toStoredBpm', () => {
     expect(toStoredBpm(60, m(6, 8))).toBe(90)
     expect(toStoredBpm(60, m(2, 2))).toBe(120)
   })
+
+  it('rounds the exact value half up, not a float approximation of it', () => {
+    // 6.67 × 1.5 is exactly 10.005, which a float multiply lands just below.
+    expect(toStoredBpm(6.67, m(6, 8))).toBe(10.01)
+    expect(toStoredBpm(266.66, m(6, 8))).toBe(399.99)
+  })
 })
 
 describe('tempoLimitsInUnit', () => {

@@ -35,8 +35,15 @@ export const displayTempo = (bpm: number, meter: Meter): { unit: NoteValue; valu
   return { unit: noteValueForTicks(unitTicks), value: perMinute }
 }
 
-export const toStoredBpm = (value: number, meter: Meter): number =>
-  roundBpm((value * tempoInBeatUnits(120, meter).unitTicks) / PPQ)
+/**
+ * Back to quarter notes per minute, rounded half up to 2 decimals. Works in whole
+ * hundredths, so 6.67 in 6/8 is exactly 10.005 → 10.01, where a float multiply
+ * lands on 10.00499… and rounds down.
+ */
+export const toStoredBpm = (value: number, meter: Meter): number => {
+  const cents = Math.round(value * 100)
+  return roundBpm(Math.round((cents * tempoInBeatUnits(120, meter).unitTicks) / PPQ) / 100)
+}
 
 // A tiny tolerance keeps an exact limit (10 in 4/4) from moving a step through
 // floating-point error.

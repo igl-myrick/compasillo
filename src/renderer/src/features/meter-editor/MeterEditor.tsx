@@ -29,6 +29,14 @@ type Props = {
 
 type Mode = MeterDraft['mode']
 
+// Instead of autoFocus, which runs before the dialog opens and loses focus to it.
+const focusOnMount = (el: HTMLInputElement | null): void => {
+  if (el)
+    queueMicrotask(() => {
+      el.focus()
+    })
+}
+
 /** UI_SPEC §7.3. */
 export function MeterEditor({
   initial,
@@ -100,7 +108,7 @@ export function MeterEditor({
                 aria-label="Top number"
                 inputMode="numeric"
                 maxLength={2}
-                autoFocus
+                ref={focusOnMount}
                 value={draft.numeratorText}
                 onChange={(e) => {
                   update({ numeratorText: e.target.value.replace(/\D/g, '') })
@@ -181,6 +189,7 @@ function GroupField({
   useEffect(() => {
     const input = ref.current
     if (!input) return
+    input.focus()
     const onBeforeInput = (event: Event): void => {
       const e = event as InputEventLike
       e.preventDefault()
@@ -217,7 +226,6 @@ function GroupField({
       className={styles.numerator}
       aria-label="Beat groups"
       inputMode="numeric"
-      autoFocus
       value={display}
       onChange={() => undefined}
     />

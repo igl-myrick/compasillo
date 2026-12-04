@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import styles from './Dialog.module.css'
 
 type Props = {
@@ -30,7 +30,9 @@ export function Dialog({
     onCloseRef.current = onClose
   })
 
-  useEffect(() => {
+  // A layout effect, so the dialog is open before any child's effect moves focus into
+  // it; showModal would otherwise take focus back.
+  useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
