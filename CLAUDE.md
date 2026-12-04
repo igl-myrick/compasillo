@@ -294,6 +294,15 @@ This project is licensed under **GPL v3**.
 - No soundfont, sample, font, image, or other asset may be added without its license file alongside it and an entry in `THIRD_PARTY_NOTICES.md`. Its license must permit redistribution. Never download assets from the web without the maintainer's approval.
 - Non-code assets keep their own licenses (e.g. the default soundfont is CC BY 3.0) and ship as separate files next to the GPL v3 code, never compiled or embedded into it. Assets with NonCommercial (NC) or NoDerivatives (ND) terms are not allowed.
 
+## Branches and pull requests
+
+- `main` changes only through pull requests. Never commit or push directly to `main`.
+- Do all work on a branch named `<kind>/<short-name>`, where kind is `slice-N`, `fix`, `docs`, `chore` or `ci`. For example: `slice-2/core-logic`, `fix/csp-meta`, `docs/branch-rule`.
+- Ask the maintainer before every push and before opening a pull request.
+- A pull request's description says what changed and how it was tested. It also lists the in-app text and README changes that need approval (`ARCHITECTURE_SPEC.md` §9), and anything flagged for manual macOS testing.
+- A pull request merges only when CI passes on Windows, macOS and Linux **and** the maintainer has approved it. Only the maintainer merges. Agents never merge their own pull requests.
+- Pull requests are merged with a merge commit, so the task-by-task commits stay in history.
+
 ## Working agreements for agents
 
 - Ask before: changing the stack or any dependency, changing the project file schema, changing IPC contracts, changing Electron security settings, or making large structural refactors.
