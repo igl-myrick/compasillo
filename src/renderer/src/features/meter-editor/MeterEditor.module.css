@@ -1,0 +1,111 @@
+.layout {
+  display: flex;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-5));
+}
+
+.left {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  border-right: 1px solid var(--border-1);
+}
+
+.right {
+  width: 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-5);
+}
+
+.signature {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.numerator {
+  width: 100%;
+  min-width: 70px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-2);
+  background: var(--surface-inset);
+  color: var(--text-primary);
+  font-size: 24px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.numerator:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(69, 211, 196, 0.25);
+}
+
+.bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text-primary);
+}
+
+.denominators > button {
+  min-width: 34px;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 2px 0;
+}
+
+.hint {
+  min-height: 1.3em;
+  font-size: var(--type-body);
+  color: var(--text-muted);
+}
+
+.label {
+  font-size: var(--type-label);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+
+.common {
+  display: grid;
+  grid-template-columns: repeat(2, 42px);
+  gap: var(--space-1);
+}
+
+.commonButton {
+  padding: var(--space-1) 0;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.commonButton:hover {
+  border-color: var(--text-muted);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.reason {
+  font-size: var(--type-body);
+  color: var(--text-muted);
+}
+
+.remove {
+  color: var(--danger);
+}

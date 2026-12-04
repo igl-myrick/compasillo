@@ -7,10 +7,10 @@ import styles from './Button.module.css'
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
 
 type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> & {
-  variant?: ButtonVariant
+  variant?: ButtonVariant | undefined
   /** Its first binding is appended to the tooltip: "Zoom in (Ctrl+=)". */
-  shortcut?: CommandId
-  tooltip?: string
+  shortcut?: CommandId | undefined
+  tooltip?: string | undefined
   children: ReactNode
 }
 
