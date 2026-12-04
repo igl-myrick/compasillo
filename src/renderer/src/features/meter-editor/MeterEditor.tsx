@@ -212,11 +212,13 @@ function GroupField({
     }
   }, [])
 
-  // Keep the caret at the end after every change.
+  // Keep the caret, and the view, at the end after every change. The value is set by
+  // code rather than typed, so the browser doesn't scroll to the caret by itself.
   useLayoutEffect(() => {
     const input = ref.current
     if (input && document.activeElement === input) {
       input.setSelectionRange(display.length, display.length)
+      input.scrollLeft = input.scrollWidth
     }
   }, [display])
 

@@ -97,3 +97,37 @@ test('Esc closes the dialog and Space presses the focused button', async () => {
     await app.close()
   }
 })
+
+test('meter editor: a beat-group entry wider than the field keeps its end in view', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog
+      .getByRole('radiogroup', { name: 'Meter' })
+      .getByRole('radio', { name: 'More…' })
+      .click()
+    const meterEditor = page.getByRole('dialog', { name: 'Meter' })
+    await meterEditor.getByRole('radio', { name: 'Group' }).click()
+    const field = meterEditor.getByRole('textbox', { name: 'Beat groups' })
+    await field.click()
+    await page.keyboard.type('12+12+12+12+12+12+12')
+    await expect(field).toHaveValue('12+12+12+12+12+12+12')
+
+    const metrics = () =>
+      field.evaluate((el: HTMLInputElement) => ({
+        overflows: el.scrollWidth > el.clientWidth,
+        hiddenAfterEnd: el.scrollWidth - el.clientWidth - el.scrollLeft,
+      }))
+    expect((await metrics()).overflows).toBe(true)
+    await expect.poll(async () => (await metrics()).hiddenAfterEnd).toBeLessThanOrEqual(1)
+
+    // Deleting keeps the end in view too.
+    await page.keyboard.press('Backspace')
+    await expect(field).toHaveValue('12+12+12+12+12+12+1')
+    await expect.poll(async () => (await metrics()).hiddenAfterEnd).toBeLessThanOrEqual(1)
+  } finally {
+    await app.close()
+  }
+})
