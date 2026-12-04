@@ -147,6 +147,33 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
     expect(c.up(ptr(pt.x, pt.y), env)).toEqual({ kind: 'select', ids: ['a'], audition: [] })
   })
 
+  it('keeps the multi-selection when the press turns into a drag', () => {
+    const { env, at } = setup(orientation, [note('a', 60, 0), note('b', 62, 0)], ['a', 'b'])
+    const c = createGestureController()
+    const pt = at(0, 60, 480)
+    c.down(ptr(pt.x, pt.y), env)
+    expect(c.move(ptr(pt.x + 10, pt.y), env)).toEqual({ kind: 'none' })
+    expect(c.up(ptr(pt.x + 10, pt.y), env)).toEqual({ kind: 'none' })
+  })
+
+  it('still narrows when the press moves only 2px', () => {
+    const { env, at } = setup(orientation, [note('a', 60, 0), note('b', 62, 0)], ['a', 'b'])
+    const c = createGestureController()
+    const pt = at(0, 60, 480)
+    c.down(ptr(pt.x, pt.y), env)
+    c.move(ptr(pt.x + 2, pt.y), env)
+    expect(c.up(ptr(pt.x + 2, pt.y), env)).toEqual({ kind: 'select', ids: ['a'], audition: [] })
+  })
+
+  it('treats a 3px move on empty space as a click', () => {
+    const { env, at } = setup(orientation, [])
+    const c = createGestureController()
+    const pt = at(250, 62)
+    c.down(ptr(pt.x, pt.y), env)
+    expect(c.move(ptr(pt.x + 3, pt.y), env)).toEqual({ kind: 'none' })
+    expect(c.up(ptr(pt.x + 3, pt.y), env)).toEqual({ kind: 'insertion', tick: 240, pitch: 62 })
+  })
+
   it('toggles with shift: adds and auditions, removes silently', () => {
     const { env, at } = setup(orientation, [note('a', 60, 0), note('b', 62, 0)], ['a'])
     const c = createGestureController()

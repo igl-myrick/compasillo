@@ -50,7 +50,7 @@ type State =
   | { mode: 'idle' }
   | { mode: 'empty'; x: number; y: number; shift: boolean }
   // Down on an already-selected note: the selection is kept until we know it's a click.
-  | { mode: 'selected-note'; id: string }
+  | { mode: 'selected-note'; id: string; x: number; y: number; dragged: boolean }
   | { mode: 'box'; x: number; y: number; shift: boolean }
 
 const IDLE: State = { mode: 'idle' }
@@ -94,7 +94,7 @@ export const createGestureController = (): GestureController => {
           return { kind: 'select', ids, audition: selected ? [] : [id] }
         }
         if (selected) {
-          state = { mode: 'selected-note', id }
+          state = { mode: 'selected-note', id, x: p.x, y: p.y, dragged: false }
           return NONE
         }
         return { kind: 'select', ids: [id], audition: [id] }
@@ -110,6 +110,10 @@ export const createGestureController = (): GestureController => {
         if (Math.hypot(p.x - state.x, p.y - state.y) <= DRAG_THRESHOLD_PX) return NONE
         state = { mode: 'box', x: state.x, y: state.y, shift: state.shift }
       }
+      if (state.mode === 'selected-note' && !state.dragged) {
+        // Task 6 turns this drag into a move; recording it keeps the release from narrowing.
+        state.dragged = Math.hypot(p.x - state.x, p.y - state.y) > DRAG_THRESHOLD_PX
+      }
       return state.mode === 'box' ? boxIntent(state, p, env, false) : NONE
     },
 
@@ -117,7 +121,10 @@ export const createGestureController = (): GestureController => {
       const s = state
       state = IDLE
       if (s.mode === 'box') return boxIntent(s, p, env, true)
-      if (s.mode === 'selected-note') return { kind: 'select', ids: [s.id], audition: [] }
+      if (s.mode === 'selected-note') {
+        const dragged = s.dragged || Math.hypot(p.x - s.x, p.y - s.y) > DRAG_THRESHOLD_PX
+        return dragged ? NONE : { kind: 'select', ids: [s.id], audition: [] }
+      }
       if (s.mode === 'empty') {
         // Insertion goes where the press landed, not where a few pixels of jitter ended.
         const { tick, pitch } = musicAt(env.view, s.x, s.y)
