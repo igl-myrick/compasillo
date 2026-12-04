@@ -2,7 +2,7 @@
 // The time zoom is shared by both views, so switching keeps your place.
 import { create } from 'zustand'
 import { LAYOUT_RANGES } from '@shared/constants'
-import { DEFAULT_GRID, type GridId } from '../model/grid'
+import { DEFAULT_GRID, type GridId, type GridSetting } from '../model/grid'
 import type { Project } from '../model/types'
 import type { Orientation } from '../render/transform'
 import {
@@ -24,6 +24,10 @@ type Size = { width: number; height: number }
 
 interface ViewStore extends ViewState {
   grid: GridId
+  snap: boolean
+  setGrid(grid: GridId): void
+  toggleSnap(): void
+  gridSetting(): GridSetting
   canvasSize: Size
   canvasLayout: CanvasLayout | null
   setCanvasSize(size: Size): void
@@ -53,8 +57,17 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
   scrollTick: 0,
   pitchScrollPx: 0,
   grid: DEFAULT_GRID,
+  snap: true,
   canvasSize: { width: 0, height: 0 },
   canvasLayout: null,
+
+  setGrid: (grid) => {
+    set({ grid })
+  },
+  toggleSnap: () => {
+    set({ snap: !get().snap })
+  },
+  gridSetting: () => (get().snap ? get().grid : 'none'),
 
   setCanvasSize: (canvasSize) => {
     const s = get()
@@ -72,7 +85,7 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
       pxPerTick: DEFAULT_PX_PER_TICK,
       scrollTick: 0,
       pitchScrollPx: 0,
-      grid: DEFAULT_GRID,
+      // grid and snap are app-wide choices, so they survive opening another project
       canvasLayout: layoutFor('falling', get().canvasSize, p),
     })
   },
