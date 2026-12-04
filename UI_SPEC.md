@@ -305,11 +305,11 @@ A dialog, 360px wide, opened from More… in the new-arrangement dialog and from
 ```
  Meter · measure 9                         ✕
  ( Number | Group )        Common
-    ┌────┐                 [ 2/4 ] [ 3/4 ]
-    │ 7  │                 [ 4/4 ] [ 2/2 ]
-    ├────┤                 [ 6/8 ] [ 9/8 ]
-    2  4  8  16            [12/8 ] [ 5/8 ]
-    = 7 · one digit per group  [ 7/8 ]
+    ┌────┐                 [ 4/4 ] [12/8 ]
+    │ 7  │                 [ 3/4 ] [ 9/8 ]
+    ├────┤                 [ 2/4 ] [ 6/8 ]
+    2  4  8  16            [ 2/2 ] [ 5/8 ]
+    = 7 · one digit per group
  Remove                       [Cancel] [Apply]
 ```
 
@@ -319,7 +319,7 @@ A dialog, 360px wide, opened from More… in the new-arrangement dialog and from
   - Invalid input disables Apply with the reason in its place.
 - Right: **Common**, plain "4/4"-style labels, 2 per row. Clicking one sets the meter and clears any grouping.
 - Remove only appears when editing an existing change (never on measure 1).
-- **Open item:** the contents of the Common list are not final (`ARCHITECTURE_SPEC.md` §10 mentions 8/8 presets). Changing the list is a content decision, deferred by the maintainer.
+- The Common list is **4/4, 3/4, 2/4, 2/2** in the left column and **12/8, 9/8, 6/8, 5/8** in the right, row by row as drawn above (maintainer, 2026-12-03). 7/8 was left out so the list fills an even grid. The list can still be revised as a content decision.
 
 ### 7.4 Key editor
 
@@ -500,6 +500,5 @@ No project file has shipped and no code exists yet, so changes 1–3 go **straig
 
 ## 15. Open items
 
-- The Common meter list contents (§7.3).
 - Wordmark styling on the start screen (placeholder).
 - Whether the start screen gets a tagline, and its wording.

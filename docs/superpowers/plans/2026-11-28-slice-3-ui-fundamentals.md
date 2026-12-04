@@ -14,6 +14,8 @@
 
 **Spec:** `UI_SPEC.md` (§2–§6.3, §6.7, §7.3, §8.3, §10, §11), `ARCHITECTURE_SPEC.md` (§9 slice 3, D2, D5–D7, D12) and `CLAUDE.md`. Slices 1 and 2 must be complete; this plan uses slice 2's `createProject`, meter and tempo math, `GRID_TICKS` and the transform from `render/transform.ts` and `render/pitch-axis.ts`.
 
+**Branch:** all work happens on `slice-3/ui-fundamentals`, cut from `main` after slice 2 merged. Never commit to `main`; ask before pushing and before opening the pull request (Task 11, Step 8).
+
 **Maintainer approval needed:** the plan adds four IPC channels (Task 4). `CLAUDE.md` asks for approval before changing IPC contracts, so approving this plan approves them.
 
 ## Global Constraints
@@ -124,7 +126,7 @@
   - `noteValueForTicks(ticks: number): NoteValue`: 1920 → whole, 1440 → dotted half, 960 → half, 720 → dotted quarter, 480 → quarter, 360 → dotted eighth, 240 → eighth, 120 → sixteenth. Throws `RangeError` otherwise. Slice 2's `tempoInBeatUnits` only ever returns these values (see its D6 note).
   - `displayTempo(bpm: number, meter: Meter): { unit: NoteValue; value: number }`, following D6 through `tempoInBeatUnits`
   - `toStoredBpm(value: number, meter: Meter): number`: back to quarter notes per minute, via `roundBpm`
-  - `tempoLimitsInUnit(meter: Meter): { low: number; high: number }`: 10 and 400 expressed in the display unit, rounded to 2 decimals
+  - `tempoLimitsInUnit(meter: Meter): { low: number; high: number }`: 10 and 400 expressed in the display unit. `low` is rounded **up** and `high` **down** to 2 decimals, so both limits are themselves accepted: rounding to the nearest would show 266.67 for 6/8, which stores 400.01 and is refused. Round with a small tolerance (`Math.ceil(x × 100 − 1e-9) / 100`, and likewise for floor) so an exact value isn't pushed a step by floating-point error.
   - `formatMeter(meter: Meter): string`, for example `'3+3+2/8'` or `'4/4'`
   - `formatKeyShort(key: Key): string`, for example `'C♯m'` or `'E♭'` (minor gets `m`)
   - `signatureLabel(signature: number): string`: `0` → `'–'`, `2` → `'2♯'`, `-3` → `'3♭'`
@@ -144,7 +146,8 @@
     - `displayTempo(120, 3+3/4)` → `{ unit: dotted half, value: 40 }`
     - `displayTempo(120, 5+5/8)` → `{ unit: eighth, value: 240 }` (equal beats of 5 eighths have no single note value, so the denominator is used)
     - `toStoredBpm(60, 6/8)` → 90, and `toStoredBpm(60, 2/2)` → 120
-    - `tempoLimitsInUnit(6/8)` → `{ low: 6.67, high: 266.67 }`, and for 4/4 → `{ low: 10, high: 400 }`
+    - `tempoLimitsInUnit(6/8)` → `{ low: 6.67, high: 266.66 }`, and for 4/4 → `{ low: 10, high: 400 }`
+    - for every meter in Task 6's `COMMON_METERS`, plus 3+3/4 and 3+3+2/8: `toStoredBpm(low)` is at least 10 and `toStoredBpm(high)` at most 400
     - `formatMeter({ numerator: 8, denominator: 8, groups: [3, 3, 2] })` → `'3+3+2/8'`
     - `formatKeyShort({ tonic: 'C#', mode: 'minor' })` → `'C♯m'`
     - `signatureLabel(-6)` → `'6♭'`
@@ -446,7 +449,7 @@
   groupInput(raw: string, typed: string): string    // a keystroke appended at the end
   groupBackspace(raw: string): string
   groupTotal(d: MeterDraft): number | null          // for the "= 7" hint; null when invalid
-  COMMON_METERS: readonly Meter[]                    // 2/4 3/4 4/4 2/2 6/8 9/8 12/8 5/8 7/8 (open item, UI_SPEC §7.3)
+  COMMON_METERS: readonly Meter[]                    // row by row, 2 per row: 4/4 12/8, 3/4 9/8, 2/4 6/8, 2/2 5/8 (UI_SPEC §7.3)
   ```
 - **Group input rules** (`UI_SPEC.md` §7.3; plan call: editing happens only at the end of the field):
   - `raw` is *digit mode* until it contains `+` or a space, and *explicit* after that.
@@ -466,7 +469,7 @@
 - `Segmented.tsx`: `Segmented<T extends string>({ options: { value: T; label: ReactNode; disabled?: boolean }[]; value: T; onChange; ariaLabel })`. A radio group with arrow-key navigation.
 - `MeterEditor.tsx`: `MeterEditor({ initial: Meter; title: string; onApply(m: Meter): void; onCancel(): void; onRemove?: () => void })`. Layout per §7.3 and `docs/ui-mockups/meter-editor.html`:
   - a Number | Group switch, the stacked signature (numerator field over the 2, 4, 8, 16 choices) and the hint "= N" in group mode
-  - **Common** on the right, 2 per row; clicking one sets it and clears grouping
+  - **Common** on the right, 2 per row in `COMMON_METERS` order: the left column is 4/4, 3/4, 2/4, 2/2 and the right is 12/8, 9/8, 6/8, 5/8. Clicking one sets it and clears grouping.
   - Apply is disabled with the reason shown in its place
   - Remove shows only when `onRemove` is passed
   - Enter applies; Esc cancels
@@ -486,7 +489,7 @@
     - eight `31`s → numerator 248, ok
   - Parsing in number mode: `''` → "Enter a number", `'0'` → "Use 1–31", `'32'` → "Use 1–31", `'7'` with 8 → `{ numerator: 7, denominator: 8 }` (no `groups` key)
   - `draftFromMeter({ numerator: 8, denominator: 8, groups: [3, 3, 2] })` → mode `'group'`, `groupDisplay` `'3+3+2'`. Parsing that draft gives the same meter back.
-  - `COMMON_METERS.map(formatMeter)` → `['2/4','3/4','4/4','2/2','6/8','9/8','12/8','5/8','7/8']`
+  - `COMMON_METERS.map(formatMeter)` → `['4/4','12/8','3/4','9/8','2/4','6/8','2/2','5/8']`
 
 - [ ] **Step 2: Run them to verify they fail.**
   Run: `pnpm vitest run src/renderer/src/features/meter-editor`
@@ -514,21 +517,25 @@
 - Create: `tests/e2e/new-arrangement.spec.ts`
 
 **Interfaces:**
-- Consumes: Tasks 2, 5, 6. Slice 2's `createProject`, `NewProjectOptions`, `randomId`, `LAYOUT_RANGES`.
+- Consumes: Tasks 2, 5, 6. Slice 2's `createProject`, `NewProjectOptions`, `randomId`, `LAYOUT_RANGES` (and `sequentialIds` in tests). `createProject` throws `RangeError` on options the schema rejects, so `validateDraft` must never pass a draft that would throw.
 - Produces, in `draft.ts`:
   ```ts
-  type NewArrangementDraft = { title: string; composer: string; arranger: string; layout: Layout; meter: Meter; key: Key; tempoText: string }
-  initialDraft(): NewArrangementDraft   // 'Untitled', '', '', 88, 4/4, C major, '120'
+  type NewArrangementDraft = { title: string; composer: string; arranger: string; layout: Layout; meter: Meter; key: Key; tempoText: string; shownBpm: number | null }
+  initialDraft(): NewArrangementDraft   // 'Untitled', '', '', 88, 4/4, C major, '120', shownBpm 120
+  withTempoText(d: NewArrangementDraft, text: string): NewArrangementDraft   // clears shownBpm
   withMeter(d: NewArrangementDraft, meter: Meter): NewArrangementDraft
   validateDraft(d: NewArrangementDraft): { ok: true; options: NewProjectOptions } | { ok: false; reason: string }
   QUICK_METERS: readonly Meter[]        // 4/4, 3/4, 12/8
   ```
-- **`withMeter`** (plan call): the tempo field shows the stored quarter-note tempo in the new meter's unit. If the current text is valid, it's converted (4/4 `'120'` → 12/8 `'80'`), so the speed doesn't silently change. If it's invalid, it's kept as typed.
+- **`withMeter`** (plan call): the tempo field shows the stored quarter-note tempo in the new meter's unit, so the speed doesn't silently change (4/4 `'120'` → 12/8 `'80'`).
+  - `shownBpm` is the stored tempo the text was generated from. `withMeter` converts from `shownBpm` when it's set, otherwise from the typed text if it's valid, and sets `shownBpm` to that source. Converting from the stored value, not from the converted text, means switching meters back and forth never creeps: 4/4 `'100'` → 6/8 `'66.67'` → 4/4 gives `'100'`, not `'100.01'`.
+  - If the text is invalid, it's kept as typed and `shownBpm` stays null.
+  - Typing in the field goes through `withTempoText`, which clears `shownBpm`.
 - **Refusal reasons** (exact copy):
   - blank title: "Title required"
   - tempo not a number: "Enter a tempo"
   - more than 2 decimals: "Use at most 2 decimals"
-  - stored value outside 10–400: "Tempo must be {low}–{high}", using `tempoLimitsInUnit`
+  - stored value outside 10–400: "Tempo must be {low}–{high}", using `tempoLimitsInUnit`. The check uses the value `createProject` will store: `shownBpm` when set, otherwise `toStoredBpm(value, meter)` (already rounded by `roundBpm`).
 - In `options`, empty composer and arranger are omitted. The title is trimmed.
 - `TextField.tsx`: label, input and an optional `autoSelect` (select all on mount).
 - `Select.tsx`: `Select<T>({ value: T; options: { value: T; label: ReactNode }[]; onChange; ariaLabel })`. A button showing the current label, which opens a listbox popover below it. Arrow keys, Enter and Esc work, typing a letter jumps to it, and clicking outside closes it.
@@ -547,7 +554,10 @@
     - title `'  '` → "Title required"
     - `withMeter(initialDraft(), 12/8).tempoText` → `'80'`
     - 6/8 with `'60'` → `bpm: 90`
-    - 6/8 with `'300'` → "Tempo must be 6.67–266.67"
+    - 6/8 with `'300'` → "Tempo must be 6.67–266.66", and with `'266.67'` the same reason
+    - 6/8 with `'266.66'` → `bpm: 399.99`, and with `'6.67'` → `bpm: 10.01`
+    - `withTempoText(initialDraft(), '100')`, then `withMeter` 6/8 → `'66.67'`, then `withMeter` 4/4 → `'100'`. Validating the 6/8 draft gives `bpm: 100`.
+    - for any draft `validateDraft` accepts, `createProject(options, sequentialIds())` doesn't throw. Checked over every quick and common meter, each key in `KEY_CHOICES`, each layout, and tempos at both limits.
     - 3+3+2/8 with `'240'` → `bpm: 120`
     - 2/2 with `'60'` → `bpm: 120`
     - `'120.555'` → "Use at most 2 decimals"
@@ -589,7 +599,7 @@
 - Create: `src/renderer/src/state/view-store.ts`
 
 **Interfaces:**
-- Consumes: slice 2 `Orientation`, `ViewParams`, `Rect`, `uniformPitchAxis`, `keyboardPitchAxis`, `PitchAxis`, `LAYOUT_RANGES`, `measureLengthTicks`, `nextMeasureStartAtOrAfter`, `GRID_TICKS`, `DEFAULT_GRID`.
+- Consumes: slice 2 `Orientation`, `ViewParams`, `Rect`, `uniformPitchAxis`, `keyboardPitchAxis`, `PitchAxis`, `LAYOUT_RANGES`, `MAX_TICK`, `measureLengthTicks`, `nextMeasureStartAtOrAfter`, `GRID_TICKS`, `DEFAULT_GRID`.
 - Produces, in `viewport.ts` (all values are plan calls unless the spec gives them):
   ```ts
   ZOOM_LIMITS = { min: 0.01, max: 1 }          // px per tick: a quarter note spans 4.8–480px
@@ -616,9 +626,11 @@
 - **Rules:**
   - **Falling view:** keyboard at the bottom. `whiteKeyPx = width / whiteKeyCount`, the pitch axis is `keyboardPitchAxis`, and the keyboard height is `clamp(round(whiteKeyPx × 5), 48, 140)`. `pitchScrollPx` is always 0, since every key fits (§6.7).
   - **Piano roll:** keyboard on the left, `ROLL_KEYBOARD_PX` wide. The pitch axis is `uniformPitchAxis(range, ROLL_KEY_PX)`.
+  - **Coordinates:** slice 2's transform puts its origin at the top-left of `viewport`. `viewParams` sets `viewport` to the **note area's** size, so every `ViewParams` position is relative to the note area's top-left corner, not the canvas's. The renderer translates by `(noteArea.x, noteArea.y)` before drawing the note area. Pointer handlers subtract the same offset before calling `musicAt` or computing `anchorPx` (slice 4 relies on this for hit-testing). `CanvasLayout` rects (`noteArea`, `keyboard`) and `planKeyboard`'s key rects are canvas coordinates.
   - `anchorPx` is the distance along the time axis from the `scrollTick` edge: `noteArea.height − y` in falling, `x − noteArea.x` in roll. `zoomAt` keeps the tick under the anchor fixed, clamps `pxPerTick` to `ZOOM_LIMITS`, then clamps the scroll.
-  - `contentEndTick`: the end of the measure containing the last note end, or the end of measure `EMPTY_CONTENT_MEASURES` when there are no notes.
-  - `maxScrollTick` is `contentEndTick` plus `SCROLL_PAST_END_MEASURES` measures of the meter in effect there. Scroll is always clamped to `[0, maxScrollTick]`.
+  - `contentEndTick`: `nextMeasureStartAtOrAfter(meters, lastNoteEnd)`, so a note ending exactly on a downbeat ends the content there. With no notes, the end of measure `EMPTY_CONTENT_MEASURES`. Never more than `MAX_TICK`.
+  - `maxScrollTick` is `contentEndTick` plus `SCROLL_PAST_END_MEASURES` measures of the meter in effect there, capped at `MAX_TICK` (the length cap, D7). Scroll is always clamped to `[0, maxScrollTick]`.
+  - Grid lines and measure numbers are never drawn past `MAX_TICK`, so the grid ends where notes can't go. Past it the note area shows only its background.
   - `zoomToFit` sets `pxPerTick = clamp(timeExtentPx / contentEndTick)` and `scrollTick = 0`.
   - `centerPitchScroll` centers the midpoint of the notes' pitch range (or 60 when empty) in the note area. It's clamped to `[0, max(0, pitch.extent − noteArea.height)]`, so it's 0 when everything fits.
 - Produces, in `wheel.ts`:
@@ -639,9 +651,11 @@
   - `whiteKeyCount` for 88 (21–108) → 52, for 61 (36–96) → 36, for 128 (0–127) → 75.
   - `layoutCanvas('falling', 1040×800, 21–108)`: noteArea `{0, 0, 1040, 700}`, keyboard `{0, 700, 1040, 100}`.
   - `layoutCanvas('roll', 1000×600, 21–108)`: keyboard `{0, 0, 72, 600}`, noteArea `{72, 0, 928, 600}`, `pitch.extent` 1232.
+  - `viewParams` for that roll layout has `viewport` `{ width: 928, height: 600 }`, and `noteRect` of a note at tick 0 with scroll 0 has `x` 0 (relative to the note area).
   - `zoomAt({ ppt: 0.1, scroll: 0 }, 2, 240, emptyProject)` → `ppt 0.2`, `scroll 1200`. Zooming ×100 from 0.1 → `ppt 1`, and ×0.0001 → `0.01`.
   - `zoomAt` near tick 0 never yields a negative scroll.
-  - `contentEndTick(empty 4/4)` → 15360. With a note ending at 2000 → 3840.
+  - `contentEndTick(empty 4/4)` → 15360. With a note ending at 2000 → 3840, and with one ending at 1920 → 1920.
+  - A 4/4 project with a note ending at `MAX_TICK`: `contentEndTick` and `maxScrollTick` are both `MAX_TICK`.
   - `maxScrollTick(empty 4/4)` → 46080.
   - `scrollTimeBy(state, −1e9, …)` → scroll 0, and `+1e9` → `maxScrollTick`.
   - `zoomToFit` on an empty 4/4 project with a 700px time extent → `ppt = 700 / 15360`, scroll 0.
@@ -679,7 +693,7 @@
 - Produces, in `grid-lines.ts`:
   - `type GridLine = { tick: number; kind: 'downbeat' | 'beat' | 'subdivision'; alpha: number; measure?: number }`
   - `planGridLines(meters: readonly MeterChange[], range: { from: number; to: number }, grid: GridId, pxPerTick: number): GridLine[]`
-    - Sorted by tick, `from` inclusive and `to` exclusive.
+    - Sorted by tick, `from` inclusive and `to` exclusive. `to` is first capped at `MAX_TICK + 1`, so no line lies past the length cap.
     - Downbeats carry their 1-based `measure`.
     - Beats come from `beatLengthsTicks`, so they follow beat groups.
     - Subdivisions sit at `measureStart + k × GRID_TICKS[grid]` (restarting each measure, like snapping) and exclude ticks that are already beats or downbeats.
@@ -701,6 +715,7 @@
   - 3+3+2/8, `[0, 1920)`, eighth, ppt 0.1: beats at 720 and 1440; subdivisions at 240, 480, 960, 1200, 1680.
   - 4/4, `[1000, 3000)`, quarter: the first line is 1440. It includes 1920 as a downbeat with measure 2, and nothing outside the range.
   - Meters `[0: 4/4, 1920: 3/4]`, `[1920, 3360)`, quarter: downbeat 1920 (measure 2) and beats 2400 and 2880 only.
+  - 4/4, `[MAX_TICK − 1000, MAX_TICK + 5000)`, quarter: every line's tick is at most `MAX_TICK`.
   - Keyboard, falling, 1040×800 with 88 keys:
     - 52 whites and 36 blacks
     - the first white `{ pitch: 21, rect: {0, 700, 20, 100} }`
@@ -762,6 +777,7 @@
     - `fillText` is called with `'1'` through `'4'` and no others, because 700px at 0.1 shows 7000 ticks, or measures 1–4.
     - With scroll 19200: the first measure number drawn is `'11'`.
     - Every `moveTo` and `lineTo` y lies within `[0, 700]` (culling).
+    - In roll layout 1000×600, `translate(72, 0)` is called before the first grid line, and the downbeat at tick 0 is drawn at note-area x 0.
     - The keyboard draws 52 white and 36 black key rects: `fillRect` calls with each `planKeyboard` rect.
     - No call reads anything from a DOM API (the recording context exposes none).
   - `draw-loop.test.ts`, with a fake `requestFrame` queue:
@@ -848,12 +864,26 @@
   - Ctrl + wheel zooms at the pointer
   - the piano roll opens centered on middle C
 
-- [ ] **Step 6: Commit and push (ask first).**
+- [ ] **Step 6: Check the README.**
+  If `README.md` describes anything this slice changes (status, features, platforms, build commands), update it in this slice. README changes need approval and go in the Step 7 list. If nothing needs to change, say so in the summary.
+
+- [ ] **Step 7: Collect the in-app text for approval.**
+  List every user-visible string this slice adds or changes (`CLAUDE.md`, "Working agreements"; `ARCHITECTURE_SPEC.md` §9), marking each as from `UI_SPEC.md` or new. Wording from `UI_SPEC.md` still needs approval, but the new strings need the most attention. Known new strings:
+  - tempo refusals: "Enter a tempo", "Use at most 2 decimals", "Tempo must be {low}–{high}"
+  - meter refusals: "Enter a number", "Use 1–31", "At least 2 groups", "At most 8 groups", "Groups are 1–31"
+  - the meter editor title "Meter" in the new-arrangement dialog
+  - every menu label in `main/menu.ts`, including "Switch View"
+  - every Shortcuts drawer label in `@shared/shortcuts`, including "Move selection" and "Move by an octave or measure"
+  - tooltips ("Zoom in (Ctrl+=)" and the rest) and accessibility labels ("Quarter note equals", the rail's Shortcuts button, the zoom buttons)
+
+  The list goes in the slice summary and the pull request description.
+
+- [ ] **Step 8: Commit, then ask before pushing and opening the pull request.**
   ```bash
   git add -A
   git commit -m "feat(editor): editor screen with both views, zoom, scroll and shortcuts drawer"
   ```
-  Expected: CI green on all three OSes.
+  All slice 3 work is on the branch `slice-3/ui-fundamentals` (`CLAUDE.md`, "Branches and pull requests"). The pull request description says what changed and how it was tested, and includes the Step 7 list, any README changes and everything flagged below for manual macOS and Linux testing. Expected: CI green on all three OSes on the pull request; the maintainer reviews and merges.
 
 **Slice 3 done:** you can create an arrangement from the start screen and scroll and zoom around it in both views. The menus, tokens, font, glyphs, shortcut table, meter editor and renderer are in place for slice 4.
 
