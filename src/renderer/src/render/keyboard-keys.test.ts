@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { LAYOUT_RANGES } from '@shared/constants'
+import { planKeyboard } from './keyboard-keys'
+import { layoutCanvas, viewParams } from './viewport'
+
+const R88 = LAYOUT_RANGES[88]
+
+describe('planKeyboard', () => {
+  it('lays out all 88 keys along the bottom in falling view', () => {
+    const layout = layoutCanvas('falling', { width: 1040, height: 800 }, R88)
+    const view = viewParams(
+      { orientation: 'falling', pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0 },
+      layout,
+    )
+    const keys = planKeyboard(view, layout)
+    expect(keys.filter((k) => !k.black)).toHaveLength(52)
+    expect(keys.filter((k) => k.black)).toHaveLength(36)
+    expect(keys[0]).toEqual({
+      pitch: 21,
+      black: false,
+      rect: { x: 0, y: 700, width: 20, height: 100 },
+    })
+    expect(keys.find((k) => k.pitch === 22)?.rect).toEqual({ x: 14, y: 700, width: 12, height: 62 })
+    // Whites first, then blacks, so blacks draw on top.
+    const firstBlack = keys.findIndex((k) => k.black)
+    expect(keys.slice(firstBlack).every((k) => k.black)).toBe(true)
+  })
+
+  it('stacks visible rows on the left in the piano roll', () => {
+    const layout = layoutCanvas('roll', { width: 1000, height: 600 }, R88)
+    const view = viewParams(
+      { orientation: 'roll', pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 253 },
+      layout,
+    )
+    const keys = planKeyboard(view, layout)
+    expect(keys.find((k) => k.pitch === 60)?.rect).toEqual({ x: 0, y: 293, width: 72, height: 14 })
+    for (const k of keys) {
+      expect(k.rect.y + k.rect.height).toBeGreaterThan(0)
+      expect(k.rect.y).toBeLessThan(600)
+    }
+    expect(keys.length).toBeLessThan(88)
+    const black = keys.find((k) => k.black)
+    expect(black?.rect.width).toBeCloseTo(43.2)
+    expect((black?.rect.x ?? 0) + (black?.rect.width ?? 0)).toBeCloseTo(72)
+  })
+})
