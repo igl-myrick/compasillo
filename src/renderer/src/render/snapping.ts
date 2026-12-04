@@ -25,3 +25,15 @@ export const snapDurationTicks = (durationTicks: number, grid: GridId): number =
   const step = GRID_TICKS[grid]
   return Math.max(step, Math.round(durationTicks / step) * step)
 }
+
+/** Start of the grid cell containing the tick; cells restart at each measure. */
+export const gridCellStart = (
+  meters: readonly MeterChange[],
+  tick: number,
+  grid: GridSetting,
+): number => {
+  if (grid === 'none' || tick <= 0) return Math.max(0, Math.floor(tick))
+  const step = GRID_TICKS[grid]
+  const { measureStartTick } = positionAt(meters, tick)
+  return measureStartTick + Math.floor((tick - measureStartTick) / step) * step
+}
