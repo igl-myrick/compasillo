@@ -1,0 +1,54 @@
+// The drawing seam (D9): React and the editor talk to a Renderer, never to a canvas
+// API, so a WebGL implementation can replace Canvas 2D later.
+import type { GridId } from '../model/grid'
+import type { Project } from '../model/types'
+import type { Theme } from './tokens'
+import type { ViewParams } from './transform'
+import type { CanvasLayout } from './viewport'
+
+export type FrameInput = {
+  project: Project
+  view: ViewParams
+  layout: CanvasLayout
+  grid: GridId
+  theme: Theme
+}
+
+export interface Renderer {
+  /** `cssSize` is the canvas's size in CSS pixels. */
+  resize(cssSize: { width: number; height: number }, dpr: number): void
+  draw(frame: FrameInput): void
+  dispose(): void
+}
+
+/** Only what the renderer uses, so tests can record it without a DOM. */
+export type DrawContext = Pick<
+  CanvasRenderingContext2D,
+  | 'setTransform'
+  | 'clearRect'
+  | 'fillRect'
+  | 'fillText'
+  | 'beginPath'
+  | 'moveTo'
+  | 'lineTo'
+  | 'stroke'
+  | 'createLinearGradient'
+  | 'save'
+  | 'restore'
+  | 'rect'
+  | 'clip'
+  | 'translate'
+  | 'fillStyle'
+  | 'strokeStyle'
+  | 'lineWidth'
+  | 'font'
+  | 'globalAlpha'
+  | 'textBaseline'
+  | 'textAlign'
+>
+
+export type CanvasLike = {
+  width: number
+  height: number
+  getContext(id: '2d'): DrawContext | null
+}

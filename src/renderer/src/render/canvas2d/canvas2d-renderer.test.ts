@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import { LAYOUT_RANGES } from '@shared/constants'
+import { createProject } from '../../model/factory'
+import { sequentialIds } from '../../model/ids'
+import { planKeyboard } from '../keyboard-keys'
+import type { FrameInput } from '../renderer'
+import { createRecordingContext, type RecordingContext } from '../testing/recording-context'
+import { buildTheme } from '../tokens'
+import { layoutCanvas, viewParams, type ViewState } from '../viewport'
+import { createCanvas2DRenderer } from './canvas2d-renderer'
+
+const setup = (orientation: 'falling' | 'roll', size: { width: number; height: number }) => {
+  const ctx = createRecordingContext()
+  const canvas = { width: 0, height: 0, getContext: () => ctx }
+  const renderer = createCanvas2DRenderer(canvas)
+  const project = createProject({}, sequentialIds('t'))
+  const layout = layoutCanvas(orientation, size, LAYOUT_RANGES[88])
+  const frame = (over: Partial<ViewState> = {}): FrameInput => ({
+    project,
+    layout,
+    grid: 'eighth',
+    theme: buildTheme(),
+    view: viewParams(
+      { orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0, ...over },
+      layout,
+    ),
+  })
+  return { ctx, canvas, renderer, frame, layout }
+}
+
+const ops = (ctx: RecordingContext, op: string) => ctx.calls.filter((c) => c.op === op)
+
+describe('Canvas 2D renderer', () => {
+  it('sizes the backing store for the device pixel ratio', () => {
+    const { ctx, canvas, renderer, frame } = setup('falling', { width: 1040, height: 800 })
+    renderer.resize({ width: 1040, height: 800 }, 2)
+    expect([canvas.width, canvas.height]).toEqual([2080, 1600])
+    renderer.draw(frame())
+    expect(ctx.calls[0]).toEqual({ op: 'setTransform', args: [2, 0, 0, 2, 0, 0] })
+    renderer.resize({ width: 1040, height: 800 }, 1.5)
+    expect([canvas.width, canvas.height]).toEqual([1560, 1200])
+  })
+
+  it('leaves the backing store alone when its size is unchanged', () => {
+    // Assigning width or height clears the canvas, even to the same value.
+    const ctx = createRecordingContext()
+    let writes = 0
+    let width = 0
+    let height = 0
+    const canvas = {
+      get width() {
+        return width
+      },
+      set width(v: number) {
+        writes++
+        width = v
+      },
+      get height() {
+        return height
+      },
+      set height(v: number) {
+        writes++
+        height = v
+      },
+      getContext: () => ctx,
+    }
+    const renderer = createCanvas2DRenderer(canvas)
+    renderer.resize({ width: 1040, height: 800 }, 2)
+    expect(writes).toBe(2)
+    renderer.resize({ width: 1040, height: 800 }, 2)
+    expect(writes).toBe(2)
+  })
+
+  it('numbers only the visible measures', () => {
+    const { ctx, renderer, frame } = setup('falling', { width: 1040, height: 800 })
+    renderer.resize({ width: 1040, height: 800 }, 1)
+    renderer.draw(frame())
+    expect(ops(ctx, 'fillText').map((c) => c.args[0])).toEqual(['1', '2', '3', '4'])
+  })
+
+  it('numbers from where the view is scrolled to', () => {
+    const { ctx, renderer, frame } = setup('falling', { width: 1040, height: 800 })
+    renderer.resize({ width: 1040, height: 800 }, 1)
+    renderer.draw(frame({ scrollTick: 19200 }))
+    expect(ops(ctx, 'fillText')[0]?.args[0]).toBe('11')
+  })
+
+  it('draws grid lines only inside the note area', () => {
+    const { ctx, renderer, frame } = setup('falling', { width: 1040, height: 800 })
+    renderer.resize({ width: 1040, height: 800 }, 1)
+    renderer.draw(frame())
+    const points = [...ops(ctx, 'moveTo'), ...ops(ctx, 'lineTo')]
+    expect(points.length).toBeGreaterThan(0)
+    for (const p of points) {
+      expect(p.args[1]).toBeGreaterThanOrEqual(0)
+      expect(p.args[1]).toBeLessThanOrEqual(700)
+    }
+  })
+
+  it('draws the note area from its own corner in the piano roll', () => {
+    const { ctx, renderer, frame } = setup('roll', { width: 1000, height: 600 })
+    renderer.resize({ width: 1000, height: 600 }, 1)
+    renderer.draw(frame())
+    const translate = ctx.calls.findIndex((c) => c.op === 'translate')
+    const firstLine = ctx.calls.findIndex((c) => c.op === 'moveTo')
+    expect(ctx.calls[translate]?.args).toEqual([72, 0])
+    expect(translate).toBeLessThan(firstLine)
+    const x = ctx.calls[firstLine]?.args[0] as number
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(x).toBeLessThan(1)
+  })
+
+  it('extends the white keys behind the black keys in the piano roll', () => {
+    const { ctx, renderer, frame } = setup('roll', { width: 1000, height: 600 })
+    renderer.resize({ width: 1000, height: 600 }, 1)
+    renderer.draw(frame())
+    const fill = ctx.calls.findIndex(
+      (c) => c.op === 'fillRect' && JSON.stringify(c.args) === JSON.stringify([0, 0, 72, 600]),
+    )
+    const style = ctx.calls.slice(0, fill).findLast((c) => c.op === 'set:fillStyle')
+    expect(style?.args[0]).toBe(buildTheme().colors['key.white'])
+  })
+
+  it('draws every key of the keyboard', () => {
+    const { ctx, renderer, frame, layout } = setup('falling', { width: 1040, height: 800 })
+    renderer.resize({ width: 1040, height: 800 }, 1)
+    const f = frame()
+    renderer.draw(f)
+    const rects = ops(ctx, 'fillRect').map((c) => JSON.stringify(c.args))
+    const keys = planKeyboard(f.view, layout)
+    expect(keys.filter((k) => k.black)).toHaveLength(36)
+    expect(keys.filter((k) => !k.black)).toHaveLength(52)
+    for (const k of keys) {
+      const { x, y, width, height } = k.rect
+      expect(rects).toContain(JSON.stringify([x, y, width, height]))
+    }
+  })
+})

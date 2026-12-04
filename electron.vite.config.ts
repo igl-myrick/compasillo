@@ -40,5 +40,8 @@ export default defineConfig({
   renderer: {
     resolve: { alias: sharedAlias },
     plugins: [react(), documentHeadPlugin()],
+    // Never inline assets: the bundled font must stay a separate file (OFL, and the
+    // CSP has no data: for fonts).
+    build: { assetsInlineLimit: 0 },
   },
 })

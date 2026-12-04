@@ -212,7 +212,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 | Alt held while dragging | Flip snap for this drag only. **Linux:** some desktops use Alt-drag to move windows; flag both Alt gestures for manual Linux testing (E/R and the menu remain the fallback for hands) |
 
 - **Empty-state hint:** "Double-click to place your first note." centered on the canvas whenever the arrangement has no notes. It disappears when a note exists and returns if all notes are deleted.
-- **Auditioning** on place and select follows the Audition Notes setting.
+- **Auditioning** on place and select follows the Preview Note Audio setting.
 
 ### 6.3 Grid and snap
 
@@ -305,11 +305,11 @@ A dialog, 360px wide, opened from More… in the new-arrangement dialog and from
 ```
  Meter · measure 9                         ✕
  ( Number | Group )        Common
-    ┌────┐                 [ 2/4 ] [ 3/4 ]
-    │ 7  │                 [ 4/4 ] [ 2/2 ]
-    ├────┤                 [ 6/8 ] [ 9/8 ]
-    2  4  8  16            [12/8 ] [ 5/8 ]
-    = 7 · one digit per group  [ 7/8 ]
+    ┌────┐                 [ 4/4 ] [12/8 ]
+    │ 7  │                 [ 3/4 ] [ 9/8 ]
+    ├────┤                 [ 2/4 ] [ 6/8 ]
+    2  4  8  16            [ 2/2 ] [ 5/8 ]
+    = 7 · one digit per group
  Remove                       [Cancel] [Apply]
 ```
 
@@ -319,7 +319,7 @@ A dialog, 360px wide, opened from More… in the new-arrangement dialog and from
   - Invalid input disables Apply with the reason in its place.
 - Right: **Common**, plain "4/4"-style labels, 2 per row. Clicking one sets the meter and clears any grouping.
 - Remove only appears when editing an existing change (never on measure 1).
-- **Open item:** the contents of the Common list are not final (`ARCHITECTURE_SPEC.md` §10 mentions 8/8 presets). Changing the list is a content decision, deferred by the maintainer.
+- The Common list is **4/4, 3/4, 2/4, 2/2** in the left column and **12/8, 9/8, 6/8, 5/8** in the right, row by row as drawn above (maintainer, 2026-12-03). 7/8 was left out so the list fills an even grid. The list can still be revised as a content decision.
 
 ### 7.4 Key editor
 
@@ -408,7 +408,7 @@ Ctrl means Cmd on macOS. Keys in *italics* are **position-based** (§10.2).
   - Grid ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole)
   - Snap to Grid *G*
 - **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Zoom to Fit (Ctrl+0), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
-- **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Audition Notes.
+- **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Preview Note Audio.
 - **Help:** Keyboard Shortcuts (Ctrl+/), Credits & Licenses; About on Windows/Linux.
 
 On the start screen, items that need an open arrangement are disabled. Showcase has no menu bar in full screen.
@@ -419,7 +419,7 @@ The grid number keys match MuseScore's duration keys, and Ctrl+3 matches its tri
 
 ### 10.2 Position-based vs letter-based keys
 
-- **Position-based** (matched on `KeyboardEvent.code`): Compasillo's own editing keys: E, R, T, G, Shift+E/R/T/Y, the grid digits 1–7. They stay in the same physical place on every layout (on AZERTY the digits work without Shift).
+- **Position-based** (matched on `KeyboardEvent.code`): Compasillo's own editing keys: E, R, T, G, Shift+E/R/T/Y, the grid digits 1–7, and Triplet (Ctrl+3, Cmd+3 on macOS: the modifier plus the physical 3 key). They stay in the same physical place on every layout (on AZERTY the digits work without Shift).
 - **Letter-based** (matched on the character, per each OS's convention): standard commands such as Ctrl+Z, C, V, S, O and everything in the File and Edit menus.
 - **Labels** in tooltips, menus and the Shortcuts drawer show the character on the user's own keyboard for position-based keys, through Chromium's keyboard-layout map, falling back to US labels when unavailable. Labels refresh when the window regains focus.
 - Native menu items for position-based keys display the shortcut without registering it (Electron's `registerAccelerator: false`); the renderer handles the key. **Platform-specific: flag for manual testing on macOS and Linux.**
@@ -453,7 +453,7 @@ The grid number keys match MuseScore's duration keys, and Ctrl+3 matches its tri
 
 **Settings** (dialog; File › Settings… or the macOS app menu, and the start-screen footer):
 - **Sound:** soundfont name, Choose…, Use built-in.
-- **Editing:** Audition notes (on/off, default on).
+- **Editing:** Preview note audio (on/off, default on).
 - **Accessibility:** Hand side bars (off by default). Applies in the Editor; Showcase uses its own per-project toggle, since a video's viewers can't change the creator's settings.
 - Grid value and snap are remembered automatically (D21) and have no control here.
 
@@ -500,6 +500,5 @@ No project file has shipped and no code exists yet, so changes 1–3 go **straig
 
 ## 15. Open items
 
-- The Common meter list contents (§7.3).
 - Wordmark styling on the start screen (placeholder).
 - Whether the start screen gets a tagline, and its wording.

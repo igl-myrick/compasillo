@@ -1,0 +1,62 @@
+// A fake 2D context for node tests: it records every method call and property set,
+// and has no DOM behind it, so a renderer that reads the DOM fails loudly.
+import type { DrawContext } from '../renderer'
+
+export type RecordedCall = { op: string; args: unknown[] }
+
+export type RecordingContext = DrawContext & { calls: RecordedCall[] }
+
+const METHODS = [
+  'setTransform',
+  'clearRect',
+  'fillRect',
+  'fillText',
+  'beginPath',
+  'moveTo',
+  'lineTo',
+  'stroke',
+  'save',
+  'restore',
+  'rect',
+  'clip',
+  'translate',
+] as const
+
+const PROPERTIES = [
+  'fillStyle',
+  'strokeStyle',
+  'lineWidth',
+  'font',
+  'globalAlpha',
+  'textBaseline',
+  'textAlign',
+] as const
+
+export const createRecordingContext = (): RecordingContext => {
+  const calls: RecordedCall[] = []
+  const values: Record<string, unknown> = {}
+  const ctx: Record<string, unknown> = { calls }
+  for (const op of METHODS) {
+    ctx[op] = (...args: unknown[]) => {
+      calls.push({ op, args })
+    }
+  }
+  ctx['createLinearGradient'] = (...args: unknown[]) => {
+    calls.push({ op: 'createLinearGradient', args })
+    return {
+      addColorStop: (...stop: unknown[]) => {
+        calls.push({ op: 'addColorStop', args: stop })
+      },
+    }
+  }
+  for (const prop of PROPERTIES) {
+    Object.defineProperty(ctx, prop, {
+      get: () => values[prop],
+      set: (v: unknown) => {
+        values[prop] = v
+        calls.push({ op: `set:${prop}`, args: [v] })
+      },
+    })
+  }
+  return ctx as unknown as RecordingContext
+}

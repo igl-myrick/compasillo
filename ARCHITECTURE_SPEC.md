@@ -520,6 +520,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - User soundfont (app-wide setting, fallback plus notice).
 - Credits screen. `THIRD_PARTY_NOTICES.md` completed.
 - Installers: Windows NSIS, macOS DMG (ad-hoc signed, not notarized; see D26), Linux AppImage, deb and rpm.
+- Menu bar review on each OS. On Windows in dark mode, a thin light line shows under the native menu bar. Windows draws it in the window frame, which the page can't paint over. Check Linux menu bars too, then decide whether the native menus stay as they are.
 - **Smoke test:** export MIDI.
 - **Done:** a shippable MVP.
 
@@ -537,12 +538,12 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 
 ## 10. Handed to the UI spec
 
-All items below are covered by [`UI_SPEC.md`](UI_SPEC.md). One stays open there: the contents of the meter editor's Common list (`UI_SPEC.md` §7.3, §15).
+All items below are covered by [`UI_SPEC.md`](UI_SPEC.md). The meter editor's Common list, once open there, was decided on 2026-12-03 (`UI_SPEC.md` §7.3).
 
 - The look of every screen: start screen, Editor, Showcase, dialogs, Credits.
 - How users move between the start screen, Editor and Showcase.
 - The downbeat tab and how it offers "add tempo change" and "add meter change".
-- The meter editor, including the beat-grouping control, presets (5/8, 7/8, 8/8) and "3+3+2" typing.
+- The meter editor, including the beat-grouping control, the Common list of meters and "3+3+2" typing.
 - Hand colors as theme tokens, and the non-color cue.
 - Showcase: title card design, note-name styling, guide-line styling, key glow, the preset gradients, and how hidden transport controls reappear.
 - Grid selector and the display of durations in musical terms.

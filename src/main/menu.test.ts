@@ -1,0 +1,143 @@
+import type { MenuItemConstructorOptions } from 'electron'
+import { describe, expect, it, vi } from 'vitest'
+import type { CommandId, Platform } from '@shared/shortcuts'
+import { menuStateSchema } from '@shared/ipc-schemas'
+import { acceleratorFor, buildMenuTemplate } from './menu'
+
+type Item = MenuItemConstructorOptions
+
+const build = (
+  platform: Platform,
+  enabled: CommandId[] = [],
+  dispatch: (id: CommandId) => void = () => undefined,
+  checked: CommandId[] = [],
+): Item[] =>
+  buildMenuTemplate({
+    platform,
+    appName: 'Test',
+    state: { enabled, checked },
+    labels: {},
+    dispatch,
+  })
+
+const children = (item: Item | undefined): Item[] =>
+  Array.isArray(item?.submenu) ? item.submenu : []
+
+const all = (items: Item[]): Item[] => items.flatMap((i) => [i, ...all(children(i))])
+
+const find = (items: Item[], id: string): Item => {
+  const item = all(items).find((i) => i.id === id)
+  if (!item) throw new Error(`no item ${id}`)
+  return item
+}
+
+const menuNamed = (items: Item[], label: string): Item[] =>
+  children(items.find((i) => i.label === label))
+
+describe('buildMenuTemplate', () => {
+  it('has the macOS app menu, and no Settings in File', () => {
+    const t = build('darwin')
+    expect(t[0]?.label).toBe('Test')
+    const app = children(t[0])
+    expect(app.map((i) => i.id).filter(Boolean)).toEqual(['help.about', 'app.settings'])
+    expect(app.map((i) => i.role).filter(Boolean)).toEqual(['hide', 'quit'])
+    expect(menuNamed(t, 'File').some((i) => i.id === 'app.settings')).toBe(false)
+    expect(menuNamed(t, 'Help').some((i) => i.id === 'help.about')).toBe(false)
+    expect(t.some((i) => i.role === 'windowMenu')).toBe(true)
+  })
+
+  it('ends File with Settings and Exit on Windows, with About in Help', () => {
+    const t = build('win32')
+    const file = menuNamed(t, 'File')
+    expect(file.at(-1)?.role).toBe('quit')
+    expect(file.some((i) => i.id === 'app.settings')).toBe(true)
+    expect(menuNamed(t, 'Help').some((i) => i.id === 'help.about')).toBe(true)
+    expect(t.some((i) => i.role === 'windowMenu')).toBe(false)
+  })
+
+  it('enables only the listed commands, plus the text commands', () => {
+    const t = build('win32', ['file.new'])
+    expect(find(t, 'file.new').enabled).toBe(true)
+    expect(find(t, 'file.close').enabled).toBe(false)
+    expect(find(t, 'view.zoomIn').enabled).toBe(false)
+    expect(find(t, 'edit.copy').enabled).toBe(true)
+  })
+
+  it('checks the listed commands', () => {
+    const t = build('win32', [], undefined, ['view.roll'])
+    expect(find(t, 'view.roll').checked).toBe(true)
+    expect(find(t, 'view.falling').checked).toBe(false)
+  })
+
+  it('shows renderer-handled keys without registering them', () => {
+    const t = build('win32')
+    expect(find(t, 'hand.active.left')).toMatchObject({
+      accelerator: 'E',
+      registerAccelerator: false,
+    })
+    expect(find(t, 'playback.toggle')).toMatchObject({
+      accelerator: 'Space',
+      registerAccelerator: false,
+    })
+    const undo = find(t, 'edit.undo')
+    expect(undo.accelerator).toBe('CmdOrCtrl+Z')
+    expect(undo.registerAccelerator).not.toBe(false)
+  })
+
+  it('dispatches the command on click', () => {
+    const dispatch = vi.fn()
+    const item = find(build('linux', ['view.zoomIn'], dispatch), 'view.zoomIn')
+    ;(item.click as () => void)()
+    expect(dispatch).toHaveBeenCalledWith('view.zoomIn')
+  })
+
+  it('ignores a renderer-handled key that fires as a menu key equivalent', () => {
+    // macOS may honour E, Space or Backspace as key equivalents despite
+    // registerAccelerator: false; those keys belong to the renderer, which skips
+    // them while a text field has focus.
+    const dispatch = vi.fn()
+    const click = (id: string, triggeredByAccelerator: boolean): void => {
+      const item = find(build('darwin', ['hand.active.left', 'view.zoomIn'], dispatch), id)
+      ;(item.click as (m: unknown, w: unknown, e: { triggeredByAccelerator: boolean }) => void)(
+        null,
+        null,
+        { triggeredByAccelerator },
+      )
+    }
+    click('hand.active.left', true)
+    expect(dispatch).not.toHaveBeenCalled()
+    click('hand.active.left', false)
+    click('view.zoomIn', true)
+    expect(dispatch.mock.calls).toEqual([['hand.active.left'], ['view.zoomIn']])
+  })
+
+  it('has no menu item for the arrow keys', () => {
+    const ids = all(build('win32')).map((i) => i.id)
+    expect(ids).not.toContain('edit.nudge')
+    expect(ids).not.toContain('edit.nudgeFar')
+  })
+})
+
+describe('acceleratorFor', () => {
+  it("uses the layout's character when Electron accepts it, else the US label", () => {
+    expect(acceleratorFor({ kind: 'position', code: 'Digit2' }, 'win32', { Digit2: 'é' })).toBe('2')
+    expect(acceleratorFor({ kind: 'position', code: 'Digit1' }, 'win32', { Digit1: '&' })).toBe('&')
+    expect(
+      acceleratorFor({ kind: 'position', code: 'KeyY', shift: true }, 'linux', { KeyY: 'z' }),
+    ).toBe('Shift+Z')
+  })
+
+  it('maps full screen per platform', () => {
+    expect(
+      acceleratorFor({ kind: 'letter', key: 'F', mod: true, macCtrl: true }, 'darwin', {}),
+    ).toBe('Ctrl+Cmd+F')
+    expect(acceleratorFor({ kind: 'letter', key: 'F11' }, 'linux', {})).toBe('F11')
+  })
+})
+
+describe('menu state schema', () => {
+  it('rejects unknown command ids', () => {
+    expect(menuStateSchema.safeParse({ enabled: ['nope'], checked: [] }).success).toBe(false)
+    expect(menuStateSchema.safeParse({ enabled: ['file.new'], checked: [] }).success).toBe(true)
+  })
+})
