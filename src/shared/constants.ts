@@ -44,3 +44,10 @@ export const DEFAULT_BACKGROUND = 'midnight'
 
 /** Lowercase #rrggbb. Commands normalize case before storing. */
 export const HEX_COLOR = /^#[0-9a-f]{6}$/
+
+/**
+ * The length cap: no tick, including a note's end, may exceed this. It is the
+ * largest delta time a MIDI file can store (a 28-bit variable-length quantity), so
+ * export never has to split a gap. About 77 hours at 120 BPM.
+ */
+export const MAX_TICK = 2 ** 28 - 1

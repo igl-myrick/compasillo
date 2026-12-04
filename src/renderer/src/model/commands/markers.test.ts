@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_TICK } from '@shared/constants'
 import type { KeyChange, MeterChange, Project } from '../types'
 import {
   addKeyChange,
@@ -203,5 +204,33 @@ describe('key changes', () => {
     ],
   ])('refuses %s', (_name, run) => {
     expect(expectRefused(withMarkers([meter(0, 4, 4)]), run)).toMatchObject({ reason: 'invalid' })
+  })
+})
+
+describe('the length cap', () => {
+  it.each<[string, (p: Project) => ReturnType<typeof addTempoChange>]>([
+    ['a tempo change', (p) => addTempoChange(p, { tick: MAX_TICK + 1, bpm: 90 }, ctx())],
+    [
+      'a key change',
+      (p) => addKeyChange(p, { tick: 2 ** 60, key: { tonic: 'G', mode: 'major' } }, ctx()),
+    ],
+  ])('refuses %s past MAX_TICK', (_name, run) => {
+    expect(expectRefused(withMarkers([meter(0, 4, 4)]), run)).toMatchObject({ reason: 'invalid' })
+  })
+})
+
+describe('re-barring near the length cap', () => {
+  // 268435200 is the last 4/4 measure start before MAX_TICK. Under 3/4 the next
+  // measure start is 268436160, past the cap.
+  const lastStart = 268435200
+  it.each<[string, Project]>([
+    ['a key change', withMarkers([meter(0, 4, 4)], [key(lastStart, 'G')])],
+    ['a meter change', withMarkers([meter(0, 4, 4), meter(lastStart, 2, 4)])],
+  ])('refuses a re-bar that would move %s past MAX_TICK', (_name, p) => {
+    expect(lastStart).toBeLessThanOrEqual(MAX_TICK)
+    const r = expectRefused(p, (q) =>
+      changeMeterChange(q, { tick: 0, meter: { numerator: 3, denominator: 4 } }, ctx()),
+    )
+    expect(r).toMatchObject({ reason: 'invalid' })
   })
 })

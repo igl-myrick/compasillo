@@ -134,3 +134,11 @@ describe('round trip', () => {
     expect(result.ok && result.project).toEqual(original)
   })
 })
+
+describe('the length cap on load', () => {
+  it('rejects a file with a note past MAX_TICK as invalid', () => {
+    const input = mutate((p) => (firstNote(p).startTick = 2 ** 28))
+    const result = loadProject(input)
+    expect(result.ok ? 'ok' : result.error.code).toBe('invalid')
+  })
+})

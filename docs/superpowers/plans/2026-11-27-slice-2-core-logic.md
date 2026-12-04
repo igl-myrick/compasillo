@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- `PPQ = 480`. All stored time is integer ticks ≥ 0. Seconds exist only as derived values.
+- `PPQ = 480`. All stored time is integer ticks from 0 to `MAX_TICK = 2 ** 28 - 1` (the length cap, D7), note ends included. Seconds exist only as derived values.
 - `PROJECT_FORMAT_ID = "compasillo-project"`, `CURRENT_SCHEMA_VERSION = 1`. Serialized files start with `format`, then `schemaVersion`.
 - Layouts: `61` → MIDI 36–96, `88` → 21–108 (default), `128` → 0–127.
 - Velocity 1–127, new-note default 80.

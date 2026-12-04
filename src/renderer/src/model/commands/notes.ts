@@ -1,6 +1,6 @@
 // Note edit commands. Every check runs before any change: a refused edit changes
 // nothing and returns the notes involved, so the UI can highlight them (D10).
-import { LAYOUT_RANGES, LIMITS } from '@shared/constants'
+import { LAYOUT_RANGES, LIMITS, MAX_TICK } from '@shared/constants'
 import { edit } from '../immer'
 import { overlapsWith } from '../overlap'
 import type { NewNote, Note, Project, Track } from '../types'
@@ -29,11 +29,13 @@ export const locateNotes = (
 const isValidVelocity = (v: number): boolean =>
   Number.isInteger(v) && v >= LIMITS.velocity[0] && v <= LIMITS.velocity[1]
 
+// Safe integers only, and ending within the length cap, so every edited project saves.
 const isValidNote = (n: NewNote): boolean =>
-  Number.isInteger(n.startTick) &&
+  Number.isSafeInteger(n.startTick) &&
   n.startTick >= 0 &&
-  Number.isInteger(n.durationTicks) &&
+  Number.isSafeInteger(n.durationTicks) &&
   n.durationTicks >= 1 &&
+  n.startTick + n.durationTicks <= MAX_TICK &&
   Number.isInteger(n.pitch) &&
   isValidVelocity(n.velocity)
 

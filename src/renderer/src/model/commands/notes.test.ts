@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_TICK } from '@shared/constants'
 import { addNotes, deleteNotes, moveNotes, resizeNotes, setVelocity } from './notes'
 import { ctx, expectOk, expectRefused, note, notesOf, projectWith } from './test-helpers'
 
@@ -176,6 +177,25 @@ describe('setVelocity', () => {
   it.each([0, 128, 64.5])('refuses %s', (velocity) => {
     const r = expectRefused(projectWith([note('a', 60, 0, 480)]), (p) =>
       setVelocity(p, { noteIds: ['a'], velocity }, ctx()),
+    )
+    expect(r).toMatchObject({ reason: 'invalid' })
+  })
+})
+
+describe('the length cap', () => {
+  it('refuses a move that ends a note past MAX_TICK', () => {
+    const r = expectRefused(projectWith([note('a', 60, 0, 480)]), (p) =>
+      moveNotes(p, { noteIds: ['a'], deltaTick: MAX_TICK - 479, deltaPitch: 0 }, ctx()),
+    )
+    expect(r).toMatchObject({ reason: 'invalid' })
+  })
+  it('allows a note that ends exactly at MAX_TICK', () => {
+    const p = projectWith([note('a', 60, 0, 480)])
+    expectOk(p, moveNotes(p, { noteIds: ['a'], deltaTick: MAX_TICK - 480, deltaPitch: 0 }, ctx()))
+  })
+  it('refuses an unsafe integer that would not save', () => {
+    const r = expectRefused(projectWith([note('a', 60, 0, 480)]), (p) =>
+      moveNotes(p, { noteIds: ['a'], deltaTick: 2 ** 60, deltaPitch: 0 }, ctx()),
     )
     expect(r).toMatchObject({ reason: 'invalid' })
   })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_TICK } from './constants'
 import {
   keyChangeSchema,
   meterSchema,
@@ -147,4 +148,23 @@ describe('trackSchema', () => {
       expect(trackSchema.safeParse({ ...track, handColors }).success).toBe(false)
     },
   )
+})
+
+describe('MAX_TICK, the length cap', () => {
+  it('is the largest MIDI delta time', () => {
+    expect(MAX_TICK).toBe(2 ** 28 - 1)
+  })
+  it('accepts a note that ends exactly at the cap', () => {
+    expect(
+      noteSchema.safeParse({ ...note, startTick: MAX_TICK - 480, durationTicks: 480 }).success,
+    ).toBe(true)
+  })
+  it('rejects a note that ends past the cap', () => {
+    expect(
+      noteSchema.safeParse({ ...note, startTick: MAX_TICK - 480, durationTicks: 481 }).success,
+    ).toBe(false)
+  })
+  it('rejects a marker past the cap', () => {
+    expect(tempoChangeSchema.safeParse({ tick: MAX_TICK + 1, bpm: 120 }).success).toBe(false)
+  })
 })

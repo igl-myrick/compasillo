@@ -3,7 +3,7 @@
 // tempo markers keep their ticks, while meter and key markers left off a measure
 // start move to the next one. A re-bar that would put two markers of one type on
 // the same tick is refused as a whole, so no marker is ever dropped.
-import { LIMITS } from '@shared/constants'
+import { LIMITS, MAX_TICK } from '@shared/constants'
 import { keySchema, meterSchema } from '@shared/project-schema'
 import { edit } from '../immer'
 import { isMeasureStart, nextMeasureStartAtOrAfter } from '../time/meter'
@@ -11,7 +11,7 @@ import { roundBpm } from '../time/tempo'
 import type { Key, KeyChange, Meter, MeterChange, Project } from '../types'
 import { invalid, type Command, type CommandResult, type MarkerCollision } from './types'
 
-const isTick = (tick: number) => Number.isInteger(tick) && tick >= 0
+const isTick = (tick: number) => Number.isSafeInteger(tick) && tick >= 0 && tick <= MAX_TICK
 
 const insertSorted = <T extends { tick: number }>(list: readonly T[], item: T): T[] =>
   [...list, item].sort((a, b) => a.tick - b.tick)
@@ -25,7 +25,7 @@ const checkTarget = (
   op: 'add' | 'change' | 'remove',
   label: string,
 ): CommandResult | null => {
-  if (!isTick(tick)) return invalid(`${label} tick must be a whole number of at least 0`)
+  if (!isTick(tick)) return invalid(`${label} tick must be a whole number from 0 to ${MAX_TICK}`)
   if (op === 'add' && has(list, tick)) return invalid(`A ${label} already exists at tick ${tick}`)
   if (op !== 'add' && !has(list, tick)) return invalid(`No ${label} at tick ${tick}`)
   if (op === 'remove' && tick === 0) return invalid(`The ${label} at tick 0 can't be removed`)
@@ -130,6 +130,10 @@ const rebar = (
 const applyMeters = (project: Project, meters: readonly MeterChange[]): CommandResult => {
   const result = rebar(meters, project.keyChanges)
   if (Array.isArray(result)) return { ok: false, reason: 'marker-collision', markers: result }
+  const pastCap = [...result.meters, ...result.keys].find((m) => m.tick > MAX_TICK)
+  if (pastCap) {
+    return invalid(`Re-barring would move a marker past the length cap (tick ${MAX_TICK})`)
+  }
   return edit(project, (draft) => {
     draft.meterChanges = result.meters
     draft.keyChanges = result.keys

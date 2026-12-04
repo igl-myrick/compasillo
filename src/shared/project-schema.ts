@@ -6,6 +6,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   HEX_COLOR,
   LIMITS,
+  MAX_TICK,
   METER_DENOMINATORS,
   PROJECT_FORMAT_ID,
 } from './constants'
@@ -16,19 +17,24 @@ export const TONICS = {
   minor: ['Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#'],
 } as const satisfies { major: readonly string[]; minor: readonly string[] }
 
-const tick = z.int().min(0)
+const tick = z.int().min(0).max(MAX_TICK)
 const inRange = ([min, max]: readonly [number, number]) => z.int().min(min).max(max)
 
 const hasTwoDecimals = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6
 
-export const noteSchema = z.strictObject({
-  id: z.string().min(1),
-  pitch: z.int().min(0).max(127),
-  startTick: tick,
-  durationTicks: z.int().min(1),
-  velocity: inRange(LIMITS.velocity),
-  hand: z.enum(['left', 'right']).nullable(),
-})
+export const noteSchema = z
+  .strictObject({
+    id: z.string().min(1),
+    pitch: z.int().min(0).max(127),
+    startTick: tick,
+    durationTicks: z.int().min(1).max(MAX_TICK),
+    velocity: inRange(LIMITS.velocity),
+    hand: z.enum(['left', 'right']).nullable(),
+  })
+  .refine((n) => n.startTick + n.durationTicks <= MAX_TICK, {
+    error: 'Note ends past the length cap',
+    path: ['durationTicks'],
+  })
 
 const hexColor = z.string().regex(HEX_COLOR)
 
