@@ -31,6 +31,12 @@ describe('electron-builder config', () => {
       filter: ['**/*', '!README.md'],
     })
   })
+  it('ships the Manrope license next to the app, as OFL 1.1 requires', () => {
+    expect(config.extraResources).toContainEqual({
+      from: 'src/renderer/src/assets/fonts/OFL.txt',
+      to: 'licenses/Manrope-OFL.txt',
+    })
+  })
   it('packages only the build output', () => {
     expect(config.files).toEqual(['out/**'])
   })

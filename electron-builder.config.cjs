@@ -13,6 +13,9 @@ module.exports = {
   // never inside the code bundle.
   extraResources: [
     { from: 'resources/soundfonts', to: 'soundfonts', filter: ['**/*', '!README.md'] },
+    // The font itself is a hashed renderer asset; OFL 1.1 requires its license to
+    // travel with it.
+    { from: 'src/renderer/src/assets/fonts/OFL.txt', to: 'licenses/Manrope-OFL.txt' },
   ],
   fileAssociations: [
     {
