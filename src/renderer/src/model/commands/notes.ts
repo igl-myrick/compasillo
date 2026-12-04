@@ -114,9 +114,18 @@ export const addNotes: Command<{ trackId: string; notes: readonly NewNote[] }> =
   const trackIndex = project.tracks.findIndex((t) => t.id === trackId)
   const track = project.tracks[trackIndex]
   if (!track) return invalid(`Unknown track ${trackId}`)
-  const refused = checkPlacement(project, track, notes)
+  // Copy only note fields: a full Note passed in would otherwise keep its id, which
+  // overlapsWith reads as a moved note and leaves out of the overlap check.
+  const fresh: NewNote[] = notes.map(({ pitch, startTick, durationTicks, velocity, hand }) => ({
+    pitch,
+    startTick,
+    durationTicks,
+    velocity,
+    hand,
+  }))
+  const refused = checkPlacement(project, track, fresh)
   if (refused) return refused
-  const created = notes.map((n) => ({ ...n, id: ctx.newId() }))
+  const created = fresh.map((n) => ({ ...n, id: ctx.newId() }))
   return edit(
     project,
     (draft) => {

@@ -89,12 +89,26 @@ const rebar = (
   const [first, ...rest] = meters
   if (!first) return collisions
   const newMeters: MeterChange[] = [first]
+  // Original tick of each entry in newMeters, to report where a marker moved from.
+  const fromTicks: number[] = [first.tick]
+  const reported = new Set<number>()
+  const report = (fromTick: number, toTick: number) => {
+    // Only moved markers are listed (like keys below), each once.
+    if (fromTick === toTick || reported.has(fromTick)) return
+    reported.add(fromTick)
+    collisions.push({ type: 'meter', fromTick, toTick })
+  }
   for (const m of rest) {
     const previous = newMeters[newMeters.length - 1]?.tick ?? 0
     // A marker can't end up at or before one that was moved past it.
     const toTick = nextMeasureStartAtOrAfter(newMeters, Math.max(m.tick, previous))
-    if (toTick === previous) collisions.push({ type: 'meter', fromTick: m.tick, toTick })
-    else newMeters.push({ ...m, tick: toTick })
+    if (toTick === previous) {
+      report(fromTicks[fromTicks.length - 1] ?? previous, previous)
+      report(m.tick, toTick)
+    } else {
+      newMeters.push({ ...m, tick: toTick })
+      fromTicks.push(m.tick)
+    }
   }
 
   const moved = keys.map((k) => ({

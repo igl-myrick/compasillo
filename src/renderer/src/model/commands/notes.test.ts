@@ -26,6 +26,21 @@ describe('addNotes / deleteNotes', () => {
     expect(expectOk(afterAdd, deleted)).toEqual(p)
   })
 
+  it('checks overlap even when a note passed in still carries an id', () => {
+    const p = projectWith([note('a', 60, 0, 480)])
+    const copyOfA = notesOf(p)[0]
+    if (!copyOfA) throw new Error('fixture')
+    const r = expectRefused(p, (q) => addNotes(q, { trackId: 't1', notes: [copyOfA] }, ctx()))
+    expect(r).toEqual({ ok: false, reason: 'overlap', noteIds: ['a'], newNoteIndexes: [0] })
+  })
+
+  it('stores only note fields when given a full note', () => {
+    const p = projectWith([])
+    const extra = { ...note('old', 60, 0, 480), finger: 3 }
+    const out = expectOk(p, addNotes(p, { trackId: 't1', notes: [extra] }, ctx()))
+    expect(notesOf(out)).toEqual([{ ...note('n1', 60, 0, 480) }])
+  })
+
   it('refuses an unknown track', () => {
     const r = expectRefused(projectWith([]), (p) =>
       addNotes(p, { trackId: 'nope', notes: [fresh(60, 0, 480)] }, ctx()),

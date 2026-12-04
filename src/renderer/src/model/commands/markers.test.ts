@@ -106,7 +106,27 @@ describe('meter changes', () => {
     const r = expectRefused(p, (q) =>
       changeMeterChange(q, { tick: 0, meter: { numerator: 7, denominator: 4 } }, ctx()),
     )
-    expect(r).toMatchObject({ reason: 'marker-collision' })
+    expect(r).toEqual({
+      ok: false,
+      reason: 'marker-collision',
+      markers: [
+        { type: 'meter', fromTick: 1920, toTick: 3360 },
+        { type: 'meter', fromTick: 2400, toTick: 3360 },
+      ],
+    })
+  })
+
+  it('reports the meter change that moved, not the one it landed on', () => {
+    // 3/4 from 0 moves the 2/4 marker from 1920 to 2880, where the 4/4 marker stays.
+    const p = withMarkers([meter(0, 4, 4), meter(1920, 2, 4), meter(2880, 4, 4)])
+    const r = expectRefused(p, (q) =>
+      changeMeterChange(q, { tick: 0, meter: { numerator: 3, denominator: 4 } }, ctx()),
+    )
+    expect(r).toEqual({
+      ok: false,
+      reason: 'marker-collision',
+      markers: [{ type: 'meter', fromTick: 1920, toTick: 2880 }],
+    })
   })
 
   it('adds a meter change at a measure start', () => {
