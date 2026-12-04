@@ -43,10 +43,32 @@ const chromaticTable = (key: Key, signature: number): readonly string[] => {
   return key.mode === 'major' ? C_MAJOR_CHROMATIC : A_MINOR_CHROMATIC
 }
 
+const tonicPitchClass = (tonic: string): number => {
+  const letter = tonic[0] as keyof typeof NATURAL_PC
+  const shift = tonic[1] === '#' ? 1 : tonic[1] === 'b' ? -1 : 0
+  return (NATURAL_PC[letter] + shift + 12) % 12
+}
+
+/**
+ * In a minor key, the note a semitone below the tonic is the raised 7th, so it is
+ * named as the key's 7th raised by one: C♯ in D minor, E♯ in F♯ minor. Where that
+ * would need a double sharp (G♯, D♯ and A♯ minor), no-doubles wins: null here, and
+ * the note keeps its plain letter.
+ */
+const leadingTone = (key: Key, pc: number, names: ReadonlyMap<number, string>): string | null => {
+  if (key.mode !== 'minor' || pc !== (tonicPitchClass(key.tonic) + 11) % 12) return null
+  const seventh = names.get((pc + 11) % 12)
+  if (!seventh) return null
+  if (seventh.endsWith(FLAT)) return seventh.slice(0, -1)
+  if (seventh.endsWith(SHARP)) return null
+  return seventh + SHARP
+}
+
 export const spellPitch = (pitch: number, key: Key): string => {
   const pc = ((pitch % 12) + 12) % 12
   const signature = keySignature(key)
-  return diatonicNames(signature).get(pc) ?? chromaticTable(key, signature)[pc] ?? '?'
+  const names = diatonicNames(signature)
+  return names.get(pc) ?? leadingTone(key, pc, names) ?? chromaticTable(key, signature)[pc] ?? '?'
 }
 
 /** ASCII tonic to display form: 'F#' → 'F♯', 'Bb' → 'B♭'. */

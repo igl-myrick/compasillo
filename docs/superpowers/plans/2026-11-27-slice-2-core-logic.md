@@ -222,6 +222,7 @@ The schema validates shape and local rules only: types, ranges, integer ticks, t
 3. Signature 0 uses a fixed table (plan call, the "common choices" from D27):
    - C major: `C♯ E♭ F♯ A♭ B♭`
    - A minor: `C♯ E♭ F♯ G♯ B♭`
+4. Minor keys (added after review, D27): the note a semitone below the tonic is the key's 7th raised by one (C♯ in D minor, E♯ in F♯ minor), unless that would need a double sharp (G♯, D♯, A♯ minor), in which case steps 1–3 apply.
 
 No double sharps or flats can come out of this.
 
@@ -236,7 +237,7 @@ No double sharps or flats can come out of this.
     - `(68, A minor)` → `'G♯'`
     - `(65, F♯ major)` → `'E♯'`
     - `(71, G♭ major)` → `'C♭'`
-    - `(60, C♯ minor)` → `'C'`
+    - `(60, C♯ minor)` → `'B♯'` (the leading tone, step 4)
   - **Property:** for every tonic and mode in `TONICS` and every pitch 0–127, the result matches `/^[A-G][♯♭]?$/`.
   - `displayTonic('Bb')` → `'B♭'`
 
