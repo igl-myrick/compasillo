@@ -1,7 +1,11 @@
 name: CI
 
+# Branch pushes are covered by their pull request's run, so pushes only run on
+# main (after a merge). One run per pull request halves macOS minutes and the
+# chance of a flaky failure.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
