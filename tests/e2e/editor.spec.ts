@@ -14,15 +14,36 @@ const menuItem = (app: ElectronApplication, id: string) =>
 /**
  * Presses a menu shortcut. Playwright's keyboard dispatches synthetic events that
  * never reach Electron's menu accelerators, so these go through main's input path.
+ * On macOS the menu bar matches key equivalents against real keyboard events only,
+ * so there the menu item that owns the shortcut is found and clicked instead: that
+ * still proves the key is bound to the right command. Real Cmd keys are checked by hand.
  */
 const pressAccelerator = (app: ElectronApplication, keyCode: string, shift = false) =>
   app.evaluate(
-    ({ BrowserWindow }, { keyCode, shift }) => {
+    ({ BrowserWindow, Menu }, { keyCode, shift }) => {
+      if (process.platform === 'darwin') {
+        const accelerator = ['CmdOrCtrl', ...(shift ? ['Shift'] : []), keyCode].join('+')
+        const owners: Electron.MenuItem[] = []
+        const walk = (menu: Electron.Menu | null | undefined): void => {
+          for (const entry of menu?.items ?? []) {
+            if (entry.accelerator === accelerator) owners.push(entry)
+            walk(entry.submenu)
+          }
+        }
+        walk(Menu.getApplicationMenu())
+        const [owner] = owners
+        if (owners.length !== 1 || !owner) {
+          throw new Error(`${String(owners.length)} menu items own ${accelerator}`)
+        }
+        if (!owner.enabled) return
+        // Electron types MenuItem.click as a bare Function.
+        const click = owner.click as () => void
+        click()
+        return
+      }
       const contents = BrowserWindow.getAllWindows()[0]?.webContents
       if (!contents) throw new Error('No window')
-      const modifiers: Array<'shift' | 'control' | 'meta'> = [
-        process.platform === 'darwin' ? 'meta' : 'control',
-      ]
+      const modifiers: Array<'shift' | 'control'> = ['control']
       if (shift) modifiers.push('shift')
       contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
       contents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
