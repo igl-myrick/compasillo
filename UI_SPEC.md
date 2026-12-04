@@ -419,7 +419,7 @@ The grid number keys match MuseScore's duration keys, and Ctrl+3 matches its tri
 
 ### 10.2 Position-based vs letter-based keys
 
-- **Position-based** (matched on `KeyboardEvent.code`): Compasillo's own editing keys: E, R, T, G, Shift+E/R/T/Y, the grid digits 1–7. They stay in the same physical place on every layout (on AZERTY the digits work without Shift).
+- **Position-based** (matched on `KeyboardEvent.code`): Compasillo's own editing keys: E, R, T, G, Shift+E/R/T/Y, the grid digits 1–7, and Triplet (Ctrl+3, Cmd+3 on macOS: the modifier plus the physical 3 key). They stay in the same physical place on every layout (on AZERTY the digits work without Shift).
 - **Letter-based** (matched on the character, per each OS's convention): standard commands such as Ctrl+Z, C, V, S, O and everything in the File and Edit menus.
 - **Labels** in tooltips, menus and the Shortcuts drawer show the character on the user's own keyboard for position-based keys, through Chromium's keyboard-layout map, falling back to US labels when unavailable. Labels refresh when the window regains focus.
 - Native menu items for position-based keys display the shortcut without registering it (Electron's `registerAccelerator: false`); the renderer handles the key. **Platform-specific: flag for manual testing on macOS and Linux.**

@@ -124,8 +124,8 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
   { id: 'grid.quarter', group: 'Grid', label: 'Grid: quarter', bindings: [pos('Digit5')] },
   { id: 'grid.half', group: 'Grid', label: 'Grid: half', bindings: [pos('Digit6')] },
   { id: 'grid.whole', group: 'Grid', label: 'Grid: whole', bindings: [pos('Digit7')] },
-  // Letter-based per UI_SPEC §10.2, unlike the position-based digits; raised with the
-  // maintainer before slice 4 wires the grid keys.
+  // Position-based per UI_SPEC §10.2 (Ctrl/Cmd + the physical 3 key, beside the grid
+  // digits). Still a letter binding until slice 4 gives position bindings a modifier.
   { id: 'grid.triplet', group: 'Grid', label: 'Triplet', bindings: [mod('3')] },
   { id: 'grid.snap', group: 'Grid', label: 'Snap to grid', bindings: [pos('KeyG')] },
 
