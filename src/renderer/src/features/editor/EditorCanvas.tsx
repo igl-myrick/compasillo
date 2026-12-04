@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { createCanvas2DRenderer } from '../../render/canvas2d/canvas2d-renderer'
 import { createDrawLoop } from '../../render/draw-loop'
+import { EMPTY_OVERLAY } from '../../render/overlay'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
 import { useProjectStore } from '../../state/project-store'
@@ -31,6 +32,7 @@ export function EditorCanvas(): React.JSX.Element {
         layout,
         grid: view.grid,
         theme: useThemeStore.getState().theme,
+        overlay: EMPTY_OVERLAY,
         view: viewParams(view, layout),
       })
     }

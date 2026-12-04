@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LAYOUT_RANGES } from '@shared/constants'
 import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
+import { EMPTY_OVERLAY } from '../overlay'
 import { planKeyboard } from '../keyboard-keys'
 import type { FrameInput } from '../renderer'
 import { createRecordingContext, type RecordingContext } from '../testing/recording-context'
@@ -20,6 +21,7 @@ const setup = (orientation: 'falling' | 'roll', size: { width: number; height: n
     layout,
     grid: 'eighth',
     theme: buildTheme(),
+    overlay: EMPTY_OVERLAY,
     view: viewParams(
       { orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0, ...over },
       layout,

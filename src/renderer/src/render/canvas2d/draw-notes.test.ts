@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest'
+import { LAYOUT_RANGES } from '@shared/constants'
+import { createProject } from '../../model/factory'
+import { sequentialIds } from '../../model/ids'
+import type { Note, Project } from '../../model/types'
+import { EMPTY_OVERLAY, type EditorOverlay } from '../overlay'
+import type { FrameInput } from '../renderer'
+import { createRecordingContext, type RecordedCall } from '../testing/recording-context'
+import { buildTheme } from '../tokens'
+import { noteRect } from '../transform'
+import { layoutCanvas, viewParams } from '../viewport'
+import { drawNotes } from './draw-notes'
+
+const note = (over: Partial<Note> & Pick<Note, 'id' | 'pitch'>): Note => ({
+  startTick: 0,
+  durationTicks: 480,
+  velocity: 80,
+  hand: 'right',
+  ...over,
+})
+
+const withNotes = (notes: Note[]): Project => {
+  const base = createProject({}, sequentialIds('t'))
+  return { ...base, tracks: base.tracks.map((t, i) => (i === 0 ? { ...t, notes } : t)) }
+}
+
+const frameFor = (
+  orientation: 'falling' | 'roll',
+  project: Project,
+  overlay: Partial<EditorOverlay> = {},
+): FrameInput => {
+  const layout = layoutCanvas(orientation, { width: 1040, height: 800 }, LAYOUT_RANGES[88])
+  return {
+    project,
+    layout,
+    grid: 'eighth',
+    theme: buildTheme(),
+    overlay: { ...EMPTY_OVERLAY, ...overlay },
+    view: viewParams({ orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0 }, layout),
+  }
+}
+
+type NoteFill = { color: unknown; rect: unknown[] }
+
+/** Each fill() with the style and the roundRect in effect when it ran. */
+const fills = (calls: RecordedCall[]): NoteFill[] => {
+  const out: NoteFill[] = []
+  let color: unknown
+  let rect: unknown[] = []
+  for (const c of calls) {
+    if (c.op === 'set:fillStyle') color = c.args[0]
+    else if (c.op === 'roundRect') rect = c.args
+    else if (c.op === 'fill') out.push({ color, rect })
+  }
+  return out
+}
+
+const draw = (frame: FrameInput): RecordedCall[] => {
+  const ctx = createRecordingContext()
+  drawNotes(ctx, frame)
+  return ctx.calls
+}
+
+describe('drawNotes', () => {
+  it('draws only visible notes, in the hand color', () => {
+    const colors = buildTheme().colors
+    const project = withNotes([
+      note({ id: 'a', pitch: 60, hand: 'right' }),
+      note({ id: 'b', pitch: 60, startTick: 1_000_000, hand: 'left' }),
+    ])
+    const out = fills(draw(frameFor('falling', project)))
+    expect(out).toHaveLength(1)
+    expect(out[0]?.color).toBe(colors['hand.right'])
+  })
+
+  it('draws black-key notes after white-key notes', () => {
+    const colors = buildTheme().colors
+    const project = withNotes([
+      note({ id: 'black', pitch: 61, hand: 'left' }),
+      note({ id: 'white', pitch: 60, hand: 'right' }),
+    ])
+    const out = fills(draw(frameFor('roll', project)))
+    expect(out.map((f) => f.color)).toEqual([colors['hand.right'], colors['hand.left']])
+  })
+
+  it('outlines only selected notes with a 2px white stroke', () => {
+    const project = withNotes([note({ id: 'a', pitch: 60 })])
+    const plain = draw(frameFor('falling', project))
+    expect(plain.some((c) => c.op === 'stroke')).toBe(false)
+    const calls = draw(frameFor('falling', project, { selection: new Set(['a']) }))
+    expect(calls.some((c) => c.op === 'stroke')).toBe(true)
+    expect(calls).toContainEqual({ op: 'set:lineWidth', args: [2] })
+    expect(calls).toContainEqual({ op: 'set:strokeStyle', args: ['#ffffff'] })
+  })
+
+  it('overlays the hovered note', () => {
+    const project = withNotes([note({ id: 'a', pitch: 60 })])
+    const out = fills(draw(frameFor('falling', project, { hoverId: 'a' })))
+    expect(out.map((f) => f.color)).toEqual([
+      buildTheme().colors['hand.right'],
+      'rgba(255,255,255,0.14)',
+    ])
+  })
+
+  it('draws the box dashed', () => {
+    const project = withNotes([])
+    const calls = draw(
+      frameFor('falling', project, { box: { x: 10, y: 10, width: -5, height: 8 } }),
+    )
+    const dash = calls.findIndex((c) => c.op === 'setLineDash')
+    expect(dash).toBeGreaterThanOrEqual(0)
+    expect((calls[dash]?.args[0] as number[]).length).toBeGreaterThan(0)
+    expect(calls.slice(dash).some((c) => c.op === 'strokeRect')).toBe(true)
+  })
+
+  it('draws the insertion cell and its line', () => {
+    const project = withNotes([])
+    const calls = draw(frameFor('roll', project, { insertion: { tick: 480, pitch: 60 } }))
+    expect(calls.some((c) => c.op === 'roundRect')).toBe(true)
+    expect(calls).toContainEqual({ op: 'set:strokeStyle', args: [buildTheme().colors.insertion] })
+    expect(calls.filter((c) => c.op === 'stroke')).toHaveLength(2)
+  })
+
+  it.each(['falling', 'roll'] as const)('places notes with noteRect in %s view', (orientation) => {
+    const n = note({ id: 'a', pitch: 64, startTick: 240 })
+    const frame = frameFor(orientation, withNotes([n]))
+    const r = noteRect(frame.view, n)
+    const [out] = fills(draw(frame))
+    expect(out?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
+  })
+})
