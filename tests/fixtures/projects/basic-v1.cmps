@@ -1,0 +1,110 @@
+{
+  "format": "compasillo-project",
+  "schemaVersion": 1,
+  "title": "Fixture",
+  "layout": 88,
+  "tempoChanges": [
+    {
+      "tick": 0,
+      "bpm": 120
+    },
+    {
+      "tick": 7680,
+      "bpm": 132.5
+    }
+  ],
+  "meterChanges": [
+    {
+      "tick": 0,
+      "numerator": 4,
+      "denominator": 4
+    },
+    {
+      "tick": 7680,
+      "numerator": 8,
+      "denominator": 8,
+      "groups": [
+        3,
+        3,
+        2
+      ]
+    }
+  ],
+  "keyChanges": [
+    {
+      "tick": 0,
+      "tonic": "G",
+      "mode": "major"
+    },
+    {
+      "tick": 7680,
+      "tonic": "Eb",
+      "mode": "major"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "fixture-1",
+      "name": "Piano",
+      "notes": [
+        {
+          "id": "fixture-2",
+          "pitch": 67,
+          "startTick": 0,
+          "durationTicks": 480,
+          "velocity": 80,
+          "hand": "right"
+        },
+        {
+          "id": "fixture-3",
+          "pitch": 71,
+          "startTick": 480,
+          "durationTicks": 480,
+          "velocity": 90,
+          "hand": "right"
+        },
+        {
+          "id": "fixture-4",
+          "pitch": 43,
+          "startTick": 0,
+          "durationTicks": 1920,
+          "velocity": 70,
+          "hand": "left"
+        },
+        {
+          "id": "fixture-5",
+          "pitch": 50,
+          "startTick": 1920,
+          "durationTicks": 960,
+          "velocity": 70,
+          "hand": "left"
+        },
+        {
+          "id": "fixture-6",
+          "pitch": 63,
+          "startTick": 7680,
+          "durationTicks": 720,
+          "velocity": 85,
+          "hand": "right"
+        },
+        {
+          "id": "fixture-7",
+          "pitch": 60,
+          "startTick": 8400,
+          "durationTicks": 240,
+          "velocity": 64,
+          "hand": null
+        }
+      ]
+    }
+  ],
+  "showcase": {
+    "titleCard": false,
+    "noteNames": false,
+    "guideLines": true,
+    "handBars": false,
+    "effect": "none",
+    "background": "midnight",
+    "fallSeconds": 3
+  }
+}

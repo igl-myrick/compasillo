@@ -1,0 +1,59 @@
+{
+  "format": "compasillo-project",
+  "schemaVersion": 1,
+  "title": "Overlapping",
+  "layout": 88,
+  "tempoChanges": [
+    {
+      "tick": 0,
+      "bpm": 120
+    }
+  ],
+  "meterChanges": [
+    {
+      "tick": 0,
+      "numerator": 4,
+      "denominator": 4
+    }
+  ],
+  "keyChanges": [
+    {
+      "tick": 0,
+      "tonic": "C",
+      "mode": "major"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "overlap-1",
+      "name": "Piano",
+      "notes": [
+        {
+          "id": "a",
+          "pitch": 60,
+          "startTick": 0,
+          "durationTicks": 960,
+          "velocity": 80,
+          "hand": "right"
+        },
+        {
+          "id": "b",
+          "pitch": 60,
+          "startTick": 480,
+          "durationTicks": 480,
+          "velocity": 80,
+          "hand": "right"
+        }
+      ]
+    }
+  ],
+  "showcase": {
+    "titleCard": false,
+    "noteNames": false,
+    "guideLines": true,
+    "handBars": false,
+    "effect": "none",
+    "background": "midnight",
+    "fallSeconds": 3
+  }
+}

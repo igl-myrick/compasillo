@@ -119,6 +119,7 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
 
 - **Decision:**
   - PPQ stays 480.
+  - **Length cap:** no tick, including a note's end, may go past 2²⁸ − 1 (268,435,455 ticks; about 77 hours at 120 BPM). It's the longest gap a MIDI file can store between two events, so export never has to split one. Edits that would cross it are refused, and loading rejects files that do. Import handling is in §6.
   - **Grid values** (13). Every value is a whole number of ticks. A triplet fits three notes in the space of two:
 
     | Grid value | Ticks | Triplet | Ticks | Three of them fill |
@@ -281,8 +282,9 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
   - Keys affect **only note-name spelling**. They never change pitches or playback.
 - **Spelling rules:**
   - Labels are absolute names, so naturals never appear. In G major, F-natural is labeled "F" and F-sharp "F♯".
-  - Notes in the key are spelled the way the key spells them (E♭ major shows E♭, A♭, B♭).
+  - Notes in the key are spelled the way the key spells them (E♭ major shows E♭, A♭, B♭). That includes white keys with an accidental: E♯ in F♯ major, C♭ in G♭ major.
   - Notes outside the key follow the key's direction: sharps in sharp keys, flats in flat keys. C major (and A minor) use a fixed table of common choices (for example F♯ and B♭).
+  - **Leading tone:** in a minor key, the note a semitone below the tonic is named as the key's 7th, raised: C♯ in D minor, F♯ in G minor, E♯ in F♯ minor, B♯ in C♯ minor. Where that would need a double sharp (G♯, D♯ and A♯ minor), it keeps its plain letter instead.
   - **No double sharps or double flats**, ever. Where theory would write F𝄪, the label shows G. Labels exist to say which key to press.
 - **MIDI:** import reads key-signature events, and export writes them.
 - **Alternatives:** One key per project. Rejected because songs often change key (for example, a step up for the last chorus), and every label after the change would be wrong.
@@ -303,7 +305,7 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
 
 ## 4. Domain model (schema v1)
 
-Fields marked ? are optional. All ticks are whole numbers ≥ 0 at 480 PPQ.
+Fields marked ? are optional. All ticks are whole numbers from 0 to the length cap (D7) at 480 PPQ, and so is every note's end (`startTick + durationTicks`).
 
 **Project**
 
@@ -386,7 +388,7 @@ Loading rejects files that break invariants 1, 3 or 4 with a clear error. For in
 ## 6. MIDI mapping
 
 **Import:**
-1. Rescale ticks to 480 PPQ and round to whole ticks.
+1. Rescale ticks to 480 PPQ and round to whole ticks. Then apply the length cap (D7) **(call)**: notes that start past it and markers past it are dropped, and notes that cross it are cut short to end at it. The import summary lists any of this.
 2. Fold pedaling into note lengths (D9).
 3. Merge all instrument tracks into one piano track; drop drums (channel 10).
 4. Trim same-pitch overlaps within the merged track: the earlier note ends where the later one starts. Import can't refuse notes, so D10's rejection doesn't apply here.
@@ -413,7 +415,7 @@ Loading rejects files that break invariants 1, 3 or 4 with a clear error. For in
   - key changes as (tick, tonic, mode)
   - notes as an unordered set of (track index, pitch, startTick, durationTicks, velocity, hand)
 - Ignored: IDs and everything in the "not exported" list.
-- **Intentional losses** (fixtures should cover each): same-pitch overlap trimming, pedal folding, PPQ rounding on first import, and merged instruments.
+- **Intentional losses** (fixtures should cover each): same-pitch overlap trimming, pedal folding, PPQ rounding on first import, merged instruments, and anything past the length cap.
 
 ## 7. Interfaces
 

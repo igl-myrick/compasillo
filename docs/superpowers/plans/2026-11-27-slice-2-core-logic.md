@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- `PPQ = 480`. All stored time is integer ticks ≥ 0. Seconds exist only as derived values.
+- `PPQ = 480`. All stored time is integer ticks from 0 to `MAX_TICK = 2 ** 28 - 1` (the length cap, D7), note ends included. Seconds exist only as derived values.
 - `PROJECT_FORMAT_ID = "compasillo-project"`, `CURRENT_SCHEMA_VERSION = 1`. Serialized files start with `format`, then `schemaVersion`.
 - Layouts: `61` → MIDI 36–96, `88` → 21–108 (default), `128` → 0–127.
 - Velocity 1–127, new-note default 80.
@@ -101,7 +101,7 @@ The schema validates shape and local rules only: types, ranges, integer ticks, t
 
 - [ ] **Step 5: Commit.**
   ```bash
-  git add src/shared src/renderer/src/model
+  git add src/shared src/renderer/src/model src/renderer/src/state/ids.ts
   git commit -m "feat(model): project schema v1, types, ids and project factory"
   ```
 
@@ -222,6 +222,7 @@ The schema validates shape and local rules only: types, ranges, integer ticks, t
 3. Signature 0 uses a fixed table (plan call, the "common choices" from D27):
    - C major: `C♯ E♭ F♯ A♭ B♭`
    - A minor: `C♯ E♭ F♯ G♯ B♭`
+4. Minor keys (added after review, D27): the note a semitone below the tonic is the key's 7th raised by one (C♯ in D minor, E♯ in F♯ minor), unless that would need a double sharp (G♯, D♯, A♯ minor), in which case steps 1–3 apply.
 
 No double sharps or flats can come out of this.
 
@@ -236,7 +237,7 @@ No double sharps or flats can come out of this.
     - `(68, A minor)` → `'G♯'`
     - `(65, F♯ major)` → `'E♯'`
     - `(71, G♭ major)` → `'C♭'`
-    - `(60, C♯ minor)` → `'C'`
+    - `(60, C♯ minor)` → `'B♯'` (the leading tone, step 4)
   - **Property:** for every tonic and mode in `TONICS` and every pitch 0–127, the result matches `/^[A-G][♯♭]?$/`.
   - `displayTonic('Bb')` → `'B♭'`
 
@@ -331,7 +332,7 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
 - [ ] **Step 1: Create the fixtures.**
   - `basic-v1.cmps`: a factory project titled "Fixture", with tempo changes `[0: 96, 7680: 132.5]`, meters `[0: 4/4, 7680: 3+3+2/8]`, keys `[0: G major, 7680: E♭ major]`, and six notes across both hands including one unassigned. Write it with `serializeProject` (a one-off script or a test helper) and commit the text.
   - `overlapping-v1.cmps`: one track with C4 `[0, 960)` and C4 `[480, 960)`.
-  - `wrong-format.json`: `{"format":"something-else","schemaVersion":1}`.
+  - `wrong-format.json`: `{ "format": "something-else", "schemaVersion": 1 }`, written the way Prettier formats it, since CI runs `prettier --check .` and `.json` is a Prettier file type (`.cmps` is not).
   - `newer-version.cmps`: `basic-v1` with `schemaVersion: 2`.
 
 - [ ] **Step 2: Write the failing tests.**
@@ -455,7 +456,7 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
   - Tempo ticks may be any integer ≥ 0.
   - Meter and key ticks must be measure starts under the meters *before* them → otherwise `not-measure-start`.
   - Adding at an occupied tick, removing a tick-0 marker, or changing a missing one → `invalid`.
-  - **Re-barring:** after any meter add, change or remove, walk the later meter markers, then the key markers, in tick order. Each one not on a measure start moves to `nextMeasureStartAtOrAfter`. If that tick already holds a marker of the same type, the whole command is refused with `marker-collision`, listing every marker that would collide (D11): nothing changes and no patches are produced. Otherwise it all happens in the same patches.
+  - **Re-barring:** after any meter add, change or remove, walk the later meter markers, then the key markers, in tick order. Each one not on a measure start moves to `nextMeasureStartAtOrAfter`, and later meter markers are judged against the meters as already moved. If, after all moves, two markers of the same type share a tick (a moved marker landing on one that stayed, or two moved markers landing on the same tick), the whole command is refused with `marker-collision`, listing every moved marker involved (D11: no marker is ever dropped): nothing changes and no patches are produced. Otherwise it all happens in the same patches.
   - `setLayout` refuses with `out-of-range` and every note ID outside the new range.
   - `setMetadata` refuses an empty or whitespace title with `invalid`. An empty composer or arranger removes the field.
   - `setShowcase` validates against `showcaseSchema`.
@@ -464,6 +465,7 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
   - **Re-bar (spec D11, Review Focus 4):** start with meters `[0: 4/4, 3840: 3/4]` and key `[0: C, 5280: D]`. `changeMeterChange({ tick: 0, meter: 3/4 })` gives meters `[0: 3/4, 4320: 3/4]` and keys `[0: C, 5760: D]`. Every note keeps its tick.
   - **Collision:** with meters `[0: 4/4, 1920: 3/4, 3360: 4/4]`, removing the marker at 1920 makes 3360 a non-measure start, so it moves to 3840. That one has no collision and succeeds.
   - **Refused collision:** meters `[0: 4/4, 1920: 2/4]`, keys `[0: C, 2880: G, 3840: D]` (2880 and 3840 are measure starts under 2/4). `changeMeterChange({ tick: 1920, meter: 4/4 })` would move G from 2880 to 3840, where D is, so it returns `{ ok: false, reason: 'marker-collision', markers: [{ type: 'key', fromTick: 2880, toTick: 3840 }] }` and the project is unchanged.
+  - **Two moved markers converging:** meters `[0: 4/4, 1920: 1/4]`, keys `[0: C, 2400: G, 2880: D]` (both measure starts under 1/4). `changeMeterChange({ tick: 1920, meter: 4/4 })` would move both G and D to 3840, so it's refused with `markers: [{ type: 'key', fromTick: 2400, toTick: 3840 }, { type: 'key', fromTick: 2880, toTick: 3840 }]`.
   - `removeMeterChange({ tick: 0 })` → `invalid`.
   - `addMeterChange({ tick: 1000, … })` under 4/4 → `{ ok: false, reason: 'not-measure-start', tick: 1000 }`.
   - `addTempoChange({ tick: 1000, bpm: 90.456 })` stores `90.46` at tick 1000.
@@ -625,11 +627,11 @@ Load order: parse JSON (else `not-json`) → must be a plain object with `format
   Run: `pnpm typecheck && pnpm lint && pnpm test`
   Expected: all pass, including Slice 1's tests.
 
-- [ ] **Step 6: Commit and push (ask first).**
+- [ ] **Step 6: Commit, then ask before pushing and opening the pull request.**
   ```bash
   git add src/renderer/src/render
   git commit -m "feat(render): orientation-agnostic transform, pitch axes and hit-testing"
   ```
-  Expected: CI green on all three OSes.
+  All slice 2 work is on the branch `slice-2/core-logic` (`CLAUDE.md`, "Branches and pull requests"). Expected: CI green on all three OSes on the pull request; the maintainer reviews and merges.
 
 **Slice 2 done:** every `CLAUDE.md` unit-test category except MIDI round-trips (slice 7) passes: commands and undo/redo, transform and snapping, tick/seconds with tempo changes, and the migration framework. The `basic-v1` fixture loads, saves byte-identically, and reloads equal. Nothing in this slice is platform-specific.

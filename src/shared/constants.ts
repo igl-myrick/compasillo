@@ -14,3 +14,40 @@ export const PROJECT_FORMAT_ID = 'compasillo-project' as const
 
 /** Ticks per quarter note for all stored musical time. */
 export const PPQ = 480 as const
+
+/** The project file schema version this build writes. */
+export const CURRENT_SCHEMA_VERSION = 1 as const
+
+/** MIDI pitch range of each keyboard layout, inclusive. */
+export const LAYOUT_RANGES = {
+  61: { low: 36, high: 96 },
+  88: { low: 21, high: 108 },
+  128: { low: 0, high: 127 },
+} as const satisfies Record<61 | 88 | 128, { low: number; high: number }>
+
+export const METER_DENOMINATORS = [2, 4, 8, 16] as const
+
+/** Inclusive [min, max] ranges. */
+export const LIMITS = {
+  velocity: [1, 127],
+  bpm: [10, 400],
+  numerator: [1, 31],
+  groupCount: [2, 8],
+  groupSize: [1, 31],
+  fallSeconds: [1, 10],
+} as const
+
+export const DEFAULT_VELOCITY = 80
+
+export const BACKGROUND_PRESETS = ['midnight', 'solid', 'dusk', 'deepSea', 'ember'] as const
+export const DEFAULT_BACKGROUND = 'midnight'
+
+/** Lowercase #rrggbb. Commands normalize case before storing. */
+export const HEX_COLOR = /^#[0-9a-f]{6}$/
+
+/**
+ * The length cap: no tick, including a note's end, may exceed this. It is the
+ * largest delta time a MIDI file can store (a 28-bit variable-length quantity), so
+ * export never has to split a gap. About 77 hours at 120 BPM.
+ */
+export const MAX_TICK = 2 ** 28 - 1
