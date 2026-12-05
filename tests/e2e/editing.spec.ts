@@ -221,3 +221,43 @@ test('arrows nudge the selection, digits and G drive the grid, overlaps are refu
     await app.close()
   }
 })
+
+test('the Grid selector hands focus back to the editor after a mouse choice only', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Focus')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    await page.mouse.dblclick(box.x + x + w * 0.5, box.y + y + h * 0.5)
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+    const first = Number(await host.getAttribute('data-selection-start'))
+
+    // A mouse choice: the next arrow nudges the note instead of reopening the list.
+    await page.getByRole('button', { name: /^Grid:/ }).click()
+    const list = page.getByRole('listbox')
+    await expect(list).toBeVisible()
+    await list.getByRole('option', { name: 'Quarter', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Grid: Quarter', exact: true })).toBeVisible()
+    await page.keyboard.press('ArrowUp')
+    await expect(list).toBeHidden()
+    await expect(host).not.toHaveAttribute('data-selection-start', String(first))
+
+    // A keyboard choice keeps focus on the control.
+    const button = page.getByRole('button', { name: /^Grid:/ })
+    await button.focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(list).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(list).toBeHidden()
+    await expect(button).toBeFocused()
+  } finally {
+    await app.close()
+  }
+})

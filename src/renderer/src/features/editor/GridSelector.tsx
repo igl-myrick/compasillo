@@ -57,6 +57,7 @@ export function GridSelector(): React.JSX.Element {
         options={OPTIONS}
         ariaLabel={`Grid: ${gridLabel(grid).name}`}
         placement="above"
+        releaseFocusOnPointerChoice
         onChange={(next) => {
           useViewStore.getState().setGrid(next)
         }}
