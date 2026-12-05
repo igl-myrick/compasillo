@@ -56,6 +56,32 @@ const pdtaChunks = (bytes: ArrayBuffer): Chunks | null => {
 type Zone = { keyRange: KeyRange | null; target: number | null }
 
 /**
+ * Steps the whole read may still take. It runs synchronously on the renderer's main
+ * thread, so a hostile file must not be able to make it loop for long: a valid file
+ * never needs more than its tables' sizes allow (see readKeyRange).
+ */
+type Budget = { left: number }
+
+const spend = (budget: Budget, steps: number): boolean => {
+  budget.left -= steps
+  return budget.left >= 0
+}
+
+/**
+ * The SF2 spec requires each record's bag (or generator) index to be at least the
+ * previous one's, so zones never overlap; anything else is treated as malformed.
+ */
+const nonDecreasing = (view: DataView, recordSize: number, offset: number): boolean => {
+  let previous = 0
+  for (let at = 0; at + recordSize <= view.byteLength; at += recordSize) {
+    const index = view.getUint16(at + offset, true)
+    if (index < previous) return false
+    previous = index
+  }
+  return true
+}
+
+/**
  * The zones of record `index` in a header chunk (phdr or inst), each with its key
  * range and the instrument or sample it points at (null for a global zone). Null
  * when the indices run backwards or past their table: a hostile file must not make
@@ -69,6 +95,7 @@ const zonesOf = (
   bags: DataView,
   gens: DataView,
   terminal: number,
+  budget: Budget,
 ): Zone[] | null => {
   if ((index + 2) * headerSize > headers.byteLength) return null
   const bagStart = headers.getUint16(index * headerSize + bagOffset, true)
@@ -81,6 +108,7 @@ const zonesOf = (
     const genStart = bags.getUint16(bag * BAG_SIZE, true)
     const genEnd = bags.getUint16((bag + 1) * BAG_SIZE, true)
     if (genEnd < genStart || genEnd > genCount) return null
+    if (!spend(budget, 1 + genEnd - genStart)) return null
     const zone: Zone = { keyRange: null, target: null }
     for (let gen = genStart; gen < genEnd; gen++) {
       const oper = gens.getUint16(gen * GEN_SIZE, true)
@@ -107,14 +135,16 @@ const coverageOf = (
   instrument: number,
   ibag: DataView,
   igen: DataView,
+  budget: Budget,
 ): Uint8Array | null => {
-  const zones = zonesOf(inst, INST_SIZE, 20, instrument, ibag, igen, GEN_SAMPLE_ID)
+  const zones = zonesOf(inst, INST_SIZE, 20, instrument, ibag, igen, GEN_SAMPLE_ID, budget)
   if (!zones) return null
   const global = zones[0]?.target === null ? zones[0].keyRange : null
   const covered = new Uint8Array(KEYS)
   for (const zone of zones) {
     if (zone.target === null) continue
     const { low, high } = zone.keyRange ?? global ?? FULL
+    if (!spend(budget, KEYS)) return null
     for (let key = low; key <= Math.min(high, KEYS - 1); key++) covered[key] = 1
   }
   return covered
@@ -134,6 +164,19 @@ export const readKeyRange = (bytes: ArrayBuffer): KeyRange | null => {
   const ibag = chunks?.get('ibag')
   const igen = chunks?.get('igen')
   if (!phdr || !pbag || !pgen || !inst || !ibag || !igen) return null
+  if (
+    !nonDecreasing(phdr, PHDR_SIZE, 24) ||
+    !nonDecreasing(inst, INST_SIZE, 20) ||
+    !nonDecreasing(pbag, BAG_SIZE, 0) ||
+    !nonDecreasing(ibag, BAG_SIZE, 0)
+  ) {
+    return null
+  }
+  // With ordered indices each bag and generator is visited at most once (instruments
+  // are cached), plus one 128-key fill per zone. Twice that is ample for a valid file.
+  const bagCount = (pbag.byteLength + ibag.byteLength) / BAG_SIZE
+  const genCount = (pgen.byteLength + igen.byteLength) / GEN_SIZE
+  const budget: Budget = { left: 2 * (bagCount + genCount + KEYS * (bagCount + 1)) }
 
   // The last header of each list is a terminator, so real records are count - 1.
   const presets = Math.floor(phdr.byteLength / PHDR_SIZE) - 1
@@ -149,7 +192,7 @@ export const readKeyRange = (bytes: ArrayBuffer): KeyRange | null => {
     }
   }
 
-  const presetZones = zonesOf(phdr, PHDR_SIZE, 24, preset, pbag, pgen, GEN_INSTRUMENT)
+  const presetZones = zonesOf(phdr, PHDR_SIZE, 24, preset, pbag, pgen, GEN_INSTRUMENT, budget)
   if (!presetZones) return null
   // A first zone that points at nothing is the global zone: its range is the default.
   const presetGlobal = presetZones[0]?.target === null ? presetZones[0].keyRange : null
@@ -161,11 +204,12 @@ export const readKeyRange = (bytes: ArrayBuffer): KeyRange | null => {
     if (pzone.target === null || pzone.target >= instruments) continue
     let covered = coverage.get(pzone.target)
     if (covered === undefined) {
-      covered = coverageOf(inst, pzone.target, ibag, igen)
+      covered = coverageOf(inst, pzone.target, ibag, igen, budget)
       coverage.set(pzone.target, covered)
     }
     if (!covered) return null
     const range = pzone.keyRange ?? presetGlobal ?? FULL
+    if (!spend(budget, KEYS)) return null
     for (let key = range.low; key <= Math.min(range.high, KEYS - 1); key++) {
       if (!covered[key]) continue
       low = Math.min(low, key)

@@ -186,6 +186,33 @@ describe('readKeyRange', () => {
     expect(performance.now() - started).toBeLessThan(100)
   })
 
+  it('rejects distinct instruments that share one overlapping bag range', () => {
+    // 20 000 instruments; the preset plays every even one. Rewriting the instrument
+    // headers to alternate 0 / 30 000 gives each even instrument all 30 000 zones of
+    // instrument 0: about 10 000 × 30 000 steps, if the overlap were trusted.
+    const zones = 30_000
+    const instruments = 20_000
+    const sf = soundfont(
+      [
+        {
+          program: 0,
+          bank: 0,
+          zones: Array.from({ length: instruments / 2 }, (_, i): Zone => [instrument(i * 2)]),
+        },
+      ],
+      [
+        { zones: Array.from({ length: zones }, (): Zone => [keys(21, 108), sample(0)]) },
+        ...Array.from({ length: instruments - 1 }, (): Instrument => ({ zones: [] })),
+      ],
+    )
+    const inst = chunkBody(sf, 'inst')
+    for (let i = 0; i <= instruments; i++)
+      inst.setUint16(i * 22 + 20, i % 2 === 0 ? 0 : zones, true)
+    const started = performance.now()
+    expect(readKeyRange(sf)).toBeNull()
+    expect(performance.now() - started).toBeLessThan(100)
+  })
+
   it('reads an instrument once however many preset zones share it', () => {
     // Velocity layers point many preset zones at one instrument. Walking its 30 000
     // zones for each of 30 000 preset zones would take many seconds.
