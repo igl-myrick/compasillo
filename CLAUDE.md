@@ -305,7 +305,7 @@ This project is licensed under **GPL v3**.
 
 ### Slices are built in chunks
 
-The slice plan splits each slice into a handful of chunks (usually 3–5), each ending in something the maintainer can try. After each chunk the agent runs `pnpm typecheck`, `pnpm lint` and `pnpm test`, asks before pushing the slice branch so CI runs on all three OSes, and stops with a report: what changed, how to try it, CI status, new or changed in-app text, and anything flagged for manual macOS testing. The next chunk starts only after the maintainer approves. A slice still merges as one pull request at the end.
+The slice plan splits each slice into a handful of chunks (usually 3–5), each ending in something the maintainer can try. After each chunk the agent runs `pnpm typecheck`, `pnpm lint` and `pnpm test`, asks before pushing the slice branch, and stops with a report: what changed, how to try it, CI status, new or changed in-app text, and anything flagged for manual macOS testing. CI runs only on pull requests, so after the first chunk the agent asks to open the slice's pull request as a draft; each later chunk's push then runs CI on all three OSes. The next chunk starts only after the maintainer approves. The draft is marked ready for review after the last chunk, and the slice still merges as that one pull request.
 
 ## Working agreements for agents
 
