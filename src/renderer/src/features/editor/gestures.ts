@@ -125,9 +125,13 @@ const dragIntent = (
   if (pitch !== null && s.downPitch !== null) s.lastDeltaPitch = pitch - s.downPitch
   const target = s.grabbedStart + rawDelta
   // snapStartTick clamps at 0, which would hide a move before the start from the
-  // command that has to refuse it, so a negative target keeps its raw delta.
+  // command that has to refuse it, so a negative target keeps its raw delta. A target
+  // less than half a step before the start is just a rounding to tick 0, though.
+  const step = s.snap === 'none' ? 0 : GRID_TICKS[s.snap]
   const deltaTick =
-    target < 0 ? Math.round(rawDelta) : snapStartTick(meters, target, s.snap) - s.grabbedStart
+    target < 0 && target <= -step / 2
+      ? Math.round(rawDelta)
+      : snapStartTick(meters, target, s.snap) - s.grabbedStart
   return { kind: 'drag', op: 'move', ids: s.ids, deltaTick, deltaPitch: s.lastDeltaPitch, done }
 }
 

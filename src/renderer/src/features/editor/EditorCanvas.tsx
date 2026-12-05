@@ -2,14 +2,18 @@
 // the draw loop, so scrolling and zooming never re-render React.
 import { useEffect, useRef } from 'react'
 import { DEFAULT_VELOCITY } from '@shared/constants'
-import { addNotes } from '../../model/commands/notes'
+import { addNotes, moveNotes, resizeNotes } from '../../model/commands/notes'
+import type { CommandResult } from '../../model/commands/types'
+import type { Project } from '../../model/types'
 import { createCanvas2DRenderer } from '../../render/canvas2d/canvas2d-renderer'
 import { createDrawLoop } from '../../render/draw-loop'
+import { endEdgeAt } from '../../render/hit-test'
 import type { EditorOverlay } from '../../render/overlay'
-import type { Rect } from '../../render/transform'
+import { noteRect, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
-import { ACTIVE_HAND, performEdit } from '../../state/editing'
+import { ACTIVE_HAND, performEdit, tryEdit } from '../../state/editing'
+import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
 import { useThemeStore } from '../../state/theme-store'
@@ -20,7 +24,64 @@ import {
   type Intent,
   type PointerInput,
 } from './gestures'
+import { PointerMessage } from './PointerMessage'
+import { refusalMessage } from './refusal'
+import { clearRefusalFlash, getRefusalFlash, subscribeRefusalFlash } from './refusal-flash'
 import styles from './EditorCanvas.module.css'
+
+/** Screen px between the pointer and its message. */
+const MESSAGE_OFFSET_PX = 12
+/** Keeps the message inside the host; a rough width, since it is not measured. */
+const MESSAGE_WIDTH_PX = 190
+
+type DragIntent = Extract<Intent, { kind: 'drag' }>
+
+/** Runs the drag's command: only a release commits, a move just previews. */
+const runDrag = (intent: DragIntent, commit: boolean): CommandResult => {
+  if (intent.op === 'move') {
+    const args = {
+      noteIds: intent.ids,
+      deltaTick: intent.deltaTick,
+      deltaPitch: intent.deltaPitch,
+    }
+    return commit ? performEdit(moveNotes, args) : tryEdit(moveNotes, args)
+  }
+  const args = { noteIds: intent.ids, edge: 'end' as const, deltaTick: intent.deltaTick }
+  return commit ? performEdit(resizeNotes, args) : tryEdit(resizeNotes, args)
+}
+
+const dragPreview = (
+  intent: DragIntent,
+  project: Project,
+  result: CommandResult,
+): NonNullable<EditorOverlay['preview']> => {
+  const ids = new Set(intent.ids)
+  const notes = project.tracks
+    .flatMap((t) => t.notes)
+    .filter((n) => ids.has(n.id))
+    .map((n) => ({
+      id: n.id,
+      hand: n.hand,
+      pitch: n.pitch + (intent.op === 'move' ? intent.deltaPitch : 0),
+      startTick: n.startTick + (intent.op === 'move' ? intent.deltaTick : 0),
+      durationTicks: n.durationTicks + (intent.op === 'resize' ? intent.deltaTick : 0),
+    }))
+  const hitIds = new Set(
+    !result.ok && (result.reason === 'overlap' || result.reason === 'out-of-range')
+      ? result.noteIds.filter((id) => !ids.has(id))
+      : [],
+  )
+  return { notes, refused: !result.ok, hitIds }
+}
+
+// Which screen axis time runs along comes from the transform: a longer copy of a note
+// grows along it. Nothing here names an orientation.
+const resizeCursor = (view: ViewParams): string => {
+  const probe = { startTick: 0, durationTicks: 1, pitch: 60 }
+  const short = noteRect(view, probe)
+  const long = noteRect(view, { ...probe, durationTicks: 1000 })
+  return long.width > short.width ? 'ew-resize' : 'ns-resize'
+}
 
 export function EditorCanvas(): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -40,17 +101,29 @@ export function EditorCanvas(): React.JSX.Element {
     // The selection when a box drag began, for shift-drag to add to.
     let boxBase: readonly string[] | null = null
     let dragging = false
+    // A move or resize drag shown at its would-be place, accepted or refused.
+    let preview: EditorOverlay['preview'] = null
+    // The cursor the pointer's hover picked; a refused preview overrides it.
+    let hoverCursor = ''
+    let flashTimer: number | undefined
     // Rebuilt only when the selection changes, so a frame allocates nothing.
     let selectionSet: { source: readonly string[]; set: ReadonlySet<string> } = {
       source: [],
       set: new Set(),
     }
+    let flashSource: ReturnType<typeof getRefusalFlash> = null
+    let flashOverlay: EditorOverlay['flash'] = null
     const overlay = (): EditorOverlay => {
       const { selection, insertion } = useSelectionStore.getState()
       if (selectionSet.source !== selection) {
         selectionSet = { source: selection, set: new Set(selection) }
       }
-      return { selection: selectionSet.set, hoverId, box, insertion }
+      const flash = getRefusalFlash()
+      if (flash !== flashSource) {
+        flashSource = flash
+        flashOverlay = flash ? { ids: flash.ids, until: flash.until } : null
+      }
+      return { selection: selectionSet.set, hoverId, box, insertion, preview, flash: flashOverlay }
     }
 
     const draw = (): void => {
@@ -66,6 +139,9 @@ export function EditorCanvas(): React.JSX.Element {
         overlay: overlay(),
         view: viewParams(view, layout),
       })
+      // A flash ends by the clock, not by any store change, so keep drawing until then.
+      const flash = getRefusalFlash()
+      if (flash && performance.now() < flash.until) loop.invalidate()
     }
     const loop = createDrawLoop({ draw })
 
@@ -101,10 +177,108 @@ export function EditorCanvas(): React.JSX.Element {
       hoverId = id
       loop.invalidate()
     }
-    const apply = (intent: Intent): void => {
+
+    const applyCursor = (): void => {
+      host.style.cursor = preview?.refused ? 'not-allowed' : hoverCursor
+    }
+    const cursorAt = (p: PointerInput, env: GestureEnv): string => {
+      const { viewport } = env.view
+      if (p.x < 0 || p.y < 0 || p.x >= viewport.width || p.y >= viewport.height) return ''
+      const notes = env.project.tracks.flatMap((t) => t.notes)
+      // Shift on an edge grabs the note body instead, as on press.
+      if (!p.shift && endEdgeAt(env.view, notes, p.x, p.y) !== null) return resizeCursor(env.view)
+      return controller.hover(p, env) !== null ? 'move' : ''
+    }
+
+    // The message's position is in the host's CSS px, and it is set only when its text
+    // or position changes (the store ignores equal values).
+    const setMessage = (text: string | null, x: number, y: number): void => {
+      const store = usePointerMessageStore.getState()
+      if (text === null) {
+        store.setMessage(null)
+        return
+      }
+      const room = Math.max(0, host.clientWidth - MESSAGE_WIDTH_PX)
+      store.setMessage({ text, x: Math.round(Math.min(x, room)), y: Math.round(y) })
+    }
+    const clearPreview = (): void => {
+      if (!preview) return
+      preview = null
+      setMessage(null, 0, 0)
+      applyCursor()
+      loop.invalidate()
+    }
+
+    // A refused edit without a drag: show the message beside the selection, then hide it.
+    const showFlash = (): void => {
+      window.clearTimeout(flashTimer)
+      loop.invalidate()
+      const flash = getRefusalFlash()
+      const project = useProjectStore.getState().project
+      const layout = useViewStore.getState().canvasLayout
+      if (!flash || !project || !layout) {
+        setMessage(null, 0, 0)
+        return
+      }
+      const selected = new Set(useSelectionStore.getState().selection)
+      const view = viewParams(useViewStore.getState(), layout)
+      let right = -Infinity
+      let top = Infinity
+      for (const note of project.tracks.flatMap((t) => t.notes)) {
+        if (!selected.has(note.id)) continue
+        const r = noteRect(view, note)
+        right = Math.max(right, r.x + r.width)
+        top = Math.min(top, r.y)
+      }
+      const area = layout.noteArea
+      setMessage(
+        Number.isFinite(right) ? flash.message : null,
+        area.x + right + MESSAGE_OFFSET_PX,
+        area.y + top,
+      )
+      flashTimer = window.setTimeout(
+        () => {
+          clearRefusalFlash()
+          setMessage(null, 0, 0)
+        },
+        Math.max(0, flash.until - performance.now()),
+      )
+    }
+
+    const applyDrag = (intent: DragIntent, p: PointerInput): void => {
+      const project = useProjectStore.getState().project
+      if (!project) return
+      const unchanged =
+        intent.deltaTick === 0 && (intent.op === 'resize' || intent.deltaPitch === 0)
+      if (intent.done) {
+        clearPreview()
+        // A refused release changes nothing and makes no undo step.
+        if (!unchanged) runDrag(intent, true)
+        return
+      }
+      if (unchanged) {
+        clearPreview()
+        return
+      }
+      const result = runDrag(intent, false)
+      preview = dragPreview(intent, project, result)
+      const area = useViewStore.getState().canvasLayout?.noteArea
+      setMessage(
+        refusalMessage(project, result, intent.ids),
+        p.x + (area?.x ?? 0) + MESSAGE_OFFSET_PX,
+        p.y + (area?.y ?? 0) + MESSAGE_OFFSET_PX,
+      )
+      applyCursor()
+      loop.invalidate()
+    }
+
+    const apply = (intent: Intent, p: PointerInput): void => {
       const selection = useSelectionStore.getState()
       switch (intent.kind) {
         case 'none':
+          return
+        case 'drag':
+          applyDrag(intent, p)
           return
         case 'place': {
           const track = useProjectStore.getState().project?.tracks[0]
@@ -151,38 +325,64 @@ export function EditorCanvas(): React.JSX.Element {
     }
 
     const onPointerDown = (e: PointerEvent): void => {
+      // Only the primary button starts a gesture.
+      if (e.button !== 0) return
       const p = pointerInput(e)
       const env = gestureEnv()
       if (!p || !env) return
       // Captured so a drag that leaves the canvas still delivers its moves and release.
       canvas.setPointerCapture(e.pointerId)
       dragging = true
-      apply(controller.down(p, env))
+      apply(controller.down(p, env), p)
     }
     const onPointerMove = (e: PointerEvent): void => {
       const p = pointerInput(e)
       const env = gestureEnv()
       if (!p || !env) return
-      if (dragging) apply(controller.move(p, env))
-      else setHover(controller.hover(p, env))
+      if (dragging) {
+        apply(controller.move(p, env), p)
+        return
+      }
+      setHover(controller.hover(p, env))
+      hoverCursor = cursorAt(p, env)
+      applyCursor()
+    }
+    const endGesture = (e: PointerEvent): void => {
+      dragging = false
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId)
     }
     const onPointerUp = (e: PointerEvent): void => {
       if (!dragging) return
-      dragging = false
-      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId)
+      endGesture(e)
       const p = pointerInput(e)
       const env = gestureEnv()
-      if (!p || !env) return
-      apply(controller.up(p, env))
+      if (!p || !env) {
+        boxBase = null
+        clearPreview()
+        return
+      }
+      apply(controller.up(p, env), p)
+    }
+    const onPointerCancel = (e: PointerEvent): void => {
+      if (!dragging) return
+      endGesture(e)
+      controller.cancel()
+      box = null
+      boxBase = null
+      clearPreview()
+      loop.invalidate()
     }
     const onPointerLeave = (): void => {
-      if (!dragging) setHover(null)
+      if (dragging) return
+      setHover(null)
+      hoverCursor = ''
+      applyCursor()
     }
     const onDoubleClick = (e: MouseEvent): void => {
       const p = pointerInput(e)
       const env = gestureEnv()
       if (!p || !env) return
-      apply(controller.doubleClick(p, env))
+      apply(controller.doubleClick(p, env), p)
     }
 
     // For e2e tests, which can't see inside the canvas.
@@ -197,6 +397,9 @@ export function EditorCanvas(): React.JSX.Element {
         useProjectStore.getState().project?.tracks[0]?.notes.length ?? 0,
       )
       host.dataset['selectionCount'] = String(useSelectionStore.getState().selection.length)
+      host.dataset['notePitches'] = (useProjectStore.getState().project?.tracks[0]?.notes ?? [])
+        .map((n) => n.pitch)
+        .join(',')
     }
 
     const measure = (): void => {
@@ -261,7 +464,7 @@ export function EditorCanvas(): React.JSX.Element {
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('pointermove', onPointerMove)
     canvas.addEventListener('pointerup', onPointerUp)
-    canvas.addEventListener('pointercancel', onPointerUp)
+    canvas.addEventListener('pointercancel', onPointerCancel)
     canvas.addEventListener('pointerleave', onPointerLeave)
     canvas.addEventListener('dblclick', onDoubleClick)
     const redraw = (): void => {
@@ -272,6 +475,7 @@ export function EditorCanvas(): React.JSX.Element {
     const offSelection = useSelectionStore.subscribe(redraw)
     const offTheme = useThemeStore.subscribe(loop.invalidate)
     const offView = useViewStore.subscribe(redraw)
+    const offFlash = subscribeRefusalFlash(showFlash)
     syncAttributes()
     measure()
     // Measure numbers are drawn in Manrope, which may still be loading.
@@ -279,19 +483,23 @@ export function EditorCanvas(): React.JSX.Element {
 
     return () => {
       loop.stop()
+      window.clearTimeout(flashTimer)
       resizeObserver.disconnect()
       dprQuery?.removeEventListener('change', onDprChange)
       host.removeEventListener('wheel', onWheel)
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerup', onPointerUp)
-      canvas.removeEventListener('pointercancel', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerCancel)
       canvas.removeEventListener('pointerleave', onPointerLeave)
       canvas.removeEventListener('dblclick', onDoubleClick)
       offProject()
       offSelection()
       offTheme()
       offView()
+      offFlash()
+      clearRefusalFlash()
+      usePointerMessageStore.getState().setMessage(null)
       renderer.dispose()
     }
   }, [])
@@ -299,6 +507,7 @@ export function EditorCanvas(): React.JSX.Element {
   return (
     <div ref={hostRef} className={styles.host} data-testid="editor-canvas">
       <canvas ref={canvasRef} className={styles.canvas} />
+      <PointerMessage />
     </div>
   )
 }

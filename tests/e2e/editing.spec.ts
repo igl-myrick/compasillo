@@ -131,3 +131,31 @@ test('slice smoke: create notes, select, delete and undo in both views', async (
     await app.close()
   }
 })
+
+test('dragging a note sideways moves it to another key', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Drag')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    const start = { x: box.x + x + w * 0.5, y: box.y + y + h * 0.5 }
+    await page.mouse.dblclick(start.x, start.y)
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    const before = await host.getAttribute('data-note-pitches')
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(start.x + 40, start.y, { steps: 8 })
+    await page.mouse.up()
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    await expect.poll(() => host.getAttribute('data-note-pitches')).not.toBe(before)
+  } finally {
+    await app.close()
+  }
+})

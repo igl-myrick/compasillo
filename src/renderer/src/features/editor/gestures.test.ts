@@ -373,6 +373,29 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
       useProjectStore.getState().closeProject()
     })
 
+    it('snaps a move just before the start to tick 0, and refuses one past half a step', () => {
+      const { env, at } = setup(orientation, [note('a', 60, 120, 240)], ['a'])
+      const from = at(200, 60)
+      const c = createGestureController()
+      c.down(ptr(from.x, from.y), env)
+      // Target start -100 is inside (-120, 0): snaps to 0, so the delta is -120.
+      const near = at(200 - 220, 60)
+      expect(c.move(ptr(near.x, near.y), env)).toMatchObject({ op: 'move', deltaTick: -120 })
+      // Target start -150 is past half an eighth: the raw delta goes to the command.
+      const far = at(200 - 270, 60)
+      expect(c.move(ptr(far.x, far.y), env)).toMatchObject({ op: 'move', deltaTick: -270 })
+    })
+
+    it('reports any negative target raw with snap off', () => {
+      const { env, at } = setup(orientation, [note('a', 60, 120, 240)], ['a'])
+      const off = { ...env, gridSetting: 'none' as const }
+      const from = at(200, 60)
+      const c = createGestureController()
+      c.down(ptr(from.x, from.y), off)
+      const near = at(200 - 220, 60)
+      expect(c.move(ptr(near.x, near.y), off)).toMatchObject({ deltaTick: -220 })
+    })
+
     it('double-click inside the resize zone grabs the edge instead of placing', () => {
       const { env, at } = setup(orientation, [note('a', 60, 240, 240)], [])
       const pt = at(482, 60)

@@ -128,4 +128,73 @@ describe('drawNotes', () => {
     const [out] = fills(draw(frame))
     expect(out?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
   })
+
+  describe('move and resize previews', () => {
+    const colors = buildTheme().colors
+    const ghost = { id: 'a', pitch: 62, startTick: 960, durationTicks: 480, hand: 'right' as const }
+
+    it('draws a refused preview in danger at 60%, outlines hit notes and dashes the originals', () => {
+      const project = withNotes([
+        note({ id: 'a', pitch: 60 }),
+        note({ id: 'b', pitch: 62, startTick: 960 }),
+      ])
+      const frame = frameFor('falling', project, {
+        preview: { notes: [ghost], refused: true, hitIds: new Set(['b']) },
+      })
+      const calls = draw(frame)
+      const fillAt = calls.findIndex((c) => c.op === 'set:fillStyle' && c.args[0] === colors.danger)
+      expect(fillAt).toBeGreaterThanOrEqual(0)
+      expect(calls.slice(fillAt)).toContainEqual({ op: 'set:globalAlpha', args: [0.6] })
+      expect(calls.slice(fillAt).some((c) => c.op === 'fill')).toBe(true)
+      // The hit note: a 2px danger stroke around its own rect.
+      const hit = noteRect(frame.view, note({ id: 'b', pitch: 62, startTick: 960 }))
+      const strokeAt = calls.findIndex(
+        (c) => c.op === 'set:strokeStyle' && c.args[0] === colors.danger,
+      )
+      expect(strokeAt).toBeGreaterThanOrEqual(0)
+      expect(calls.slice(strokeAt)).toContainEqual({ op: 'set:lineWidth', args: [2] })
+      const rounds = calls.filter((c) => c.op === 'roundRect').map((c) => c.args.slice(0, 4))
+      const inset = (r: { x: number; y: number; width: number; height: number }) => [
+        r.x + 1,
+        r.y + 1,
+        r.width - 2,
+        r.height - 2,
+      ]
+      expect(rounds).toContainEqual(inset(hit))
+      // The original returns: a dashed outline at its position.
+      const original = noteRect(frame.view, note({ id: 'a', pitch: 60 }))
+      expect(rounds).toContainEqual([original.x, original.y, original.width, original.height])
+      expect(calls.some((c) => c.op === 'setLineDash' && (c.args[0] as number[]).length > 0)).toBe(
+        true,
+      )
+    })
+
+    it('draws an accepted preview only at the preview rect', () => {
+      const project = withNotes([note({ id: 'a', pitch: 60 })])
+      const frame = frameFor('roll', project, {
+        preview: { notes: [ghost], refused: false, hitIds: new Set() },
+      })
+      const out = fills(draw(frame))
+      const r = noteRect(frame.view, ghost)
+      expect(out).toHaveLength(1)
+      expect(out[0]?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
+      expect(out[0]?.color).toBe(colors['hand.right'])
+    })
+
+    it('outlines flashed notes in danger until the flash ends', () => {
+      const project = withNotes([note({ id: 'a', pitch: 60 })])
+      const live = draw(
+        frameFor('falling', project, {
+          flash: { ids: new Set(['a']), until: performance.now() + 5000 },
+        }),
+      )
+      expect(live).toContainEqual({ op: 'set:strokeStyle', args: [colors.danger] })
+      const over = draw(
+        frameFor('falling', project, {
+          flash: { ids: new Set(['a']), until: performance.now() - 1 },
+        }),
+      )
+      expect(over.some((c) => c.op === 'stroke')).toBe(false)
+    })
+  })
 })
