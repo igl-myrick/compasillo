@@ -4,8 +4,8 @@
 // the intents and supplies the current view, project and selection on every call.
 import { GRID_TICKS, type GridId, type GridSetting } from '../../model/grid'
 import type { Project } from '../../model/types'
-import { noteAt, notesInRect } from '../../render/hit-test'
-import { gridCellStart } from '../../render/snapping'
+import { endEdgeAt, noteAt, notesInRect } from '../../render/hit-test'
+import { gridCellStart, snapStartTick } from '../../render/snapping'
 import { musicAt, type Rect, type ViewParams } from '../../render/transform'
 
 export type PointerInput = {
@@ -33,6 +33,16 @@ export type Intent =
   | { kind: 'insertion'; tick: number; pitch: number }
   /** `ids` are the notes the rect touches; the caller unions them with the selection at drag start when additive. */
   | { kind: 'box'; rect: Rect; ids: readonly string[]; additive: boolean; done: boolean }
+  /** The caller previews with the command on every intent and commits on `done`. */
+  | {
+      kind: 'drag'
+      op: 'move'
+      ids: readonly string[]
+      deltaTick: number
+      deltaPitch: number
+      done: boolean
+    }
+  | { kind: 'drag'; op: 'resize'; ids: readonly string[]; deltaTick: number; done: boolean }
 
 export interface GestureController {
   down(p: PointerInput, env: GestureEnv): Intent
@@ -40,6 +50,8 @@ export interface GestureController {
   up(p: PointerInput, env: GestureEnv): Intent
   doubleClick(p: PointerInput, env: GestureEnv): Intent
   hover(p: PointerInput, env: GestureEnv): string | null
+  /** Drops any gesture in progress without emitting anything (pointercancel). */
+  cancel(): void
 }
 
 export const DRAG_THRESHOLD_PX = 4
@@ -49,8 +61,25 @@ const NONE: Intent = { kind: 'none' }
 type State =
   | { mode: 'idle' }
   | { mode: 'empty'; x: number; y: number; shift: boolean }
-  // Down on an already-selected note: the selection is kept until we know it's a click.
-  | { mode: 'selected-note'; id: string; x: number; y: number; dragged: boolean }
+  // Down on a note body or its end edge. An already-selected note keeps the whole
+  // selection until we know it's a click; `ids` is what a drag would act on.
+  | {
+      mode: 'note'
+      op: 'move' | 'resize'
+      id: string
+      ids: readonly string[]
+      wasSelected: boolean
+      x: number
+      y: number
+      dragged: boolean
+      grabbedStart: number
+      grabbedEnd: number
+      downTick: number
+      downPitch: number | null
+      lastDeltaPitch: number
+      /** Snap for this whole drag: Alt at down flips it. */
+      snap: GridSetting
+    }
   | { mode: 'box'; x: number; y: number; shift: boolean }
 
 const IDLE: State = { mode: 'idle' }
@@ -76,6 +105,32 @@ const boxIntent = (
   }
 }
 
+const dragIntent = (
+  s: Extract<State, { mode: 'note' }>,
+  p: PointerInput,
+  env: GestureEnv,
+  done: boolean,
+): Intent => {
+  const rawDelta = musicAt(env.view, p.x, p.y).tick - s.downTick
+  const meters = env.project.meterChanges
+  if (s.op === 'resize') {
+    const minLength = s.snap === 'none' ? 1 : GRID_TICKS[env.grid]
+    const end = Math.max(
+      snapStartTick(meters, s.grabbedEnd + rawDelta, s.snap),
+      s.grabbedStart + minLength,
+    )
+    return { kind: 'drag', op: 'resize', ids: s.ids, deltaTick: end - s.grabbedEnd, done }
+  }
+  const { pitch } = musicAt(env.view, p.x, p.y)
+  if (pitch !== null && s.downPitch !== null) s.lastDeltaPitch = pitch - s.downPitch
+  const target = s.grabbedStart + rawDelta
+  // snapStartTick clamps at 0, which would hide a move before the start from the
+  // command that has to refuse it, so a negative target keeps its raw delta.
+  const deltaTick =
+    target < 0 ? Math.round(rawDelta) : snapStartTick(meters, target, s.snap) - s.grabbedStart
+  return { kind: 'drag', op: 'move', ids: s.ids, deltaTick, deltaPitch: s.lastDeltaPitch, done }
+}
+
 export const createGestureController = (): GestureController => {
   let state: State = IDLE
 
@@ -86,18 +141,34 @@ export const createGestureController = (): GestureController => {
     down(p, env) {
       state = IDLE
       if (p.button !== 0 || !inNoteArea(env.view, p.x, p.y)) return NONE
-      const id = noteUnder(p, env)
+      const edgeId = p.shift ? null : endEdgeAt(env.view, allNotes(env.project), p.x, p.y)
+      const id = edgeId ?? noteUnder(p, env)
       const selected = id !== null && env.selection.includes(id)
       if (id !== null) {
         if (p.shift) {
           const ids = selected ? env.selection.filter((s) => s !== id) : [...env.selection, id]
           return { kind: 'select', ids, audition: selected ? [] : [id] }
         }
-        if (selected) {
-          state = { mode: 'selected-note', id, x: p.x, y: p.y, dragged: false }
-          return NONE
+        const note = allNotes(env.project).find((n) => n.id === id)
+        if (!note) return NONE
+        const at = musicAt(env.view, p.x, p.y)
+        state = {
+          mode: 'note',
+          op: edgeId !== null ? 'resize' : 'move',
+          id,
+          ids: selected ? env.selection : [id],
+          wasSelected: selected,
+          x: p.x,
+          y: p.y,
+          dragged: false,
+          grabbedStart: note.startTick,
+          grabbedEnd: note.startTick + note.durationTicks,
+          downTick: at.tick,
+          downPitch: at.pitch,
+          lastDeltaPitch: 0,
+          snap: p.alt ? (env.gridSetting === 'none' ? env.grid : 'none') : env.gridSetting,
         }
-        return { kind: 'select', ids: [id], audition: [id] }
+        return selected ? NONE : { kind: 'select', ids: [id], audition: [id] }
       }
       // Off the keys there is nothing to point at, so no gesture starts.
       if (musicAt(env.view, p.x, p.y).pitch === null) return NONE
@@ -110,9 +181,11 @@ export const createGestureController = (): GestureController => {
         if (Math.hypot(p.x - state.x, p.y - state.y) <= DRAG_THRESHOLD_PX) return NONE
         state = { mode: 'box', x: state.x, y: state.y, shift: state.shift }
       }
-      if (state.mode === 'selected-note' && !state.dragged) {
-        // Task 6 turns this drag into a move; recording it keeps the release from narrowing.
-        state.dragged = Math.hypot(p.x - state.x, p.y - state.y) > DRAG_THRESHOLD_PX
+      if (state.mode === 'note') {
+        if (!state.dragged) {
+          state.dragged = Math.hypot(p.x - state.x, p.y - state.y) > DRAG_THRESHOLD_PX
+        }
+        return state.dragged ? dragIntent(state, p, env, false) : NONE
       }
       return state.mode === 'box' ? boxIntent(state, p, env, false) : NONE
     },
@@ -121,9 +194,11 @@ export const createGestureController = (): GestureController => {
       const s = state
       state = IDLE
       if (s.mode === 'box') return boxIntent(s, p, env, true)
-      if (s.mode === 'selected-note') {
+      if (s.mode === 'note') {
         const dragged = s.dragged || Math.hypot(p.x - s.x, p.y - s.y) > DRAG_THRESHOLD_PX
-        return dragged ? NONE : { kind: 'select', ids: [s.id], audition: [] }
+        if (dragged) return dragIntent(s, p, env, true)
+        // A click on an unselected note already selected it at down.
+        return s.wasSelected ? { kind: 'select', ids: [s.id], audition: [] } : NONE
       }
       if (s.mode === 'empty') {
         // Insertion goes where the press landed, not where a few pixels of jitter ended.
@@ -140,7 +215,10 @@ export const createGestureController = (): GestureController => {
 
     doubleClick(p, env) {
       state = IDLE
-      if (p.button !== 0 || !inNoteArea(env.view, p.x, p.y)) return NONE
+      if (p.button !== 0) return NONE
+      // The edge zone reaches past the note, so it is checked before the note-area test.
+      if (endEdgeAt(env.view, allNotes(env.project), p.x, p.y) !== null) return NONE
+      if (!inNoteArea(env.view, p.x, p.y)) return NONE
       const id = noteUnder(p, env)
       if (id !== null) {
         return {
@@ -161,6 +239,10 @@ export const createGestureController = (): GestureController => {
 
     hover(p, env) {
       return noteUnder(p, env)
+    },
+
+    cancel() {
+      state = IDLE
     },
   }
 }

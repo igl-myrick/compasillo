@@ -43,3 +43,59 @@ export const notesInRect = (view: ViewParams, notes: readonly Note[], rect: Rect
   const area = normalize(rect)
   return notes.filter((note) => intersects(noteRect(view, note), area)).map((n) => n.id)
 }
+
+/** Screen px past the end of a note that still grab its end edge. */
+const EDGE_OUTSIDE_PX = 6
+/** Screen px inside the end, never more than a quarter of the note's length. */
+const EDGE_INSIDE_PX = 2
+/** A seam between touching same-pitch notes gets this much on each side for the earlier note. */
+const SEAM_PX = 3
+
+type EndEdge = {
+  /** Which screen axis time runs along. */
+  axis: 'x' | 'y'
+  /** Screen coordinate of the end tick along that axis. */
+  end: number
+  /** +1 when the end lies at the higher coordinate than the start, else -1. */
+  dir: 1 | -1
+  lengthPx: number
+}
+
+// The growth of a longer copy of the note tells where its end is, so no orientation
+// name is needed here.
+const endEdgeOf = (view: ViewParams, note: Note): EndEdge => {
+  const r = noteRect(view, note)
+  const longer = noteRect(view, { ...note, durationTicks: note.durationTicks + 1000 })
+  if (longer.x + longer.width > r.x + r.width) {
+    return { axis: 'x', end: r.x + r.width, dir: 1, lengthPx: r.width }
+  }
+  if (longer.x < r.x) return { axis: 'x', end: r.x, dir: -1, lengthPx: r.width }
+  if (longer.y + longer.height > r.y + r.height) {
+    return { axis: 'y', end: r.y + r.height, dir: 1, lengthPx: r.height }
+  }
+  return { axis: 'y', end: r.y, dir: -1, lengthPx: r.height }
+}
+
+/** The note whose end-edge resize zone holds the point (UI_SPEC §6.2), if any. */
+export const endEdgeAt = (
+  view: ViewParams,
+  notes: readonly Note[],
+  x: number,
+  y: number,
+): string | null => {
+  for (const note of notes) {
+    const rect = noteRect(view, note)
+    const edge = endEdgeOf(view, note)
+    const [along, across, lo, hi] =
+      edge.axis === 'x' ? [x, y, rect.y, rect.y + rect.height] : [y, x, rect.x, rect.x + rect.width]
+    if (across < lo || across >= hi) continue
+    const seam = notes.some(
+      (o) => o.pitch === note.pitch && o.startTick === note.startTick + note.durationTicks,
+    )
+    const outside = seam ? SEAM_PX : EDGE_OUTSIDE_PX
+    const inside = Math.min(seam ? SEAM_PX : EDGE_INSIDE_PX, edge.lengthPx / 4)
+    const past = (along - edge.end) * edge.dir
+    if (past >= -inside && past <= outside) return note.id
+  }
+  return null
+}
