@@ -50,7 +50,9 @@ export const acceleratorFor = (
   if (b.kind === 'position') {
     const own = labels[b.code]?.toUpperCase()
     const key = own && acceptsKey(own) ? own : (US_LABELS[b.code] ?? b.code)
-    return b.shift ? `Shift+${key}` : key
+    return [b.mod ? 'CmdOrCtrl' : null, b.shift ? 'Shift' : null, key]
+      .filter((part): part is string => part !== null)
+      .join('+')
   }
   const parts: string[] = []
   if (b.macCtrl && platform === 'darwin') parts.push('Ctrl', 'Cmd')
@@ -180,15 +182,15 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
       {
         label: 'Grid',
         submenu: [
-          item('grid.64th', '64th'),
-          item('grid.32nd', '32nd'),
-          item('grid.16th', 'Sixteenth'),
-          item('grid.eighth', 'Eighth'),
-          item('grid.quarter', 'Quarter'),
-          item('grid.half', 'Half'),
-          item('grid.whole', 'Whole'),
+          item('grid.64th', '64th', { type: 'radio' }),
+          item('grid.32nd', '32nd', { type: 'radio' }),
+          item('grid.16th', 'Sixteenth', { type: 'radio' }),
+          item('grid.eighth', 'Eighth', { type: 'radio' }),
+          item('grid.quarter', 'Quarter', { type: 'radio' }),
+          item('grid.half', 'Half', { type: 'radio' }),
+          item('grid.whole', 'Whole', { type: 'radio' }),
           SEPARATOR,
-          item('grid.triplet', 'Triplet'),
+          item('grid.triplet', 'Triplet', { type: 'checkbox' }),
         ],
       },
       item('grid.snap', 'Snap to Grid', { type: 'checkbox' }),

@@ -13,10 +13,24 @@ type Props<T> = {
   options: ReadonlyArray<SelectOption<T>>
   onChange: (value: T) => void
   ariaLabel: string
+  /** Where the list opens; 'above' suits a control at the bottom of the window. */
+  placement?: 'below' | 'above'
+  /**
+   * After a mouse choice, drop focus instead of returning it to the button, so
+   * window-level editor keys (arrows) work again. Keyboard choices keep focus on it.
+   */
+  releaseFocusOnPointerChoice?: boolean
 }
 
 /** A button that opens a listbox below it. Arrows, Enter, Esc and type-to-jump work. */
-export function Select<T>({ value, options, onChange, ariaLabel }: Props<T>): React.JSX.Element {
+export function Select<T>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  placement = 'below',
+  releaseFocusOnPointerChoice = false,
+}: Props<T>): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const selectedIndex = Math.max(
     0,
@@ -33,10 +47,15 @@ export function Select<T>({ value, options, onChange, ariaLabel }: Props<T>): Re
     if (focusButton) buttonRef.current?.focus()
   }
 
-  const choose = (index: number): void => {
+  const choose = (index: number, viaPointer = false): void => {
     const option = options[index]
     if (option) onChange(option.value)
-    close(true)
+    if (viaPointer && releaseFocusOnPointerChoice) {
+      // Editor keys work with focus on the page itself, and the button would
+      // turn an arrow into "open the list".
+      close(false)
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    } else close(true)
   }
 
   useEffect(() => {
@@ -122,7 +141,9 @@ export function Select<T>({ value, options, onChange, ariaLabel }: Props<T>): Re
           aria-label={ariaLabel}
           aria-activedescendant={`${listId}-${String(active)}`}
           tabIndex={-1}
-          className={styles.list}
+          className={[styles.list, placement === 'above' ? styles.above : undefined]
+            .filter(Boolean)
+            .join(' ')}
           onKeyDown={onListKeyDown}
         >
           {options.map((o, i) => (
@@ -143,7 +164,7 @@ export function Select<T>({ value, options, onChange, ariaLabel }: Props<T>): Re
                 setActive(i)
               }}
               onClick={() => {
-                choose(i)
+                choose(i, true)
               }}
             >
               {o.label}

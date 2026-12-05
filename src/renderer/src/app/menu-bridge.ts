@@ -47,6 +47,10 @@ export const startMenuBridge = (
     })
   }
 
+  // Removing the focused element (a closed dialog) fires no focusout, which would leave
+  // Undo and Select All aimed at a text field that is gone.
+  const removals = new MutationObserver(onFocusChange)
+  removals.observe(document.body, { childList: true, subtree: true })
   document.addEventListener('focusin', onFocusChange)
   document.addEventListener('focusout', onFocusChange)
   window.addEventListener('focus', sendLabels)
@@ -54,6 +58,7 @@ export const startMenuBridge = (
 
   return () => {
     stopCommands()
+    removals.disconnect()
     document.removeEventListener('focusin', onFocusChange)
     document.removeEventListener('focusout', onFocusChange)
     window.removeEventListener('focus', sendLabels)

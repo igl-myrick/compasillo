@@ -24,6 +24,14 @@ describe('command registry', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
+  it('passes the payload to the handler', () => {
+    const { registry } = setup({ hasArrangement: true, dialogOpen: false })
+    const handler = vi.fn()
+    registry.register('edit.nudge', handler)
+    registry.run('edit.nudge', { key: 'ArrowUp' })
+    expect(handler).toHaveBeenCalledWith({ key: 'ArrowUp' })
+  })
+
   it('reports enabled and checked commands for the menus', () => {
     const { registry } = setup({ hasArrangement: false, dialogOpen: false })
     registry.register('file.new', () => undefined)

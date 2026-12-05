@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_GRID, GRID_TICKS } from '../model/grid'
 import type { MeterChange } from '../model/types'
-import { snapDurationTicks, snapStartTick } from './snapping'
+import { gridCellStart, snapDurationTicks, snapStartTick } from './snapping'
+
+describe('gridCellStart', () => {
+  it('floors to the cell in 4/4', () => {
+    const m = [{ tick: 0, numerator: 4, denominator: 4 }] satisfies MeterChange[]
+    expect(gridCellStart(m, 239, 'eighth')).toBe(0)
+    expect(gridCellStart(m, 240, 'eighth')).toBe(240)
+    expect(gridCellStart(m, 1919, 'quarter')).toBe(1440)
+  })
+  it('restarts cells at each measure', () => {
+    const m = [{ tick: 0, numerator: 7, denominator: 8 }] satisfies MeterChange[]
+    expect(gridCellStart(m, 1600, 'quarter')).toBe(1440)
+    expect(gridCellStart(m, 1700, 'quarter')).toBe(1680)
+  })
+  it('truncates with no grid', () => {
+    const m = [{ tick: 0, numerator: 4, denominator: 4 }] satisfies MeterChange[]
+    expect(gridCellStart(m, 123.7, 'none')).toBe(123)
+    expect(gridCellStart(m, -5, 'none')).toBe(0)
+  })
+})
 
 const meters = (numerator: number, denominator: 2 | 4 | 8 | 16): MeterChange[] => [
   { tick: 0, numerator, denominator },

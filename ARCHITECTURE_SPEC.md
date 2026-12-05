@@ -469,6 +469,8 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 
 **Branches and pull requests.** Each slice is built on its own branch and reaches `main` through pull requests that pass CI on all three OSes and that the maintainer approves. A slice can span several pull requests, and it's done when its last one merges. Fixes and doc changes follow the same path. The rules are in `CLAUDE.md`.
 
+**Chunks.** Each slice plan splits the slice into chunks with an approval stop after each; the rule is in `CLAUDE.md`.
+
 ### Slice 1: Scaffolding
 - electron-vite React + TypeScript project with the six script names. `.npmrc` with `node-linker=hoisted` and `save-exact=true`. Node pinned via `engines` and `.nvmrc` to match Electron's bundled Node.
 - `git init` with a public GitHub repository as the remote. macOS runners are free on public repos, so CI runs the full matrix on every push.

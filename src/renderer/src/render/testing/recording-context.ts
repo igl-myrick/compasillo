@@ -18,6 +18,10 @@ const METHODS = [
   'save',
   'restore',
   'rect',
+  'roundRect',
+  'fill',
+  'strokeRect',
+  'setLineDash',
   'clip',
   'translate',
 ] as const

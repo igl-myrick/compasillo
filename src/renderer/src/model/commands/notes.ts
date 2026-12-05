@@ -179,3 +179,25 @@ export const setVelocity: Command<{ noteIds: readonly string[]; velocity: number
   isValidVelocity(velocity)
     ? changeNotes(project, noteIds, (n) => ({ ...n, velocity }))
     : invalid('Velocity must be a whole number from 1 to 127')
+
+/**
+ * Nudges every note by the same amount, each clamped on its own (the ▲▼ buttons). Notes
+ * already at the limit are left out, so a nudge that changes nothing makes no patches
+ * and so no undo step.
+ */
+export const changeVelocityBy: Command<{ noteIds: readonly string[]; delta: number }> = (
+  project,
+  { noteIds, delta },
+) => {
+  if (!Number.isInteger(delta)) return invalid('Velocity change must be a whole number')
+  const located = locateNotes(project, noteIds)
+  if ('missing' in located) return invalid(`Unknown note ${located.missing}`)
+  const [min, max] = LIMITS.velocity
+  const clamped = (v: number): number => Math.min(max, Math.max(min, v + delta))
+  const changing = located.found.filter((l) => clamped(l.note.velocity) !== l.note.velocity)
+  return changeNotes(
+    project,
+    changing.map((l) => l.note.id),
+    (n) => ({ ...n, velocity: clamped(n.velocity) }),
+  )
+}

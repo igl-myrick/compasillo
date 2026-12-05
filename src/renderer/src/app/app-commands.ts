@@ -2,6 +2,7 @@
 // no single screen.
 import { ZOOM_STEP } from '../render/viewport'
 import { useProjectStore } from '../state/project-store'
+import { useSelectionStore } from '../state/selection-store'
 import { useUiStore } from '../state/ui-store'
 import { useViewStore } from '../state/view-store'
 import { createCommandRegistry, type CommandContext } from './commands'
@@ -30,11 +31,13 @@ export const startCommandSync = (): (() => void) => {
   const offUi = useUiStore.subscribe(push)
   const offProject = useProjectStore.subscribe(push)
   const offView = useViewStore.subscribe(push)
+  const offSelection = useSelectionStore.subscribe(push)
   push()
   return () => {
     offUi()
     offProject()
     offView()
+    offSelection()
   }
 }
 
@@ -112,9 +115,5 @@ export const registerAppCommands = (): void => {
     },
     { isEnabled: hasArrangement },
   )
-  registerCommand('edit.deselect', () => {
-    // Selection arrives in slice 4; for now Esc only closes an open drawer.
-    useUiStore.getState().closeDrawer()
-  })
   registerViewCommands()
 }
