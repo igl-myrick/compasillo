@@ -4,7 +4,7 @@ import { cspFor } from './csp'
 describe('cspFor', () => {
   it('production policy', () => {
     expect(cspFor('production')).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; " +
         "font-src 'self'; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; " +
         "object-src 'none'; base-uri 'none'; form-action 'none'",
     )
@@ -13,7 +13,9 @@ describe('cspFor', () => {
     const dev = cspFor('development')
     expect(dev).toContain("style-src 'self' 'unsafe-inline'")
     expect(dev).toContain("connect-src 'self' ws://localhost:*")
-    expect(dev).not.toContain('unsafe-eval')
+    expect(dev).toContain("script-src 'self' 'wasm-unsafe-eval';")
+    // WebAssembly only: JS eval stays blocked in both modes.
+    expect(dev).not.toContain("'unsafe-eval'")
   })
 })
 
