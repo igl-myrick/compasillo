@@ -30,7 +30,7 @@ const ROLL: Record<string, { time?: 1 | -1; pitch?: 1 | -1 }> = {
  * cut short by a meter change counts as a full one: simple, and predictable on a
  * keyboard.
  */
-const farTimeStep = (project: Project, selection: readonly string[]): number => {
+export const farTimeStep = (project: Project, selection: readonly string[]): number => {
   const ids = new Set(selection)
   const starts = project.tracks.flatMap((t) =>
     t.notes.filter((n) => ids.has(n.id)).map((n) => n.startTick),

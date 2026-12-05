@@ -17,6 +17,7 @@ import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
 import { useThemeStore } from '../../state/theme-store'
+import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import {
   createGestureController,
@@ -338,6 +339,7 @@ export function EditorCanvas(): React.JSX.Element {
       // Captured so a drag that leaves the canvas still delivers its moves and release.
       canvas.setPointerCapture(e.pointerId)
       dragging = true
+      useUiStore.getState().setGestureActive(true)
       apply(controller.down(p, env), p)
     }
     const onPointerMove = (e: PointerEvent): void => {
@@ -354,6 +356,7 @@ export function EditorCanvas(): React.JSX.Element {
     }
     const endGesture = (e: PointerEvent): void => {
       dragging = false
+      useUiStore.getState().setGestureActive(false)
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId)
     }
     // Drops the gesture without applying anything; pointercancel and an unusable release.
@@ -516,6 +519,7 @@ export function EditorCanvas(): React.JSX.Element {
       offFlash()
       clearRefusalFlash()
       usePointerMessageStore.getState().setMessage(null)
+      useUiStore.getState().setGestureActive(false)
       renderer.dispose()
     }
   }, [])

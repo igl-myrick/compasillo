@@ -179,3 +179,16 @@ export const setVelocity: Command<{ noteIds: readonly string[]; velocity: number
   isValidVelocity(velocity)
     ? changeNotes(project, noteIds, (n) => ({ ...n, velocity }))
     : invalid('Velocity must be a whole number from 1 to 127')
+
+/** Nudges every note by the same amount, each clamped on its own (the ▲▼ buttons). */
+export const changeVelocityBy: Command<{ noteIds: readonly string[]; delta: number }> = (
+  project,
+  { noteIds, delta },
+) => {
+  if (!Number.isInteger(delta)) return invalid('Velocity change must be a whole number')
+  const [min, max] = LIMITS.velocity
+  return changeNotes(project, noteIds, (n) => ({
+    ...n,
+    velocity: Math.min(max, Math.max(min, n.velocity + delta)),
+  }))
+}

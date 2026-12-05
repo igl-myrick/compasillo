@@ -14,6 +14,8 @@ interface UiState {
   version: string
   /** The user's keyboard-layout labels, by `KeyboardEvent.code`. */
   keyLabels: Readonly<Record<string, string>>
+  /** A pointer gesture on the note canvas is in progress; floating UI hides meanwhile. */
+  gestureActive: boolean
   setScreen(screen: Screen): void
   openDialog(dialog: DialogId): void
   closeDialog(): void
@@ -21,6 +23,7 @@ interface UiState {
   closeDrawer(): void
   setAppInfo(info: { platform: AppPlatform; version: string }): void
   setKeyLabels(labels: Readonly<Record<string, string>>): void
+  setGestureActive(active: boolean): void
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -30,6 +33,7 @@ export const useUiStore = create<UiState>()((set) => ({
   platform: 'win32',
   version: '',
   keyLabels: {},
+  gestureActive: false,
   setScreen: (screen) => {
     set({ screen, drawer: null })
   },
@@ -50,5 +54,8 @@ export const useUiStore = create<UiState>()((set) => ({
   },
   setKeyLabels: (keyLabels) => {
     set({ keyLabels })
+  },
+  setGestureActive: (gestureActive) => {
+    set({ gestureActive })
   },
 }))

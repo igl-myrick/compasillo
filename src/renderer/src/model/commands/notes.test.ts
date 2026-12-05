@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_TICK } from '@shared/constants'
-import { addNotes, deleteNotes, moveNotes, resizeNotes, setVelocity } from './notes'
+import {
+  addNotes,
+  changeVelocityBy,
+  deleteNotes,
+  moveNotes,
+  resizeNotes,
+  setVelocity,
+} from './notes'
 import { ctx, expectOk, expectRefused, note, notesOf, projectWith } from './test-helpers'
 
 const fresh = (pitch: number, startTick: number, durationTicks: number) => ({
@@ -177,6 +184,27 @@ describe('setVelocity', () => {
   it.each([0, 128, 64.5])('refuses %s', (velocity) => {
     const r = expectRefused(projectWith([note('a', 60, 0, 480)]), (p) =>
       setVelocity(p, { noteIds: ['a'], velocity }, ctx()),
+    )
+    expect(r).toMatchObject({ reason: 'invalid' })
+  })
+})
+
+describe('changeVelocityBy', () => {
+  it('adds the delta to each note, clamped to 1-127', () => {
+    const hot = { ...note('a', 60, 0, 480), velocity: 120 }
+    const soft = { ...note('b', 62, 0, 480), velocity: 50 }
+    const p = projectWith([hot, soft])
+    const out = expectOk(p, changeVelocityBy(p, { noteIds: ['a', 'b'], delta: 10 }, ctx()))
+    expect(notesOf(out).map((n) => n.velocity)).toEqual([127, 60])
+  })
+  it('clamps at the low end too', () => {
+    const p = projectWith([{ ...note('a', 60, 0, 480), velocity: 3 }])
+    const out = expectOk(p, changeVelocityBy(p, { noteIds: ['a'], delta: -10 }, ctx()))
+    expect(notesOf(out)[0]?.velocity).toBe(1)
+  })
+  it('refuses an unknown note ID', () => {
+    const r = expectRefused(projectWith([note('a', 60, 0, 480)]), (p) =>
+      changeVelocityBy(p, { noteIds: ['nope'], delta: 1 }, ctx()),
     )
     expect(r).toMatchObject({ reason: 'invalid' })
   })

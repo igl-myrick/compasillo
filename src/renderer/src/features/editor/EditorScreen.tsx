@@ -6,6 +6,7 @@ import { EditorCanvas } from './EditorCanvas'
 import { registerEditCommands } from './edit-commands'
 import { EmptyHint } from './EmptyHint'
 import { Rail } from './Rail'
+import { SelectionStrip } from './SelectionStrip'
 import { TopBar } from './TopBar'
 import styles from './EditorScreen.module.css'
 
@@ -19,6 +20,7 @@ export function EditorScreen(): React.JSX.Element {
         <div className={styles.stage}>
           <EditorCanvas />
           <EmptyHint />
+          <SelectionStrip />
           {drawer === 'shortcuts' && <ShortcutsDrawer />}
         </div>
         <Rail />

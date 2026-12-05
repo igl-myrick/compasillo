@@ -296,3 +296,46 @@ test('copy and paste at the insertion point, and duplicate', async () => {
     await app.close()
   }
 })
+
+test('the selection strip shows velocity and length, edits velocity, and says mixed', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Strip')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    const place = async (fy: number): Promise<void> => {
+      await page.mouse.dblclick(box.x + x + w * 0.5, box.y + y + h * fy)
+    }
+    const velocity = page.getByRole('textbox', { name: 'Velocity' })
+    const length = page.getByTestId('selection-length')
+
+    await place(0.5)
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+    await expect(velocity).toHaveValue('80')
+    await expect(length).toHaveText('eighth')
+
+    await velocity.fill('100')
+    await velocity.press('Enter')
+    await expect(velocity).toHaveValue('100')
+    await pressAccelerator(app, 'Z')
+    await expect(velocity).toHaveValue('80')
+
+    // Two notes with different velocities read "mixed".
+    await velocity.fill('100')
+    await velocity.press('Enter')
+    await place(0.8)
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await pressAccelerator(app, 'A')
+    await expect(host).toHaveAttribute('data-selection-count', '2')
+    await expect(velocity).toHaveValue('mixed')
+  } finally {
+    await app.close()
+  }
+})
