@@ -5,6 +5,7 @@ import { IPC_CHANNELS, type AppInfo, type AppPlatform, type MenuState } from '@s
 import { keyLabelsSchema, menuStateSchema, textFocusSchema } from '@shared/ipc-schemas'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, buildMenuTemplate } from './menu'
+import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
 
 const rendererIndexFile = join(__dirname, '../renderer/index.html')
@@ -128,6 +129,10 @@ function registerIpcHandlers(): void {
     if (!fromOwnPage(event) || !parsed.success) return
     menuInputs.textFocus = parsed.data
   })
+
+  ipcMain.handle(IPC_CHANNELS.audioReadSoundfont, () =>
+    readSoundfont(soundfontPath(app.isPackaged, process.resourcesPath, app.getAppPath())),
+  )
 
   ipcMain.handle(IPC_CHANNELS.appGetInfo, (): AppInfo => ({
     appName: APP_NAME,
