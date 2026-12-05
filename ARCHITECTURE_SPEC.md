@@ -499,7 +499,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - Place, select (click, shift-click, box, all), move (drag and arrows), resize, delete, velocity. Overlap rejection with the conflict highlight (D10). New notes take the active hand (D16).
 - Cut, copy and paste (D23), duplicate. In-app clipboard.
 - Grid selector and a snap toggle. Undo/redo. Central shortcut table that the menus read from.
-- `AudioEngine` with the spessasynth implementation, the bundled soundfont, auditioning on place and select. The maintainer adds the YDP Grand Piano file (SF2, unconverted) and its license to `resources/soundfonts/` before this slice. Then the open item on soundfont key range in §7 is resolved.
+- `AudioEngine` with the spessasynth implementation, the bundled soundfont, auditioning on place and select. The YDP Grand Piano file is bundled as SF3, converted with sf3convert (see `THIRD_PARTY_NOTICES.md`), with its license in `resources/soundfonts/` before this slice. Then the open item on soundfont key range in §7 is resolved.
 - **Smoke test:** create notes.
 - **Done:** you can write a short piece in either view, undo mistakes, and hear notes as you place them.
 
