@@ -261,3 +261,38 @@ test('the Grid selector hands focus back to the editor after a mouse choice only
     await app.close()
   }
 })
+
+test('copy and paste at the insertion point, and duplicate', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Clipboard')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    const click = async (fy: number, double: boolean): Promise<void> => {
+      const at = { x: box.x + x + w * 0.5, y: box.y + y + h * fy }
+      if (double) await page.mouse.dblclick(at.x, at.y)
+      else await page.mouse.click(at.x, at.y)
+    }
+
+    await click(0.3, true)
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    await pressAccelerator(app, 'C')
+    // A click on empty space sets the insertion point there and deselects.
+    await click(0.7, false)
+    await expect(host).toHaveAttribute('data-selection-count', '0')
+    await pressAccelerator(app, 'V')
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+    await pressAccelerator(app, 'D')
+    await expect(host).toHaveAttribute('data-note-count', '3')
+  } finally {
+    await app.close()
+  }
+})

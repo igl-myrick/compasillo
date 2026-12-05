@@ -63,10 +63,18 @@ const physicalLetter = (e: KeyLike): string => {
   return m?.[1] ?? ''
 }
 
-const EDIT_COMMANDS: readonly CommandId[] = ['edit.undo', 'edit.redo', 'edit.selectAll']
+const EDIT_COMMANDS: readonly CommandId[] = [
+  'edit.undo',
+  'edit.redo',
+  'edit.selectAll',
+  'edit.cut',
+  'edit.copy',
+  'edit.paste',
+  'edit.duplicate',
+]
 
 /**
- * The editing command a Ctrl chord runs outside a text field (not on macOS, whose menu
+ * The editing command a Ctrl chord runs (undo, redo, select all, clipboard, duplicate) outside a text field (not on macOS, whose menu
  * claims the key first). The page would otherwise take Ctrl+A for its own text
  * selection before the menu accelerator ever fires.
  */

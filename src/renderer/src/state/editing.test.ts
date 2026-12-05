@@ -3,7 +3,18 @@ import { addNotes, moveNotes } from '../model/commands/notes'
 import { createProject } from '../model/factory'
 import { sequentialIds } from '../model/ids'
 import type { NewNote, Project } from '../model/types'
-import { canRedoEdit, canUndoEdit, performEdit, redoEdit, tryEdit, undoEdit } from './editing'
+import {
+  canRedoEdit,
+  canUndoEdit,
+  copySelection,
+  cutSelection,
+  duplicateSelection,
+  pasteClipboard,
+  performEdit,
+  redoEdit,
+  tryEdit,
+  undoEdit,
+} from './editing'
 import { useProjectStore } from './project-store'
 import { useSelectionStore } from './selection-store'
 import { useViewStore } from './view-store'
@@ -124,5 +135,69 @@ describe('view store snap', () => {
     expect(useViewStore.getState().gridSetting()).toBe('none')
     view.resetForProject(base)
     expect(useViewStore.getState().snap).toBe(false)
+  })
+})
+
+describe('clipboard', () => {
+  const starts = (): number[] =>
+    (useProjectStore.getState().project?.tracks[0]?.notes ?? [])
+      .map((n) => n.startTick)
+      .sort((a, b) => a - b)
+  const historyLength = (): number => useProjectStore.getState().history.past.length
+  const addTwo = (): string[] => [addOne(60, 480), addOne(64, 720)]
+
+  it('pastes at the insertion point and selects the copies', () => {
+    const ids = addTwo()
+    useSelectionStore.getState().setSelection(ids)
+    copySelection()
+    useSelectionStore.getState().setInsertion({ tick: 1920, pitch: 60 })
+    expect(pasteClipboard().ok).toBe(true)
+    expect(starts()).toEqual([480, 720, 1920, 2160])
+    expect(selection()).toHaveLength(2)
+    expect(selection().some((id) => ids.includes(id))).toBe(false)
+  })
+
+  it('pastes at tick 0 without an insertion point', () => {
+    useSelectionStore.getState().setSelection(addTwo())
+    copySelection()
+    useSelectionStore.getState().setInsertion(null)
+    expect(pasteClipboard().ok).toBe(true)
+    expect(starts()).toEqual([0, 240, 480, 720])
+  })
+
+  it('refuses a paste onto the originals and changes nothing', () => {
+    useSelectionStore.getState().setSelection(addTwo())
+    copySelection()
+    useSelectionStore.getState().setInsertion({ tick: 480, pitch: 60 })
+    const before = useProjectStore.getState()
+    const r = pasteClipboard()
+    expect(r.ok).toBe(false)
+    if (r.ok) throw new Error('expected refusal')
+    expect(r.reason).toBe('overlap')
+    const after = useProjectStore.getState()
+    expect(after.project).toBe(before.project)
+    expect(after.history).toBe(before.history)
+  })
+
+  it('cuts in one undo step and keeps the clipboard', () => {
+    useSelectionStore.getState().setSelection(addTwo())
+    const steps = historyLength()
+    expect(cutSelection().ok).toBe(true)
+    expect(noteCount()).toBe(0)
+    expect(historyLength()).toBe(steps + 1)
+    undoEdit()
+    expect(noteCount()).toBe(2)
+    useSelectionStore.getState().setInsertion({ tick: 4800, pitch: 60 })
+    expect(pasteClipboard().ok).toBe(true)
+    expect(noteCount()).toBe(4)
+  })
+
+  it('duplicates after the selection and selects the copies', () => {
+    const ids = [addOne(60, 480), addOne(64, 480)]
+    useSelectionStore.getState().setSelection(ids)
+    expect(duplicateSelection().ok).toBe(true)
+    expect(starts()).toEqual([480, 480, 960, 960])
+    expect(selection()).toHaveLength(2)
+    expect(selection().some((id) => ids.includes(id))).toBe(false)
   })
 })

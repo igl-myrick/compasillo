@@ -116,6 +116,10 @@ describe('matchEditKey', () => {
     expect(matchEditKey(ctrl('Z', true), 'linux')).toBe('edit.redo')
     expect(matchEditKey(ctrl('y'), 'win32')).toBe('edit.redo')
     expect(matchEditKey(ctrl('a'), 'win32')).toBe('edit.selectAll')
+    expect(matchEditKey(ctrl('x'), 'win32')).toBe('edit.cut')
+    expect(matchEditKey(ctrl('c'), 'win32')).toBe('edit.copy')
+    expect(matchEditKey(ctrl('v'), 'linux')).toBe('edit.paste')
+    expect(matchEditKey(ctrl('d'), 'linux')).toBe('edit.duplicate')
   })
 
   it('matches by physical key on a non-Latin layout', () => {
@@ -133,6 +137,6 @@ describe('matchEditKey', () => {
     expect(matchEditKey(key({ key: 'z', ctrlKey: true }), 'darwin')).toBeNull()
     expect(matchEditKey(key({ key: 'z' }), 'win32')).toBeNull()
     expect(matchEditKey(key({ key: 'y', ctrlKey: true }), 'darwin')).toBeNull()
-    expect(matchEditKey(key({ key: 'x', ctrlKey: true }), 'win32')).toBeNull()
+    expect(matchEditKey(key({ key: 'q', ctrlKey: true }), 'win32')).toBeNull()
   })
 })

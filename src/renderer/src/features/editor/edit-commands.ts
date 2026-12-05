@@ -3,7 +3,17 @@ import { registerCommand } from '../../app/app-commands'
 import type { CommandContext, CommandPayload } from '../../app/commands'
 
 import { deleteNotes, moveNotes } from '../../model/commands/notes'
-import { canRedoEdit, canUndoEdit, performEdit, redoEdit, undoEdit } from '../../state/editing'
+import {
+  canRedoEdit,
+  canUndoEdit,
+  copySelection,
+  cutSelection,
+  duplicateSelection,
+  pasteClipboard,
+  performEdit,
+  redoEdit,
+  undoEdit,
+} from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
 import { useUiStore } from '../../state/ui-store'
@@ -99,6 +109,28 @@ export const registerEditCommands = (): (() => void) => {
         performEdit(deleteNotes, { noteIds }, [])
       },
       { isEnabled: (ctx) => whenOpen(ctx) && useSelectionStore.getState().selection.length > 0 },
+    ),
+    registerCommand('edit.copy', copySelection, { isEnabled: hasSelection }),
+    registerCommand(
+      'edit.cut',
+      () => {
+        cutSelection()
+      },
+      { isEnabled: hasSelection },
+    ),
+    registerCommand(
+      'edit.paste',
+      () => {
+        flashRefusal(pasteClipboard(), 'selection')
+      },
+      { isEnabled: (ctx) => whenOpen(ctx) && useSelectionStore.getState().clipboard.length > 0 },
+    ),
+    registerCommand(
+      'edit.duplicate',
+      () => {
+        flashRefusal(duplicateSelection(), 'selection')
+      },
+      { isEnabled: hasSelection },
     ),
     registerCommand('edit.nudge', nudge(false), { isEnabled: hasSelection }),
     registerCommand('edit.nudgeFar', nudge(true), { isEnabled: hasSelection }),
