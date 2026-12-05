@@ -21,6 +21,8 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Cmd+3 toggles triplet grid values exactly once per press (it shouldn't also fire a second time through the menu).
 - [ ] Option-drag on a note flips snapping for that drag.
 - [ ] The selection strip sits next to the selected notes without covering them, in both views.
+- [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on.
+- [ ] Audio in the packaged app (`pnpm package`, then open the DMG's app): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the app bundle.
 
 ## Linux
 
@@ -37,6 +39,8 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and duplicate notes, each exactly once per press. Inside a text field they act on the text instead.
 - [ ] Alt-drag on a note flips snapping for that drag. Many desktops use Alt-drag to move windows; note whether yours does, and whether the app still gets the drag.
 - [ ] The selection strip sits next to the selected notes without covering them, in both views.
+- [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on. Note the sound system (PipeWire, PulseAudio).
+- [ ] Audio in the packaged app (AppImage, .deb and .rpm from `pnpm package`): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the packaged app.
 
 ## Any OS: other keyboard layouts
 
