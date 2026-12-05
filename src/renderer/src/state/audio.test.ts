@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
+import { createFakeEngine } from '../audio/fake-engine'
+import type { AudioEngine } from '../audio/engine'
+import { addNotes } from '../model/commands/notes'
+import { createProject } from '../model/factory'
+import { sequentialIds } from '../model/ids'
+import { createAudioController, useAudioStore, type AudioDeps } from './audio'
+import { performEdit } from './editing'
+import { useProjectStore } from './project-store'
+
+const soundfont = (): ReturnType<AudioDeps['readSoundfont']> =>
+  Promise.resolve({ ok: true, bytes: new ArrayBuffer(8), name: 'piano.sf3' })
+
+const placeNote = (pitch: number): string => {
+  const trackId = useProjectStore.getState().project?.tracks[0]?.id ?? ''
+  const result = performEdit(addNotes, {
+    trackId,
+    notes: [{ pitch, startTick: 0, durationTicks: 480, velocity: 80, hand: null }],
+  })
+  if (!result.ok) throw new Error('place failed')
+  return result.createdIds[0] ?? ''
+}
+
+let errors: MockInstance<typeof console.error>
+
+beforeEach(() => {
+  useAudioStore.setState({ status: 'idle', previewNotes: true, keyRange: null })
+  useProjectStore.getState().openProject(createProject({}, sequentialIds('p')))
+  errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+})
+afterEach(() => {
+  errors.mockRestore()
+})
+
+describe('startAudio', () => {
+  it('loads once and reports ready with the key range', async () => {
+    const engine = createFakeEngine()
+    const createEngine = vi.fn(() => Promise.resolve<AudioEngine>(engine))
+    const audio = createAudioController({ createEngine, readSoundfont: soundfont })
+    const first = audio.startAudio()
+    expect(useAudioStore.getState().status).toBe('loading')
+    await Promise.all([first, audio.startAudio()])
+    expect(createEngine).toHaveBeenCalledTimes(1)
+    expect(useAudioStore.getState()).toMatchObject({
+      status: 'ready',
+      keyRange: { low: 21, high: 108 },
+    })
+  })
+
+  it('a missing built-in file means missing status and silent auditions', async () => {
+    const createEngine = vi.fn(() => Promise.resolve<AudioEngine>(createFakeEngine()))
+    const audio = createAudioController({
+      createEngine,
+      readSoundfont: () => Promise.resolve({ ok: false, reason: 'missing' }),
+    })
+    await audio.startAudio()
+    expect(useAudioStore.getState().status).toBe('missing')
+    expect(createEngine).not.toHaveBeenCalled()
+    expect(errors).toHaveBeenCalledTimes(1)
+    expect(() => {
+      audio.audition([placeNote(60)])
+    }).not.toThrow()
+  })
+
+  it('a failing load is contained and reported once', async () => {
+    const engine = createFakeEngine()
+    engine.loadSoundfont = () => Promise.reject(new Error('bad file'))
+    const audio = createAudioController({
+      createEngine: () => Promise.resolve(engine),
+      readSoundfont: soundfont,
+    })
+    await expect(audio.startAudio()).resolves.toBeUndefined()
+    expect(useAudioStore.getState().status).toBe('failed')
+    expect(errors).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('audition', () => {
+  it('plays the given notes only when ready and Preview Note Audio is on', async () => {
+    const engine = createFakeEngine()
+    const audio = createAudioController({
+      createEngine: () => Promise.resolve(engine),
+      readSoundfont: soundfont,
+    })
+    const id = placeNote(64)
+    audio.audition([id])
+    expect(engine.events).toEqual([])
+    await audio.startAudio()
+    audio.audition([id])
+    expect(engine.events).toEqual([['on', 64, 80]])
+    useAudioStore.getState().togglePreview()
+    audio.audition([id])
+    expect(engine.events).toHaveLength(1)
+  })
+
+  it('never throws when the engine does, and logs once', async () => {
+    const engine = createFakeEngine()
+    engine.noteOn = () => {
+      throw new Error('synth gone')
+    }
+    const audio = createAudioController({
+      createEngine: () => Promise.resolve(engine),
+      readSoundfont: soundfont,
+    })
+    await audio.startAudio()
+    const id = placeNote(60)
+    expect(() => {
+      audio.audition([id])
+      audio.audition([id])
+    }).not.toThrow()
+    expect(errors).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useAudioStore', () => {
+  it('previews notes by default and toggles', () => {
+    expect(useAudioStore.getState().previewNotes).toBe(true)
+    useAudioStore.getState().togglePreview()
+    expect(useAudioStore.getState().previewNotes).toBe(false)
+  })
+})

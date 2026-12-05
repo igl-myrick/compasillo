@@ -130,8 +130,14 @@ function registerIpcHandlers(): void {
     menuInputs.textFocus = parsed.data
   })
 
+  // A test switch for the missing-file path; soundfontPath ignores it when packaged.
+  const soundfontDir = app.commandLine.hasSwitch('soundfont-dir')
+    ? app.commandLine.getSwitchValue('soundfont-dir')
+    : undefined
   ipcMain.handle(IPC_CHANNELS.audioReadSoundfont, () =>
-    readSoundfont(soundfontPath(app.isPackaged, process.resourcesPath, app.getAppPath())),
+    readSoundfont(
+      soundfontPath(app.isPackaged, process.resourcesPath, app.getAppPath(), soundfontDir),
+    ),
   )
 
   ipcMain.handle(IPC_CHANNELS.appGetInfo, (): AppInfo => ({

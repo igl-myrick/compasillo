@@ -426,11 +426,10 @@ Loading rejects files that break invariants 1, 3 or 4 with a clear error. For in
 - play from a tick, pause, seek
 - the current position in ticks, read every frame
 - notes outside the loaded soundfont's key range play whatever the soundfont provides, which may be silence **(call)**. The model and Editor don't change because of it. This mainly matters for the 128-key layout.
-- **Open item: soundfont key range.**
-  - When the bundled YDP Grand Piano file is added (before slice 4), read its real key mapping from the SF2 data. It may stop at the 88 piano keys, or stretch the end samples further.
-  - Depending on the result, warnings may be needed telling the user that notes outside the soundfont's range may be **silent or distorted** (pitch-shifted). The two moments are importing a MIDI file with notes beyond that range, and choosing the 128-key Extended layout.
-  - The warning should use the *loaded* soundfont's range, read when it's loaded, since user soundfonts differ.
-  - Decide whether this is needed, and its exact form, once the range is known. Revisit the layout ranges (D2) if the result calls for it.
+- **Soundfont key range (measured in slice 4).**
+  - The bundled YDP Grand Piano file's piano preset maps samples to MIDI 20–109 (G♯0–C♯8): one key past each end of the 88-key range (21–108). Keys outside 20–109 are silent with it.
+  - The engine reads the *loaded* soundfont's range from its preset zones when it loads (`SoundfontInfo.keyRange`), since user soundfonts differ.
+  - **Pending the maintainer:** whether to warn that notes outside the range may be silent, and in what form. The two moments are importing a MIDI file with notes beyond the range (slice 7) and choosing the 128-key Extended layout (slice 5). No warning exists yet.
 - mute per track and per hand (D24)
 - hold and resume at a tick (D24)
 

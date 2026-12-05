@@ -1,0 +1,137 @@
+// Audio for the Editor: loading the built-in soundfont once per app run, and
+// auditioning notes. Sound is a nicety here, so nothing in this file may block or
+// break editing: every engine error is caught, logged once and then ignored.
+import { create } from 'zustand'
+import type { IpcChannels } from '@shared/ipc'
+import { createAuditioner } from '../audio/audition'
+import type { AudioEngine, SoundfontInfo } from '../audio/engine'
+import { useProjectStore } from './project-store'
+
+export type AudioStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'failed'
+
+interface AudioStore {
+  status: AudioStatus
+  /** Auditioning on place and select (UI_SPEC §12: on by default, for the session). */
+  previewNotes: boolean
+  keyRange: SoundfontInfo['keyRange'] | null
+  togglePreview(): void
+}
+
+export const useAudioStore = create<AudioStore>()((set) => ({
+  status: 'idle',
+  previewNotes: true,
+  keyRange: null,
+  togglePreview: () => {
+    set((s) => ({ previewNotes: !s.previewNotes }))
+  },
+}))
+
+export type AudioDeps = {
+  createEngine(): Promise<AudioEngine>
+  readSoundfont(): Promise<IpcChannels['audio:read-soundfont']['response']>
+}
+
+/** Wraps every engine call so a failing synth can't throw into editing code or timers. */
+const contained = (engine: AudioEngine, report: (error: unknown) => void): AudioEngine => {
+  const guard =
+    <A extends unknown[]>(fn: (...args: A) => void) =>
+    (...args: A): void => {
+      try {
+        fn(...args)
+      } catch (error) {
+        report(error)
+      }
+    }
+  return {
+    get ready() {
+      return engine.ready
+    },
+    loadSoundfont: (bytes) => engine.loadSoundfont(bytes),
+    noteOn: guard((pitch: number, velocity: number) => {
+      engine.noteOn(pitch, velocity)
+    }),
+    noteOff: guard((pitch: number) => {
+      engine.noteOff(pitch)
+    }),
+    allNotesOff: guard(() => {
+      engine.allNotesOff()
+    }),
+    dispose: guard(() => {
+      engine.dispose()
+    }),
+  }
+}
+
+export const createAudioController = (
+  deps: AudioDeps,
+): { startAudio: () => Promise<void>; audition: (ids: readonly string[]) => void } => {
+  let started: Promise<void> | null = null
+  let auditioner: ReturnType<typeof createAuditioner> | null = null
+  let reported = false
+  // Once is enough: a broken synth would otherwise log on every click.
+  const report = (error: unknown): void => {
+    if (reported) return
+    reported = true
+    console.error('Audio error; editing continues without sound.', error)
+  }
+  const setStatus = (status: AudioStatus): void => {
+    useAudioStore.setState({ status })
+  }
+
+  const load = async (): Promise<void> => {
+    setStatus('loading')
+    try {
+      const file = await deps.readSoundfont()
+      if (!file.ok) {
+        // The built-in file: no banner in this slice (slice 7 owns soundfont messages).
+        console.error(`The built-in soundfont is ${file.reason}; note previews are silent.`)
+        setStatus(file.reason === 'missing' ? 'missing' : 'failed')
+        return
+      }
+      const engine = contained(await deps.createEngine(), report)
+      const info = await engine.loadSoundfont(file.bytes)
+      if (import.meta.env.DEV) console.info('Soundfont key range', info.keyRange)
+      auditioner = createAuditioner(
+        engine,
+        () => performance.now(),
+        (cb, ms) => setTimeout(cb, ms),
+      )
+      useAudioStore.setState({ status: 'ready', keyRange: info.keyRange })
+    } catch (error) {
+      report(error)
+      setStatus('failed')
+    }
+  }
+
+  return {
+    startAudio: () => {
+      started ??= load()
+      return started
+    },
+    audition: (ids) => {
+      const { status, previewNotes } = useAudioStore.getState()
+      const project = useProjectStore.getState().project
+      if (status !== 'ready' || !previewNotes || !auditioner || !project || ids.length === 0) {
+        return
+      }
+      try {
+        const wanted = new Set(ids)
+        const notes = project.tracks.flatMap((t) => t.notes).filter((n) => wanted.has(n.id))
+        auditioner.play(notes, project)
+      } catch (error) {
+        report(error)
+      }
+    },
+  }
+}
+
+const controller = createAudioController({
+  // Loaded on demand so the synth library stays out of the startup bundle.
+  createEngine: async () => (await import('../audio/spessasynth-engine')).createSpessasynthEngine(),
+  readSoundfont: () => window.api.readSoundfont(),
+})
+
+/** Loads the built-in soundfont; call it from a user gesture. Later calls reuse the first. */
+export const startAudio = controller.startAudio
+/** Plays the given notes briefly, when audio is ready and Preview Note Audio is on. */
+export const audition = controller.audition

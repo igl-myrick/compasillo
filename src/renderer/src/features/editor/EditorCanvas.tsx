@@ -12,6 +12,7 @@ import type { EditorOverlay } from '../../render/overlay'
 import { noteRect, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
+import { audition, startAudio, useAudioStore } from '../../state/audio'
 import { ACTIVE_HAND, performEdit, tryEdit } from '../../state/editing'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
@@ -306,11 +307,16 @@ export function EditorCanvas(): React.JSX.Element {
             'created',
           )
           // A refused placement changes nothing; showing the conflict comes later.
-          if (result.ok) selection.setInsertion(null)
+          if (result.ok) {
+            selection.setInsertion(null)
+            audition(result.createdIds)
+          }
           return
         }
         case 'select':
           selection.setSelection(intent.ids)
+          // Only a click or shift-click names notes to hear; box select never does.
+          audition(intent.audition)
           return
         case 'insertion':
           selection.setInsertion({ tick: intent.tick, pitch: intent.pitch })
@@ -331,6 +337,8 @@ export function EditorCanvas(): React.JSX.Element {
     }
 
     const onPointerDown = (e: PointerEvent): void => {
+      // Chromium lets audio start only from a user gesture; this is the first one.
+      void startAudio()
       // Only the primary button starts a gesture.
       if (e.button !== 0) return
       const p = pointerInput(e)
@@ -399,6 +407,7 @@ export function EditorCanvas(): React.JSX.Element {
     const syncAttributes = (): void => {
       const view = useViewStore.getState()
       host.dataset['orientation'] = view.orientation
+      host.dataset['audioStatus'] = useAudioStore.getState().status
       host.dataset['zoom'] = String(view.pxPerTick)
       host.dataset['scroll'] = String(view.scrollTick)
       const area = view.canvasLayout?.noteArea
@@ -495,6 +504,12 @@ export function EditorCanvas(): React.JSX.Element {
     const offTheme = useThemeStore.subscribe(loop.invalidate)
     const offView = useViewStore.subscribe(redraw)
     const offFlash = subscribeRefusalFlash(showFlash)
+    const offAudio = useAudioStore.subscribe(syncAttributes)
+    // A key press is a user gesture too, and may come before any click.
+    const onKeyDown = (): void => {
+      void startAudio()
+    }
+    window.addEventListener('keydown', onKeyDown, { capture: true })
     syncAttributes()
     measure()
     // Measure numbers are drawn in Manrope, which may still be loading.
@@ -517,6 +532,8 @@ export function EditorCanvas(): React.JSX.Element {
       offTheme()
       offView()
       offFlash()
+      offAudio()
+      window.removeEventListener('keydown', onKeyDown, { capture: true })
       clearRefusalFlash()
       usePointerMessageStore.getState().setMessage(null)
       useUiStore.getState().setGestureActive(false)

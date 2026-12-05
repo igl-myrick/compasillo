@@ -1,5 +1,5 @@
 // The Edit menu's commands, registered while the Editor is mounted.
-import { registerCommand } from '../../app/app-commands'
+import { refreshMenuState, registerCommand } from '../../app/app-commands'
 import type { CommandContext, CommandPayload } from '../../app/commands'
 
 import { deleteNotes, moveNotes } from '../../model/commands/notes'
@@ -14,6 +14,7 @@ import {
   redoEdit,
   undoEdit,
 } from '../../state/editing'
+import { useAudioStore } from '../../state/audio'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
 import { useUiStore } from '../../state/ui-store'
@@ -135,6 +136,15 @@ export const registerEditCommands = (): (() => void) => {
     registerCommand('edit.nudge', nudge(false), { isEnabled: hasSelection }),
     registerCommand('edit.nudgeFar', nudge(true), { isEnabled: hasSelection }),
     ...registerGridCommands(),
+    registerCommand(
+      'playback.audition',
+      () => {
+        useAudioStore.getState().togglePreview()
+        // The command sync doesn't watch the audio store.
+        refreshMenuState()
+      },
+      { isEnabled: whenOpen, isChecked: () => useAudioStore.getState().previewNotes },
+    ),
     // A drawer is closed before anything is deselected (D23).
     registerCommand('edit.deselect', () => {
       const ui = useUiStore.getState()

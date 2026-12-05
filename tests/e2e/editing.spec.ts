@@ -1,7 +1,12 @@
-import { resolve } from 'node:path'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
 
 const mainEntry = resolve(__dirname, '../../out/main/index.js')
+// Launched from the repository root (as `pnpm dev` does), app.getAppPath() is the root,
+// where main finds resources/soundfonts in development; from mainEntry it is out/main.
+const appRoot = resolve(__dirname, '../..')
 
 const menuItem = (app: ElectronApplication, id: string) =>
   app.evaluate(({ Menu }, itemId) => {
@@ -369,5 +374,77 @@ test('a typed velocity is applied once when the canvas is clicked instead of Ent
     await expect(velocity).toHaveValue('80')
   } finally {
     await app.close()
+  }
+})
+
+/** Opens a new arrangement and returns the canvas host and its note-area center. */
+const openEditor = async (app: ElectronApplication, title: string) => {
+  const page = await app.firstWindow()
+  await page.getByRole('button', { name: 'New arrangement' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+  await dialog.getByRole('textbox', { name: 'Title' }).fill(title)
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  const host = page.getByTestId('editor-canvas')
+  const box = await host.boundingBox()
+  const raw = await host.getAttribute('data-note-area')
+  if (!box || !raw) throw new Error('The canvas has no note area yet')
+  const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+  return { page, host, center: { x: box.x + x + w * 0.5, y: box.y + y + h * 0.5 } }
+}
+
+const audioMenuItem = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById('playback.audition')
+    return { enabled: item?.enabled, checked: item?.checked }
+  })
+
+test('the first edit starts audio, and Preview Note Audio toggles', async () => {
+  const errors: string[] = []
+  const app = await electron.launch({ args: [appRoot] })
+  try {
+    const { page, host, center } = await openEditor(app, 'Audio')
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
+    await expect(host).toHaveAttribute('data-audio-status', 'idle')
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    await expect(host).toHaveAttribute('data-audio-status', 'ready', { timeout: 10_000 })
+
+    await expect.poll(() => audioMenuItem(app)).toMatchObject({ enabled: true, checked: true })
+    await app.evaluate(({ Menu }) => {
+      const item = Menu.getApplicationMenu()?.getMenuItemById('playback.audition')
+      if (!item) throw new Error('No Preview Note Audio item')
+      // Electron types MenuItem.click as a bare Function.
+      const click = item.click as () => void
+      click()
+    })
+    await expect.poll(() => audioMenuItem(app)).toMatchObject({ checked: false })
+    // Placing another note rebuilds the menu from the renderer's state: still off.
+    await page.mouse.dblclick(center.x + 80, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await expect.poll(() => audioMenuItem(app)).toMatchObject({ checked: false })
+    // The SF3 decoder (WebAssembly) must not be blocked by the CSP.
+    expect(errors.filter((e) => /Vorbis|WebAssembly|Content Security/.test(e))).toEqual([])
+  } finally {
+    await app.close()
+  }
+})
+
+test('a missing built-in soundfont leaves auditions silent and editing working', async () => {
+  const emptyDir = mkdtempSync(join(tmpdir(), 'soundfont-missing-'))
+  const app = await electron.launch({ args: [appRoot, `--soundfont-dir=${emptyDir}`] })
+  try {
+    const { page, host, center } = await openEditor(app, 'No sound')
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    await expect(host).toHaveAttribute('data-audio-status', 'missing', { timeout: 10_000 })
+    await page.mouse.dblclick(center.x + 80, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await page.mouse.click(center.x, center.y)
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+  } finally {
+    await app.close()
+    rmSync(emptyDir, { recursive: true, force: true })
   }
 })
