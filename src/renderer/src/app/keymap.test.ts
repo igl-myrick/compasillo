@@ -62,6 +62,24 @@ describe('matchRendererKey', () => {
   })
 })
 
+describe('Triplet (Ctrl/Cmd + the physical 3 key)', () => {
+  it('matches by position, whatever the layout types', () => {
+    const azerty = { code: 'Digit3', key: '"' }
+    expect(matchRendererKey(key({ ...azerty, ctrlKey: true }), 'win32')).toBe('grid.triplet')
+    expect(matchRendererKey(key({ ...azerty, ctrlKey: true }), 'linux')).toBe('grid.triplet')
+    expect(matchRendererKey(key({ ...azerty, metaKey: true }), 'darwin')).toBe('grid.triplet')
+  })
+
+  it('leaves other chords and a plain 3 alone', () => {
+    expect(matchRendererKey(key({ code: 'Digit3', key: '3' }), 'win32')).toBe('grid.16th')
+    expect(matchRendererKey(key({ code: 'Digit3', key: '3', ctrlKey: true }), 'darwin')).toBeNull()
+    expect(
+      matchRendererKey(key({ code: 'Digit3', key: '3', ctrlKey: true, shiftKey: true }), 'win32'),
+    ).toBeNull()
+    expect(matchRendererKey(key({ code: 'Digit4', key: '4', ctrlKey: true }), 'win32')).toBeNull()
+  })
+})
+
 describe('shouldHandleKey', () => {
   it('leaves text fields alone except for Escape', () => {
     expect(shouldHandleKey(key({ code: 'Space', key: ' ' }), true)).toBe(false)
@@ -98,6 +116,16 @@ describe('matchEditKey', () => {
     expect(matchEditKey(ctrl('Z', true), 'linux')).toBe('edit.redo')
     expect(matchEditKey(ctrl('y'), 'win32')).toBe('edit.redo')
     expect(matchEditKey(ctrl('a'), 'win32')).toBe('edit.selectAll')
+  })
+
+  it('matches by physical key on a non-Latin layout', () => {
+    const ctrl = { ctrlKey: true }
+    expect(matchEditKey(key({ code: 'KeyZ', key: 'я', ...ctrl }), 'win32')).toBe('edit.undo')
+    expect(matchEditKey(key({ code: 'KeyZ', key: 'Я', shiftKey: true, ...ctrl }), 'linux')).toBe(
+      'edit.redo',
+    )
+    expect(matchEditKey(key({ code: 'KeyY', key: 'н', ...ctrl }), 'win32')).toBe('edit.redo')
+    expect(matchEditKey(key({ code: 'KeyA', key: 'ф', ...ctrl }), 'win32')).toBe('edit.selectAll')
   })
 
   it('leaves macOS to its menu and ignores other chords', () => {

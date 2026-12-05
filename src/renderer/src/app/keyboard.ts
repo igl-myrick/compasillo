@@ -14,7 +14,7 @@ export const startKeyboard = (platform: Platform): (() => void) => {
     // Space presses a focused button.
     if (!id || !isCommandEnabled(id)) return
     e.preventDefault()
-    runCommand(id)
+    runCommand(id, { key: e.key })
   }
   window.addEventListener('keydown', onKeyDown)
   return () => {

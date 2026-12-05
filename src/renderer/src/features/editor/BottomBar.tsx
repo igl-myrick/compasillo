@@ -2,6 +2,7 @@ import { runCommand } from '../../app/app-commands'
 import { Button } from '../../components/Button'
 import { canRedo, canUndo } from '../../model/history'
 import { useProjectStore } from '../../state/project-store'
+import { GridSelector } from './GridSelector'
 import styles from './BottomBar.module.css'
 
 // Transport, position, tempo, grid, hands and undo join this bar in later slices.
@@ -10,6 +11,7 @@ export function BottomBar(): React.JSX.Element {
   const redoable = useProjectStore((s) => canRedo(s.history))
   return (
     <footer className={styles.bar}>
+      <GridSelector />
       <span className={styles.spacer} />
       <Button
         aria-label="Undo"

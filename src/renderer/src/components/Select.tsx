@@ -13,10 +13,18 @@ type Props<T> = {
   options: ReadonlyArray<SelectOption<T>>
   onChange: (value: T) => void
   ariaLabel: string
+  /** Where the list opens; 'above' suits a control at the bottom of the window. */
+  placement?: 'below' | 'above'
 }
 
 /** A button that opens a listbox below it. Arrows, Enter, Esc and type-to-jump work. */
-export function Select<T>({ value, options, onChange, ariaLabel }: Props<T>): React.JSX.Element {
+export function Select<T>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  placement = 'below',
+}: Props<T>): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const selectedIndex = Math.max(
     0,
@@ -122,7 +130,9 @@ export function Select<T>({ value, options, onChange, ariaLabel }: Props<T>): Re
           aria-label={ariaLabel}
           aria-activedescendant={`${listId}-${String(active)}`}
           tabIndex={-1}
-          className={styles.list}
+          className={[styles.list, placement === 'above' ? styles.above : undefined]
+            .filter(Boolean)
+            .join(' ')}
           onKeyDown={onListKeyDown}
         >
           {options.map((o, i) => (

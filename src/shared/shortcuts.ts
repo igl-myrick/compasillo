@@ -67,14 +67,15 @@ export type CommandId = (typeof COMMAND_IDS)[number]
 type OnlyOn = { platforms?: readonly Platform[] }
 
 /**
- * - `position`: matched on `KeyboardEvent.code`, handled by the renderer.
+ * - `position`: matched on `KeyboardEvent.code`, handled by the renderer. `mod` is Ctrl,
+ *   or Cmd on macOS.
  * - `key`: a named key with no modifiers (`event.key`, `' '` read as `'Space'`),
  *   handled by the renderer.
  * - `letter`: a registered menu accelerator. `mod` is Ctrl, or Cmd on macOS;
  *   `macCtrl` is the literal Control key on macOS.
  */
 export type Binding = (
-  | { kind: 'position'; code: string; shift?: true }
+  | { kind: 'position'; code: string; shift?: true; mod?: true }
   | { kind: 'key'; key: string }
   | { kind: 'letter'; key: string; mod?: true; shift?: true; macCtrl?: true }
 ) &
@@ -90,8 +91,11 @@ export interface ShortcutEntry {
   bindings: readonly Binding[]
 }
 
-const pos = (code: string, shift?: true): Binding =>
-  shift ? { kind: 'position', code, shift } : { kind: 'position', code }
+const pos = (code: string, options: { shift?: true; mod?: true } = {}): Binding => ({
+  kind: 'position',
+  code,
+  ...options,
+})
 const named = (...keys: string[]): Binding[] => keys.map((key) => ({ kind: 'key', key }))
 const mod = (key: string, extra: { shift?: true; platforms?: Platform[] } = {}): Binding => ({
   kind: 'letter',
@@ -106,14 +110,29 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
   { id: 'hand.active.left', group: 'Hands', label: 'Active hand: left', bindings: [pos('KeyE')] },
   { id: 'hand.active.right', group: 'Hands', label: 'Active hand: right', bindings: [pos('KeyR')] },
   { id: 'hand.active.flip', group: 'Hands', label: 'Active hand: flip', bindings: [pos('KeyT')] },
-  { id: 'hand.set.left', group: 'Hands', label: 'Set hand: left', bindings: [pos('KeyE', true)] },
-  { id: 'hand.set.right', group: 'Hands', label: 'Set hand: right', bindings: [pos('KeyR', true)] },
-  { id: 'hand.set.flip', group: 'Hands', label: 'Set hand: flip', bindings: [pos('KeyT', true)] },
+  {
+    id: 'hand.set.left',
+    group: 'Hands',
+    label: 'Set hand: left',
+    bindings: [pos('KeyE', { shift: true })],
+  },
+  {
+    id: 'hand.set.right',
+    group: 'Hands',
+    label: 'Set hand: right',
+    bindings: [pos('KeyR', { shift: true })],
+  },
+  {
+    id: 'hand.set.flip',
+    group: 'Hands',
+    label: 'Set hand: flip',
+    bindings: [pos('KeyT', { shift: true })],
+  },
   {
     id: 'hand.set.unassigned',
     group: 'Hands',
     label: 'Set hand: unassigned',
-    bindings: [pos('KeyY', true)],
+    bindings: [pos('KeyY', { shift: true })],
   },
   { id: 'notes.split', group: 'Hands', label: 'Split by pitch', bindings: [] },
 
@@ -124,9 +143,13 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
   { id: 'grid.quarter', group: 'Grid', label: 'Grid: quarter', bindings: [pos('Digit5')] },
   { id: 'grid.half', group: 'Grid', label: 'Grid: half', bindings: [pos('Digit6')] },
   { id: 'grid.whole', group: 'Grid', label: 'Grid: whole', bindings: [pos('Digit7')] },
-  // Position-based per UI_SPEC §10.2 (Ctrl/Cmd + the physical 3 key, beside the grid
-  // digits). Still a letter binding until slice 4 gives position bindings a modifier.
-  { id: 'grid.triplet', group: 'Grid', label: 'Triplet', bindings: [mod('3')] },
+  // Position-based per UI_SPEC §10.2: Ctrl/Cmd + the physical 3 key, beside the grid digits.
+  {
+    id: 'grid.triplet',
+    group: 'Grid',
+    label: 'Triplet',
+    bindings: [pos('Digit3', { mod: true })],
+  },
   { id: 'grid.snap', group: 'Grid', label: 'Snap to grid', bindings: [pos('KeyG')] },
 
   { id: 'edit.undo', group: 'Editing', label: 'Undo', bindings: [mod('Z')] },

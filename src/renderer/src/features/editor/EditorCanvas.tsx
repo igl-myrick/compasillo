@@ -399,9 +399,18 @@ export function EditorCanvas(): React.JSX.Element {
         useProjectStore.getState().project?.tracks[0]?.notes.length ?? 0,
       )
       host.dataset['selectionCount'] = String(useSelectionStore.getState().selection.length)
-      host.dataset['notePitches'] = (useProjectStore.getState().project?.tracks[0]?.notes ?? [])
-        .map((n) => n.pitch)
-        .join(',')
+      const notes = useProjectStore.getState().project?.tracks[0]?.notes ?? []
+      host.dataset['notePitches'] = notes.map((n) => n.pitch).join(',')
+      // The earliest selected note's start and pitch.
+      const chosen = new Set(useSelectionStore.getState().selection)
+      const earliest = notes
+        .filter((n) => chosen.has(n.id))
+        .reduce<(typeof notes)[number] | undefined>(
+          (a, n) => (!a || n.startTick < a.startTick ? n : a),
+          undefined,
+        )
+      host.dataset['selectionStart'] = earliest ? String(earliest.startTick) : ''
+      host.dataset['selectionPitch'] = earliest ? String(earliest.pitch) : ''
     }
 
     const measure = (): void => {

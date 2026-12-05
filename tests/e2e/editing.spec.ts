@@ -159,3 +159,65 @@ test('dragging a note sideways moves it to another key', async () => {
     await app.close()
   }
 })
+
+test('arrows nudge the selection, digits and G drive the grid, overlaps are refused', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Nudge')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    const place = async (fy: number): Promise<void> => {
+      await page.mouse.dblclick(box.x + x + w * 0.5, box.y + y + h * fy)
+    }
+    const start = async (): Promise<number> =>
+      Number(await host.getAttribute('data-selection-start'))
+
+    // The bar's Grid control reads the choice, and a nudge moves one grid value.
+    await place(0.3)
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+    const first = await start()
+    await page.keyboard.press('ArrowUp')
+    await expect(host).toHaveAttribute('data-selection-start', String(first + 240))
+    await page.keyboard.press('ArrowDown')
+    await expect(host).toHaveAttribute('data-selection-start', String(first))
+
+    await page.keyboard.press('Digit5')
+    await expect(page.getByRole('button', { name: 'Grid: Quarter', exact: true })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+Digit3')
+    await expect(
+      page.getByRole('button', { name: 'Grid: Quarter triplet', exact: true }),
+    ).toBeVisible()
+    const snap = page.getByRole('button', { name: 'Snap to grid' })
+    await expect(snap).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('KeyG')
+    await expect(snap).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('KeyG')
+    await expect(snap).toHaveAttribute('aria-pressed', 'true')
+
+    // Move the second note toward the first until the move is refused.
+    await place(0.7)
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    const second = await start()
+    const arrow = second > first ? 'ArrowDown' : 'ArrowUp'
+    let before = second
+    for (let i = 0; i < 120; i++) {
+      await page.keyboard.press(arrow)
+      // A refused move leaves the start where it was.
+      await page.waitForTimeout(40)
+      const now = await start()
+      if (now === before) break
+      before = now
+    }
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await expect(page.getByText(/Would overlap another/)).toBeVisible()
+  } finally {
+    await app.close()
+  }
+})

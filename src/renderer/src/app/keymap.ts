@@ -27,25 +27,40 @@ const namedKey = (e: KeyLike): string => (e.key === ' ' ? 'Space' : e.key)
 
 /**
  * The command a renderer-handled key runs, or null. Keys held with Ctrl, Cmd or Alt
- * belong to the menus, except the far nudge, which has no menu item.
+ * belong to the menus, except the far nudge (no menu item) and position bindings
+ * that carry the platform modifier (Triplet).
  */
 export const matchRendererKey = (e: KeyLike, platform: Platform): CommandId | null => {
   if (e.altKey) return null
   const mod = platform === 'darwin' ? e.metaKey : e.ctrlKey
   const other = platform === 'darwin' ? e.ctrlKey : e.metaKey
-  if (mod || other) {
-    return mod && !other && !e.shiftKey && ARROW_KEYS.has(e.key) ? 'edit.nudgeFar' : null
-  }
+  if (other) return null
+  if (mod && !e.shiftKey && ARROW_KEYS.has(e.key)) return 'edit.nudgeFar'
   for (const entry of SHORTCUTS) {
     for (const b of bindingsFor(entry.id, platform)) {
       if (!isRendererHandled(b)) continue
-      if (b.kind === 'position' && b.code === e.code && (b.shift ?? false) === e.shiftKey) {
+      if (
+        b.kind === 'position' &&
+        b.code === e.code &&
+        (b.shift ?? false) === e.shiftKey &&
+        (b.mod ?? false) === mod
+      ) {
         return entry.id
       }
-      if (b.kind === 'key' && !e.shiftKey && b.key === namedKey(e)) return entry.id
+      if (b.kind === 'key' && !mod && !e.shiftKey && b.key === namedKey(e)) return entry.id
     }
   }
   return null
+}
+
+/**
+ * The letter a key stands for: what it types when that is a Latin letter, else the
+ * letter printed on the same physical key (a Cyrillic layout types 'я' on the Z key).
+ */
+const physicalLetter = (e: KeyLike): string => {
+  if (/^[a-zA-Z]$/.test(e.key)) return e.key.toUpperCase()
+  const m = /^Key([A-Z])$/.exec(e.code)
+  return m?.[1] ?? ''
 }
 
 const EDIT_COMMANDS: readonly CommandId[] = ['edit.undo', 'edit.redo', 'edit.selectAll']
@@ -60,7 +75,7 @@ export const matchEditKey = (e: KeyLike, platform: Platform): CommandId | null =
   for (const id of EDIT_COMMANDS) {
     for (const b of bindingsFor(id, platform)) {
       if (b.kind === 'letter' && b.mod && (b.shift ?? false) === e.shiftKey) {
-        if (b.key === e.key.toUpperCase()) return id
+        if (b.key === physicalLetter(e)) return id
       }
     }
   }
@@ -91,8 +106,10 @@ export const formatBinding = (b: Binding, platform: Platform, labels: KeyLabels)
   if (b.kind === 'key') return keyName(b.key)
   if (b.kind === 'position') {
     const label = labelForCode(b.code, labels)
-    if (!b.shift) return label
-    return mac ? `⇧${label}` : `Shift+${label}`
+    if (mac) return `${b.shift ? '⇧' : ''}${b.mod ? '⌘' : ''}${label}`
+    return [b.mod ? 'Ctrl' : null, b.shift ? 'Shift' : null, label]
+      .filter((p): p is string => p !== null)
+      .join('+')
   }
   if (mac) {
     // macOS order: ⌃ ⌥ ⇧ ⌘

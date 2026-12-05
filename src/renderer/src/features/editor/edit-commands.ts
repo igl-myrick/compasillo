@@ -1,13 +1,80 @@
 // The Edit menu's commands, registered while the Editor is mounted.
 import { registerCommand } from '../../app/app-commands'
-import type { CommandContext } from '../../app/commands'
-import { deleteNotes } from '../../model/commands/notes'
+import type { CommandContext, CommandPayload } from '../../app/commands'
+
+import { deleteNotes, moveNotes } from '../../model/commands/notes'
 import { canRedoEdit, canUndoEdit, performEdit, redoEdit, undoEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
 import { useUiStore } from '../../state/ui-store'
+import { useViewStore } from '../../state/view-store'
+import { baseOf, gridForCommand, isTriplet } from './grid-choice'
+import { arrowDelta } from './nudge'
+import { flashRefusal } from './refusal-flash'
 
 const whenOpen = (ctx: CommandContext): boolean => ctx.hasArrangement
+
+const hasSelection = (ctx: CommandContext): boolean =>
+  whenOpen(ctx) && useSelectionStore.getState().selection.length > 0
+
+/** An arrow key moves the selection; a refusal flashes what it would have hit. */
+const nudge =
+  (far: boolean) =>
+  (payload?: CommandPayload): void => {
+    const project = useProjectStore.getState().project
+    const key = payload?.key
+    if (!project || !key) return
+    const noteIds = useSelectionStore.getState().selection
+    const view = useViewStore.getState()
+    const { deltaTick, deltaPitch } = arrowDelta(
+      key,
+      view.orientation,
+      far,
+      project,
+      noteIds,
+      view.grid,
+    )
+    if (deltaTick === 0 && deltaPitch === 0) return
+    flashRefusal(performEdit(moveNotes, { noteIds, deltaTick, deltaPitch }), 'selection')
+  }
+
+const GRID_BASES = [
+  'grid.64th',
+  'grid.32nd',
+  'grid.16th',
+  'grid.eighth',
+  'grid.quarter',
+  'grid.half',
+  'grid.whole',
+] as const
+
+const registerGridCommands = (): Array<() => void> => {
+  const view = (): ReturnType<typeof useViewStore.getState> => useViewStore.getState()
+  const choose = (id: (typeof GRID_BASES)[number] | 'grid.triplet') => (): void => {
+    view().setGrid(gridForCommand(id, view().grid))
+  }
+  return [
+    ...GRID_BASES.map((id) => {
+      // The id's base is what its own grid value would be with triplet off.
+      const base = baseOf(gridForCommand(id, '16th'))
+      return registerCommand(id, choose(id), {
+        isEnabled: whenOpen,
+        isChecked: () => baseOf(view().grid) === base,
+      })
+    }),
+    registerCommand('grid.triplet', choose('grid.triplet'), {
+      isEnabled: (ctx) => whenOpen(ctx) && baseOf(view().grid) !== 'whole',
+      isChecked: () => isTriplet(view().grid),
+    }),
+    registerCommand(
+      'grid.snap',
+      () => {
+        view().toggleSnap()
+      },
+      { isEnabled: whenOpen, isChecked: () => view().snap },
+    ),
+  ]
+}
 
 export const registerEditCommands = (): (() => void) => {
   const offs = [
@@ -33,6 +100,9 @@ export const registerEditCommands = (): (() => void) => {
       },
       { isEnabled: (ctx) => whenOpen(ctx) && useSelectionStore.getState().selection.length > 0 },
     ),
+    registerCommand('edit.nudge', nudge(false), { isEnabled: hasSelection }),
+    registerCommand('edit.nudgeFar', nudge(true), { isEnabled: hasSelection }),
+    ...registerGridCommands(),
     // A drawer is closed before anything is deselected (D23).
     registerCommand('edit.deselect', () => {
       const ui = useUiStore.getState()
