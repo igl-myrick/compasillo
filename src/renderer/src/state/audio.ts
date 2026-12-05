@@ -80,6 +80,7 @@ export const createAudioController = (
 
   const load = async (): Promise<void> => {
     setStatus('loading')
+    let engine: AudioEngine | null = null
     try {
       const file = await deps.readSoundfont()
       if (!file.ok) {
@@ -88,7 +89,7 @@ export const createAudioController = (
         setStatus(file.reason === 'missing' ? 'missing' : 'failed')
         return
       }
-      const engine = contained(await deps.createEngine(), report)
+      engine = contained(await deps.createEngine(), report)
       const info = await engine.loadSoundfont(file.bytes)
       if (import.meta.env.DEV) console.info('Soundfont key range', info.keyRange)
       auditioner = createAuditioner(
@@ -99,6 +100,8 @@ export const createAudioController = (
       useAudioStore.setState({ status: 'ready', keyRange: info.keyRange })
     } catch (error) {
       report(error)
+      // Release an AudioContext and worklet that were made before the failure.
+      engine?.dispose()
       setStatus('failed')
     }
   }

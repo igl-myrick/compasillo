@@ -110,6 +110,15 @@ const soundfont = (presets: Preset[], instruments: Instrument[]): ArrayBuffer =>
   return chunk('RIFF', body).slice().buffer
 }
 
+/** A view of a sub-chunk's body inside a built file, for corrupting it in place. */
+const chunkBody = (file: ArrayBuffer, id: string): DataView => {
+  const bytes = new Uint8Array(file)
+  const at = new TextDecoder('latin1').decode(bytes).indexOf(id)
+  if (at < 0) throw new Error(`No ${id} chunk`)
+  const size = new DataView(file).getUint32(at + 4, true)
+  return new DataView(file, at + 8, size)
+}
+
 describe('readKeyRange', () => {
   it('spans the lowest and highest key of the piano preset’s sample zones', () => {
     const sf = soundfont(
@@ -152,6 +161,49 @@ describe('readKeyRange', () => {
       [{ zones: [[keys(21, 108), sample(0)]] }, { zones: [[keys(0, 10), sample(1)]] }],
     )
     expect(readKeyRange(sf)).toEqual({ low: 21, high: 108 })
+  })
+
+  it('rejects bag indices that run backwards instead of looping over them', () => {
+    const sf = soundfont(
+      [{ program: 0, bank: 0, zones: [[instrument(0)]] }],
+      [
+        {
+          zones: Array.from({ length: 30_000 }, (_, i): Zone => [
+            keys(i % 128, i % 128),
+            sample(0),
+          ]),
+        },
+      ],
+    )
+    // Alternate 0 / 65535 in the instrument bags: each read zone would span every
+    // generator index, about 2·10⁹ steps in all, if trusted.
+    const ibag = chunkBody(sf, 'ibag')
+    for (let bag = 0; bag < ibag.byteLength / 4; bag++) {
+      ibag.setUint16(bag * 4, bag % 2 === 0 ? 0 : 65535, true)
+    }
+    const started = performance.now()
+    expect(readKeyRange(sf)).toBeNull()
+    expect(performance.now() - started).toBeLessThan(100)
+  })
+
+  it('reads an instrument once however many preset zones share it', () => {
+    // Velocity layers point many preset zones at one instrument. Walking its 30 000
+    // zones for each of 30 000 preset zones would take many seconds.
+    const many = 30_000
+    const sf = soundfont(
+      [{ program: 0, bank: 0, zones: Array.from({ length: many }, (): Zone => [instrument(0)]) }],
+      [
+        {
+          zones: Array.from({ length: many }, (_, i): Zone => [
+            keys(21 + (i % 88), 21 + (i % 88)),
+            sample(0),
+          ]),
+        },
+      ],
+    )
+    const started = performance.now()
+    expect(readKeyRange(sf)).toEqual({ low: 21, high: 108 })
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 
   it('returns null for data that is not a soundfont', () => {

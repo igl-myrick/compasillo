@@ -404,12 +404,17 @@ test('the first edit starts audio, and Preview Note Audio toggles', async () => 
   try {
     const { page, host, center } = await openEditor(app, 'Audio')
     page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text())
+      if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text())
     })
     await expect(host).toHaveAttribute('data-audio-status', 'idle')
     await page.mouse.dblclick(center.x, center.y)
     await expect(host).toHaveAttribute('data-note-count', '1')
     await expect(host).toHaveAttribute('data-audio-status', 'ready', { timeout: 10_000 })
+    // Now audio is ready, placing a note auditions it, so the synth decodes its SF3
+    // samples (WebAssembly). Decoding has no visible signal; give it a moment to log.
+    await page.mouse.dblclick(center.x - 80, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await page.waitForTimeout(1500)
 
     await expect.poll(() => audioMenuItem(app)).toMatchObject({ enabled: true, checked: true })
     await app.evaluate(({ Menu }) => {
@@ -422,7 +427,7 @@ test('the first edit starts audio, and Preview Note Audio toggles', async () => 
     await expect.poll(() => audioMenuItem(app)).toMatchObject({ checked: false })
     // Placing another note rebuilds the menu from the renderer's state: still off.
     await page.mouse.dblclick(center.x + 80, center.y)
-    await expect(host).toHaveAttribute('data-note-count', '2')
+    await expect(host).toHaveAttribute('data-note-count', '3')
     await expect.poll(() => audioMenuItem(app)).toMatchObject({ checked: false })
     // The SF3 decoder (WebAssembly) must not be blocked by the CSP.
     expect(errors.filter((e) => /Vorbis|WebAssembly|Content Security/.test(e))).toEqual([])

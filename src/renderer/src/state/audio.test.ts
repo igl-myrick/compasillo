@@ -62,9 +62,11 @@ describe('startAudio', () => {
     }).not.toThrow()
   })
 
-  it('a failing load is contained and reported once', async () => {
+  it('a failing load is contained, reported once and releases the engine', async () => {
     const engine = createFakeEngine()
     engine.loadSoundfont = () => Promise.reject(new Error('bad file'))
+    const dispose = vi.fn()
+    engine.dispose = dispose
     const audio = createAudioController({
       createEngine: () => Promise.resolve(engine),
       readSoundfont: soundfont,
@@ -72,6 +74,7 @@ describe('startAudio', () => {
     await expect(audio.startAudio()).resolves.toBeUndefined()
     expect(useAudioStore.getState().status).toBe('failed')
     expect(errors).toHaveBeenCalledTimes(1)
+    expect(dispose).toHaveBeenCalledTimes(1)
   })
 })
 

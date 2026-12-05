@@ -57,7 +57,9 @@ type Zone = { keyRange: KeyRange | null; target: number | null }
 
 /**
  * The zones of record `index` in a header chunk (phdr or inst), each with its key
- * range and the instrument or sample it points at (null for a global zone).
+ * range and the instrument or sample it points at (null for a global zone). Null
+ * when the indices run backwards or past their table: a hostile file must not make
+ * this loop for long, since it runs on the renderer's main thread.
  */
 const zonesOf = (
   headers: DataView,
@@ -67,16 +69,20 @@ const zonesOf = (
   bags: DataView,
   gens: DataView,
   terminal: number,
-): Zone[] => {
+): Zone[] | null => {
+  if ((index + 2) * headerSize > headers.byteLength) return null
   const bagStart = headers.getUint16(index * headerSize + bagOffset, true)
   const bagEnd = headers.getUint16((index + 1) * headerSize + bagOffset, true)
+  // bags[bagEnd] is read too: it holds where the last zone's generators end.
+  if (bagEnd < bagStart || bagEnd * BAG_SIZE + 2 > bags.byteLength) return null
+  const genCount = Math.floor(gens.byteLength / GEN_SIZE)
   const zones: Zone[] = []
   for (let bag = bagStart; bag < bagEnd; bag++) {
-    if ((bag + 1) * BAG_SIZE + 2 > bags.byteLength) break
     const genStart = bags.getUint16(bag * BAG_SIZE, true)
     const genEnd = bags.getUint16((bag + 1) * BAG_SIZE, true)
+    if (genEnd < genStart || genEnd > genCount) return null
     const zone: Zone = { keyRange: null, target: null }
-    for (let gen = genStart; gen < genEnd && (gen + 1) * GEN_SIZE <= gens.byteLength; gen++) {
+    for (let gen = genStart; gen < genEnd; gen++) {
       const oper = gens.getUint16(gen * GEN_SIZE, true)
       if (oper === GEN_KEY_RANGE) {
         zone.keyRange = {
@@ -92,12 +98,26 @@ const zonesOf = (
   return zones
 }
 
-const FULL: KeyRange = { low: 0, high: 127 }
+const KEYS = 128
+const FULL: KeyRange = { low: 0, high: KEYS - 1 }
 
-const intersect = (a: KeyRange, b: KeyRange): KeyRange | null => {
-  const low = Math.max(a.low, b.low)
-  const high = Math.min(a.high, b.high)
-  return low <= high ? { low, high } : null
+/** Which keys any of an instrument's sample zones covers; null if it is malformed. */
+const coverageOf = (
+  inst: DataView,
+  instrument: number,
+  ibag: DataView,
+  igen: DataView,
+): Uint8Array | null => {
+  const zones = zonesOf(inst, INST_SIZE, 20, instrument, ibag, igen, GEN_SAMPLE_ID)
+  if (!zones) return null
+  const global = zones[0]?.target === null ? zones[0].keyRange : null
+  const covered = new Uint8Array(KEYS)
+  for (const zone of zones) {
+    if (zone.target === null) continue
+    const { low, high } = zone.keyRange ?? global ?? FULL
+    for (let key = low; key <= Math.min(high, KEYS - 1); key++) covered[key] = 1
+  }
+  return covered
 }
 
 /**
@@ -129,23 +149,28 @@ export const readKeyRange = (bytes: ArrayBuffer): KeyRange | null => {
     }
   }
 
-  let result: KeyRange | null = null
   const presetZones = zonesOf(phdr, PHDR_SIZE, 24, preset, pbag, pgen, GEN_INSTRUMENT)
+  if (!presetZones) return null
   // A first zone that points at nothing is the global zone: its range is the default.
   const presetGlobal = presetZones[0]?.target === null ? presetZones[0].keyRange : null
+  // Many preset zones may share an instrument (velocity layers); each is read once.
+  const coverage = new Map<number, Uint8Array | null>()
+  let low = KEYS
+  let high = -1
   for (const pzone of presetZones) {
     if (pzone.target === null || pzone.target >= instruments) continue
-    const presetRange = pzone.keyRange ?? presetGlobal ?? FULL
-    const instZones = zonesOf(inst, INST_SIZE, 20, pzone.target, ibag, igen, GEN_SAMPLE_ID)
-    const instGlobal = instZones[0]?.target === null ? instZones[0].keyRange : null
-    for (const izone of instZones) {
-      if (izone.target === null) continue
-      const range = intersect(presetRange, izone.keyRange ?? instGlobal ?? FULL)
-      if (!range) continue
-      result = result
-        ? { low: Math.min(result.low, range.low), high: Math.max(result.high, range.high) }
-        : range
+    let covered = coverage.get(pzone.target)
+    if (covered === undefined) {
+      covered = coverageOf(inst, pzone.target, ibag, igen)
+      coverage.set(pzone.target, covered)
+    }
+    if (!covered) return null
+    const range = pzone.keyRange ?? presetGlobal ?? FULL
+    for (let key = range.low; key <= Math.min(range.high, KEYS - 1); key++) {
+      if (!covered[key]) continue
+      low = Math.min(low, key)
+      high = Math.max(high, key)
     }
   }
-  return result
+  return high >= 0 ? { low, high } : null
 }
