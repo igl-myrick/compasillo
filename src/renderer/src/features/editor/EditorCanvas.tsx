@@ -351,26 +351,28 @@ export function EditorCanvas(): React.JSX.Element {
       dragging = false
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId)
     }
-    const onPointerUp = (e: PointerEvent): void => {
-      if (!dragging) return
-      endGesture(e)
-      const p = pointerInput(e)
-      const env = gestureEnv()
-      if (!p || !env) {
-        boxBase = null
-        clearPreview()
-        return
-      }
-      apply(controller.up(p, env), p)
-    }
-    const onPointerCancel = (e: PointerEvent): void => {
-      if (!dragging) return
+    // Drops the gesture without applying anything; pointercancel and an unusable release.
+    const abandonGesture = (e: PointerEvent): void => {
       endGesture(e)
       controller.cancel()
       box = null
       boxBase = null
       clearPreview()
       loop.invalidate()
+    }
+    const onPointerUp = (e: PointerEvent): void => {
+      if (!dragging) return
+      const p = pointerInput(e)
+      const env = gestureEnv()
+      if (!p || !env) {
+        abandonGesture(e)
+        return
+      }
+      endGesture(e)
+      apply(controller.up(p, env), p)
+    }
+    const onPointerCancel = (e: PointerEvent): void => {
+      if (dragging) abandonGesture(e)
     }
     const onPointerLeave = (): void => {
       if (dragging) return

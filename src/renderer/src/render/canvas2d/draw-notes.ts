@@ -81,7 +81,10 @@ const drawPreview = (
   radius: number,
 ): void => {
   const { colors } = frame.theme
+  const { low, high } = frame.view.pitch
   for (const note of preview.notes) {
+    // The key axis has no lane outside the keyboard; the message says why.
+    if (note.pitch < low || note.pitch > high) continue
     if (!preview.refused) {
       drawNote(ctx, frame, frame.overlay, note, radius)
       continue

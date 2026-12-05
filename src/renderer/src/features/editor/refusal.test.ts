@@ -74,4 +74,11 @@ describe('refusalMessage', () => {
     const invalid: CommandResult = { ok: false, reason: 'invalid', detail: 'x' }
     expect(refusalMessage(projectWith([]), invalid)).toBeNull()
   })
+
+  it('puts B♯ in the octave below its pitch number and C♭ in the one above', () => {
+    const sharpKey = projectWith([note('hit', 60, 0)], [{ tick: 0, tonic: 'C#', mode: 'major' }])
+    expect(refusalMessage(sharpKey, overlap(['hit']))).toBe('Would overlap another B♯3')
+    const flatKey = projectWith([note('hit', 59, 0)], [{ tick: 0, tonic: 'Cb', mode: 'major' }])
+    expect(refusalMessage(flatKey, overlap(['hit']))).toBe('Would overlap another C♭4')
+  })
 })

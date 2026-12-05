@@ -13,8 +13,16 @@ const keyAt = (project: Project, tick: number): Project['keyChanges'][number] | 
   return found
 }
 
-/** MIDI 60 is C4. */
-const octaveOf = (pitch: number): number => Math.floor(pitch / 12) - 1
+/**
+ * MIDI 60 is C4. A spelling can cross the octave boundary: B♯ is the pitch class 0 of
+ * the next octave up, C♭ is pitch class 11 of the one below.
+ */
+const octaveOf = (pitch: number, name: string): number => {
+  const octave = Math.floor(pitch / 12) - 1
+  if (name.startsWith('B♯')) return octave - 1
+  if (name.startsWith('C♭')) return octave + 1
+  return octave
+}
 
 /**
  * `movedIds` are the notes the edit itself changes: a refusal lists them next to the
@@ -35,5 +43,5 @@ export const refusalMessage = (
   if (!hit) return null
   const key = keyAt(project, hit.startTick)
   const name = key ? spellPitch(hit.pitch, key) : '?'
-  return `Would overlap another ${name}${String(octaveOf(hit.pitch))}`
+  return `Would overlap another ${name}${String(octaveOf(hit.pitch, name))}`
 }

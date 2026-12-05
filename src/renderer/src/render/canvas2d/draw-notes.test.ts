@@ -169,6 +169,19 @@ describe('drawNotes', () => {
       )
     })
 
+    it('skips a ghost above the keyboard and still draws the in-range one', () => {
+      const project = withNotes([note({ id: 'a', pitch: 60 }), note({ id: 'c', pitch: 100 })])
+      const frame = frameFor('falling', project)
+      const above = { ...ghost, id: 'c', pitch: frame.view.pitch.high + 3 }
+      const refused = frameFor('falling', project, {
+        preview: { notes: [ghost, above], refused: true, hitIds: new Set() },
+      })
+      const danger = fills(draw(refused)).filter((f) => f.color === colors.danger)
+      expect(danger).toHaveLength(1)
+      const r = noteRect(refused.view, ghost)
+      expect(danger[0]?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
+    })
+
     it('draws an accepted preview only at the preview rect', () => {
       const project = withNotes([note({ id: 'a', pitch: 60 })])
       const frame = frameFor('roll', project, {
