@@ -1,7 +1,8 @@
 // Floats beside the selection with its velocity and length. It follows the selection and
 // the view through narrow store subscriptions, never the draw loop.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LIMITS } from '@shared/constants'
+import type { Note } from '../../model/types'
 import { changeVelocityBy, setVelocity } from '../../model/commands/notes'
 import { describeSelectionLength } from '../../render/durations'
 import { noteRect } from '../../render/transform'
@@ -17,10 +18,48 @@ import styles from './SelectionStrip.module.css'
 
 const [MIN_VELOCITY, MAX_VELOCITY] = LIMITS.velocity
 
+const sharedVelocity = (notes: readonly Note[]): number | null => {
+  const first = notes[0]
+  return first && notes.every((n) => n.velocity === first.velocity) ? first.velocity : null
+}
+
+const selectedNotes = (): Note[] => {
+  const chosen = new Set(useSelectionStore.getState().selection)
+  const all = useProjectStore.getState().project?.tracks.flatMap((t) => t.notes) ?? []
+  return all.filter((n) => chosen.has(n.id))
+}
+
+/**
+ * Applies what was typed in the velocity field. Reads the stores when called rather than
+ * closing over render values, because it also runs from a document-level listener that
+ * fires before the canvas can change the selection.
+ */
+const commitVelocity = (typedText: string | null): void => {
+  const typed = typedText?.trim()
+  if (typed === undefined || typed === '') return
+  const value = Number(typed)
+  // Anything that isn't a number reverts to the shown value without an edit.
+  if (!Number.isFinite(value)) return
+  const velocity = Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(value)))
+  const noteIds = useSelectionStore.getState().selection
+  if (velocity !== sharedVelocity(selectedNotes())) {
+    performEdit(setVelocity, { noteIds, velocity })
+  }
+}
+
+/**
+ * Gate: the strip's body only mounts when something is selected and no drag is running,
+ * so the per-pointermove selection changes of a box select re-render nothing here.
+ */
 export function SelectionStrip(): React.JSX.Element | null {
+  const gestureActive = useUiStore((s) => s.gestureActive)
+  const hasSelection = useSelectionStore((s) => s.selection.length > 0)
+  return hasSelection && !gestureActive ? <SelectionStripBody /> : null
+}
+
+function SelectionStripBody(): React.JSX.Element | null {
   const project = useProjectStore((s) => s.project)
   const selection = useSelectionStore((s) => s.selection)
-  const gestureActive = useUiStore((s) => s.gestureActive)
   const orientation = useViewStore((s) => s.orientation)
   const pxPerTick = useViewStore((s) => s.pxPerTick)
   const scrollTick = useViewStore((s) => s.scrollTick)
@@ -41,7 +80,24 @@ export function SelectionStrip(): React.JSX.Element | null {
 
   const chosen = new Set(selection)
   const notes = (project?.tracks.flatMap((t) => t.notes) ?? []).filter((n) => chosen.has(n.id))
-  const visible = notes.length > 0 && !gestureActive && project !== null && layout !== null
+  const visible = notes.length > 0 && project !== null && layout !== null
+
+  // A press anywhere outside the strip applies a typed value first. Pressing the canvas
+  // hides the strip before the field loses focus, so blur alone would drop the draft, and
+  // this runs in the capture phase, before the canvas can change the selection.
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent): void => {
+      if (draftRef.current === null) return
+      if (e.target instanceof Node && ref.current?.contains(e.target)) return
+      const typed = draftRef.current
+      changeDraft(null)
+      commitVelocity(typed)
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+    }
+  })
 
   // Measured so the anchor can keep the whole strip inside the area; its text changes
   // width as the velocity and length do, so it is watched rather than read once.
@@ -70,8 +126,7 @@ export function SelectionStrip(): React.JSX.Element | null {
     view.viewport,
   )
 
-  const first = notes[0]
-  const shared = first && notes.every((n) => n.velocity === first.velocity) ? first.velocity : null
+  const shared = sharedVelocity(notes)
   const shown = shared === null ? 'mixed' : String(shared)
   const lengthText = describeSelectionLength(
     notes.map((n) => n.durationTicks),
@@ -79,14 +134,9 @@ export function SelectionStrip(): React.JSX.Element | null {
   )
 
   const commit = (): void => {
-    const typed = draftRef.current?.trim()
+    const typed = draftRef.current
     changeDraft(null)
-    if (typed === undefined || typed === '') return
-    const value = Number(typed)
-    // Anything that isn't a number reverts to the shown value without an edit.
-    if (!Number.isFinite(value)) return
-    const velocity = Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(value)))
-    if (velocity !== shared) performEdit(setVelocity, { noteIds: selection, velocity })
+    commitVelocity(typed)
   }
   const nudge = (delta: number): void => {
     changeDraft(null)

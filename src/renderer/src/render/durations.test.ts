@@ -24,7 +24,7 @@ describe('describeLength', () => {
     expect(describeLength(ticks, 3840 + 1)).toBe(words)
   })
 
-  it('uses the same words in any measure shorter than the note', () => {
+  it("a note exactly one measure long is '1 bar', even in a short measure", () => {
     expect(describeLength(960, 960)).toBe('1 bar')
   })
 

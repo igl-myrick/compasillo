@@ -47,6 +47,9 @@ export const stripAnchor = (
   const later = sign > 0 ? hi + GAP_PX : lo - GAP_PX - size
   const earlier = sign > 0 ? lo - GAP_PX - size : hi + GAP_PX
   const fits = (p: number): boolean => p >= 0 && p + size <= extent
+  // When neither side fits (a selection spanning the area) the later side is kept and
+  // clamped into the area, so the strip may cover part of the selection: staying
+  // reachable matters more than staying clear.
   const along = clamp(
     fits(later) || !fits(earlier) ? later : earlier,
     0,

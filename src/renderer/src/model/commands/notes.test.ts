@@ -202,6 +202,21 @@ describe('changeVelocityBy', () => {
     const out = expectOk(p, changeVelocityBy(p, { noteIds: ['a'], delta: -10 }, ctx()))
     expect(notesOf(out)[0]?.velocity).toBe(1)
   })
+  it('makes no patches when every note is already at the limit', () => {
+    const p = projectWith([{ ...note('a', 60, 0, 480), velocity: 127 }])
+    const r = changeVelocityBy(p, { noteIds: ['a'], delta: 1 }, ctx())
+    if (!r.ok) throw new Error('refused')
+    expect(r.patches).toEqual([])
+    expect(r.project).toBe(p)
+  })
+  it('leaves notes at the limit alone while others move', () => {
+    const p = projectWith([
+      { ...note('a', 60, 0, 480), velocity: 127 },
+      { ...note('b', 62, 0, 480), velocity: 50 },
+    ])
+    const out = expectOk(p, changeVelocityBy(p, { noteIds: ['a', 'b'], delta: 1 }, ctx()))
+    expect(notesOf(out).map((n) => n.velocity)).toEqual([127, 51])
+  })
   it('refuses an unknown note ID', () => {
     const r = expectRefused(projectWith([note('a', 60, 0, 480)]), (p) =>
       changeVelocityBy(p, { noteIds: ['nope'], delta: 1 }, ctx()),

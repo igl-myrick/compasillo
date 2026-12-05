@@ -339,3 +339,35 @@ test('the selection strip shows velocity and length, edits velocity, and says mi
     await app.close()
   }
 })
+
+test('a typed velocity is applied once when the canvas is clicked instead of Enter', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Strip click')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    const at = (fy: number) => ({ x: box.x + x + w * 0.5, y: box.y + y + h * fy })
+    const velocity = page.getByRole('textbox', { name: 'Velocity' })
+
+    await page.mouse.dblclick(at(0.5).x, at(0.5).y)
+    await expect(velocity).toHaveValue('80')
+    await velocity.fill('100')
+    // Clicking empty canvas deselects; the typed value must not be lost.
+    await page.mouse.click(at(0.9).x, at(0.9).y)
+    await expect(host).toHaveAttribute('data-selection-count', '0')
+    await page.mouse.click(at(0.5).x, at(0.5).y)
+    await expect(velocity).toHaveValue('100')
+    // One undo step, not two.
+    await pressAccelerator(app, 'Z')
+    await expect(velocity).toHaveValue('80')
+  } finally {
+    await app.close()
+  }
+})

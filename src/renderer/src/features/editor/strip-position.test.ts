@@ -59,4 +59,13 @@ describe('stripAnchor', () => {
     expect(x).toBeGreaterThanOrEqual(0)
     expect(x + STRIP.width).toBeLessThanOrEqual(area.width)
   })
+
+  it('falls back to the later side, over the selection, when neither side fits', () => {
+    const { view, area, rect } = setup('falling')
+    // A selection spanning nearly the whole height leaves no room on either side.
+    const rects = [rect(0), rect(Math.floor(area.height / PX_PER_TICK) - 480)]
+    const { y } = stripAnchor(view, rects, STRIP, area)
+    const topmost = Math.min(...rects.map((r) => r.y))
+    expect(y).toBe(Math.max(0, topmost - 8 - STRIP.height))
+  })
 })

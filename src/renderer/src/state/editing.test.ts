@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addNotes, moveNotes } from '../model/commands/notes'
+import { addNotes, changeVelocityBy, moveNotes } from '../model/commands/notes'
 import { createProject } from '../model/factory'
 import { sequentialIds } from '../model/ids'
 import type { NewNote, Project } from '../model/types'
@@ -213,5 +213,18 @@ describe('clipboard', () => {
     expect(starts()).toEqual([480, 480, 960, 960])
     expect(selection()).toHaveLength(2)
     expect(selection().some((id) => ids.includes(id))).toBe(false)
+  })
+})
+
+describe('a velocity nudge at the limit', () => {
+  it('adds no history step and leaves the project as it was', () => {
+    const id = addOne()
+    performEdit(changeVelocityBy, { noteIds: [id], delta: 100 })
+    const before = useProjectStore.getState()
+    const r = performEdit(changeVelocityBy, { noteIds: [id], delta: 1 })
+    expect(r.ok).toBe(true)
+    const after = useProjectStore.getState()
+    expect(after.history.past).toHaveLength(before.history.past.length)
+    expect(after.project).toBe(before.project)
   })
 })
