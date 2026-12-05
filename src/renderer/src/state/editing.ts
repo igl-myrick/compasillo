@@ -14,6 +14,7 @@ export const ACTIVE_HAND = 'right'
 const NO_PROJECT: CommandResult = { ok: false, reason: 'invalid', detail: 'No project is open' }
 
 const NOTHING_SELECTED: CommandResult = { ok: false, reason: 'invalid', detail: 'Nothing to copy' }
+const NOTHING_TO_PASTE: CommandResult = { ok: false, reason: 'invalid', detail: 'Nothing to paste' }
 
 const run = <A>(command: Command<A>, args: A): CommandResult => {
   const { project } = useProjectStore.getState()
@@ -75,7 +76,7 @@ export const cutSelection = (): CommandResult => {
 export const pasteClipboard = (): CommandResult => {
   const { clipboard, insertion } = useSelectionStore.getState()
   const track = useProjectStore.getState().project?.tracks[0]
-  if (!track || clipboard.length === 0) return NOTHING_SELECTED
+  if (!track || clipboard.length === 0) return NOTHING_TO_PASTE
   return performEdit(
     pasteNotes,
     { trackId: track.id, clipboard, atTick: insertion?.tick ?? 0 },

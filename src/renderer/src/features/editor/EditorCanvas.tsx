@@ -26,7 +26,12 @@ import {
 } from './gestures'
 import { PointerMessage } from './PointerMessage'
 import { refusalMessage } from './refusal'
-import { clearRefusalFlash, getRefusalFlash, subscribeRefusalFlash } from './refusal-flash'
+import {
+  clearRefusalFlash,
+  getRefusalFlash,
+  messageAnchorIds,
+  subscribeRefusalFlash,
+} from './refusal-flash'
 import styles from './EditorCanvas.module.css'
 
 /** Screen px between the pointer and its message. */
@@ -220,7 +225,7 @@ export function EditorCanvas(): React.JSX.Element {
         setMessage(null, 0, 0)
         return
       }
-      const selected = new Set(useSelectionStore.getState().selection)
+      const selected = messageAnchorIds(useSelectionStore.getState().selection, flash.ids)
       const view = viewParams(useViewStore.getState(), layout)
       let right = -Infinity
       let top = Infinity

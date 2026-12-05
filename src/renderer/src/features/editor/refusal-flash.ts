@@ -64,3 +64,12 @@ export const flashRefusal = (result: CommandResult, near: 'selection'): void => 
   }
   notify()
 }
+
+/**
+ * The notes the refusal message sits beside: the selection, or with nothing selected
+ * (the usual paste: click an empty spot, then paste) the notes the flash outlines.
+ */
+export const messageAnchorIds = (
+  selection: readonly string[],
+  flashIds: ReadonlySet<string>,
+): ReadonlySet<string> => (selection.length > 0 ? new Set(selection) : flashIds)

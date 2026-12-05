@@ -192,6 +192,20 @@ describe('clipboard', () => {
     expect(noteCount()).toBe(4)
   })
 
+  it('refuses a duplicate that would overlap and changes nothing', () => {
+    const ids = [addOne(60, 480)]
+    addOne(60, 960)
+    useSelectionStore.getState().setSelection(ids)
+    const before = useProjectStore.getState()
+    const r = duplicateSelection()
+    expect(r.ok).toBe(false)
+    if (r.ok) throw new Error('expected refusal')
+    expect(r.reason).toBe('overlap')
+    const after = useProjectStore.getState()
+    expect(after.project).toBe(before.project)
+    expect(after.history).toBe(before.history)
+  })
+
   it('duplicates after the selection and selects the copies', () => {
     const ids = [addOne(60, 480), addOne(64, 480)]
     useSelectionStore.getState().setSelection(ids)

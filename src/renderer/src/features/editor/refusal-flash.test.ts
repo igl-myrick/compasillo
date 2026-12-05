@@ -6,7 +6,7 @@ import type { Note } from '../../model/types'
 import { tryEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
-import { clearRefusalFlash, flashRefusal, getRefusalFlash } from './refusal-flash'
+import { clearRefusalFlash, flashRefusal, getRefusalFlash, messageAnchorIds } from './refusal-flash'
 
 const note = (id: string, pitch: number, startTick: number): Note => ({
   id,
@@ -52,5 +52,17 @@ describe('flashRefusal', () => {
       'selection',
     )
     expect(getRefusalFlash()).toBeNull()
+  })
+})
+
+describe('messageAnchorIds', () => {
+  const flashIds = new Set(['hit'])
+
+  it('anchors to the selection when there is one', () => {
+    expect([...messageAnchorIds(['a', 'b'], flashIds)]).toEqual(['a', 'b'])
+  })
+
+  it('anchors to the flashed notes when nothing is selected', () => {
+    expect(messageAnchorIds([], flashIds)).toBe(flashIds)
   })
 })
