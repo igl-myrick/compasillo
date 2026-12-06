@@ -18,7 +18,7 @@ export const planKeyboard = (view: ViewParams, layout: CanvasLayout): KeyRect[] 
   const blacks: KeyRect[] = []
   for (let pitch = layout.pitch.low; pitch <= layout.pitch.high; pitch++) {
     const black = isBlackKey(pitch)
-    const span = layout.pitch.span(pitch)
+    const span = layout.pitch.face(pitch)
     let rect: Rect
     if (view.orientation === 'falling') {
       // Black keys hang from the top edge, where the notes arrive.

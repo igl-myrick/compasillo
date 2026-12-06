@@ -178,7 +178,7 @@ const drawInsertion = (
 }
 
 export const drawNotes = (ctx: DrawContext, frame: FrameInput): void => {
-  const key = frame.layout.pitch.span(REFERENCE_WHITE_KEY)
+  const key = frame.layout.pitch.face(REFERENCE_WHITE_KEY)
   const radius = noteRadius(key.end - key.start)
   for (const note of visibleNotes(frame)) drawNote(ctx, frame, frame.overlay, note, radius)
   const { preview, flash } = frame.overlay

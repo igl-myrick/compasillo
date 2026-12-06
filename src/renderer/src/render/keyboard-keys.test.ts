@@ -20,7 +20,19 @@ describe('planKeyboard', () => {
       black: false,
       rect: { x: 0, y: 700, width: 20, height: 100 },
     })
-    expect(keys.find((k) => k.pitch === 22)?.rect).toEqual({ x: 14, y: 700, width: 12, height: 62 })
+    const lane = layout.pitch.span(22)
+    expect(keys.find((k) => k.pitch === 22)?.rect).toEqual({
+      x: lane.start,
+      y: 700,
+      width: lane.end - lane.start,
+      height: 62,
+    })
+    // White keys tile the keyboard without gaps.
+    const whites = keys.filter((k) => !k.black).map((k) => k.rect)
+    whites.forEach((rect, i) => {
+      expect(rect.width).toBeCloseTo(20)
+      expect(rect.x).toBeCloseTo(i * 20)
+    })
     // Whites first, then blacks, so blacks draw on top.
     const firstBlack = keys.findIndex((k) => k.black)
     expect(keys.slice(firstBlack).every((k) => k.black)).toBe(true)
