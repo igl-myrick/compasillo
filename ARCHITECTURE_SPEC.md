@@ -499,7 +499,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - Cut, copy and paste (D23), duplicate. In-app clipboard.
 - Grid selector and a snap toggle. Undo/redo. Central shortcut table that the menus read from.
 - `AudioEngine` with the spessasynth implementation, the bundled soundfont, auditioning on place and select. The YDP Grand Piano file is bundled as SF3, converted with sf3convert (see `THIRD_PARTY_NOTICES.md`), with its license in `resources/soundfonts/` before this slice. Then the open item on soundfont key range in §7 is resolved.
-- Chunk 5 (maintainer feedback): even note lanes in the falling view, darker notes on black keys, and sticky new-note length.
+- Chunk 5 (maintainer feedback): even note lanes in the falling view, darker notes on black keys, and sticky new-note length. After review: the digit keys 1–7 set the new-note length and Shift+1–7 the grid.
 - **Smoke test:** create notes.
 - **Done:** you can write a short piece in either view, undo mistakes, and hear notes as you place them.
 

@@ -217,10 +217,10 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 
 ### 6.3 Grid and snap
 
-- **The grid is always drawn**, following the meter and beat groups. The Grid selector sets its value: the 13 grid values of D7 (whole, half, quarter, eighth, sixteenth, 32nd, 64th, and the triplet of each except whole). There is no "no grid": D7's "no grid" becomes "snap off" (below); in the slice 2 code that is `GridSetting = 'none'`, with the last `GridId` still drawn and used for new-note length.
+- **The grid is always drawn**, following the meter and beat groups. The Grid selector sets its value: the 13 grid values of D7 (whole, half, quarter, eighth, sixteenth, 32nd, 64th, and the triplet of each except whole). There is no "no grid": D7's "no grid" becomes "snap off" (below); in the slice 2 code that is `GridSetting = 'none'`, with the last `GridId` still drawn.
 - When zoomed out so far that lines at the grid value would be closer than about 6px, the finer lines fade out. Beat and downbeat lines always stay.
 - **Snap** is a separate toggle, on by default. With snap on, placing, moving and resizing land on grid lines (a moved note's start snaps to a line). With snap off, starts and resized ends land on the exact tick and the grid stays as a guide **(call: resize is free too, unlike D7's "no grid" duration snapping, since the maintainer wants notes placeable off the grid)**. Double-click still places a note at the new-note length.
-- **New-note length:** one grid value to start. Resizing a note makes the new length the length of new notes. Picking a grid value (selector, digit keys, Triplet) resets it to that value. The bottom bar shows it as 'New notes: {length in musical terms}'. It lasts for the session.
+- **New-note length:** a quarter to start, and separate from the grid. The digit keys 1–7 and Triplet (Ctrl+3) set it, like MuseScore's duration keys, and resizing a note sets it to that note's length. Picking a grid value doesn't change it. The bottom bar shows it as 'New notes: {length in musical terms}'. It lasts for the session **(call: maintainer, chunk 5 review: each key sets one thing; the digits follow MuseScore so step entry can reuse them)**.
 - Arrow keys move by one grid value whether snap is on or off.
 - The grid value and snap state are saved as the D21 grid preference.
 - The Grid selector shows a vector note symbol plus the name ("♪ Eighth", "♪³ Eighth triplet").
@@ -408,7 +408,8 @@ Ctrl means Cmd on macOS. Keys in *italics* are **position-based** (§10.2).
   - Active Hand ▸ Left *E*, Right *R*, Flip *T*
   - Set Hand ▸ Left *Shift+E*, Right *Shift+R*, Flip *Shift+T* (unassigned stays unassigned), Unassigned *Shift+Y*
   - Split by Pitch…
-  - Grid ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole)
+  - Note Length ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole, and when the length is not one grid value or its triplet; then no length is checked)
+  - Grid ▸ 64th *Shift+1*, 32nd *Shift+2*, Sixteenth *Shift+3*, Eighth *Shift+4*, Quarter *Shift+5*, Half *Shift+6*, Whole *Shift+7*, Triplet *Ctrl+Shift+3* (unavailable on Whole)
   - Snap to Grid *G*
 - **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Zoom to Fit (Ctrl+0), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
 - **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Preview Note Audio.
@@ -418,11 +419,11 @@ On the start screen, items that need an open arrangement are disabled. Showcase 
 
 **Arrow keys** move the selection in the direction the arrow points on screen: in falling view ↑/↓ move in time and ←/→ in pitch; in piano roll the reverse. One grid value or one semitone per press; Ctrl+arrow moves an octave or a measure. The view decides only which axis an arrow means; the command receives Δtick and Δpitch (orientation-independent, per `CLAUDE.md`).
 
-The grid number keys match MuseScore's duration keys, and Ctrl+3 matches its triplet key, so step entry (post-MVP) can reuse them.
+The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches its triplet key, so step entry (post-MVP) can reuse them. The grid uses the same keys with Shift.
 
 ### 10.2 Position-based vs letter-based keys
 
-- **Position-based** (matched on `KeyboardEvent.code`): Compasillo's own editing keys: E, R, T, G, Shift+E/R/T/Y, the grid digits 1–7, and Triplet (Ctrl+3, Cmd+3 on macOS: the modifier plus the physical 3 key). They stay in the same physical place on every layout (on AZERTY the digits work without Shift).
+- **Position-based** (matched on `KeyboardEvent.code`): Compasillo's own editing keys: E, R, T, G, Shift+E/R/T/Y, the digits 1–7 and Shift+1–7, and the two Triplets (Ctrl+3 and Ctrl+Shift+3; Cmd on macOS: the modifier plus the physical 3 key). They stay in the same physical place on every layout (on AZERTY the digits work without Shift).
 - **Letter-based** (matched on the character, per each OS's convention): standard commands such as Ctrl+Z, C, V, S, O and everything in the File and Edit menus.
 - **Labels** in tooltips, menus and the Shortcuts drawer show the character on the user's own keyboard for position-based keys, through Chromium's keyboard-layout map, falling back to US labels when unavailable. Labels refresh when the window regains focus.
 - Native menu items for position-based keys display the shortcut without registering it (Electron's `registerAccelerator: false`); the renderer handles the key. **Platform-specific: flag for manual testing on macOS and Linux.**
