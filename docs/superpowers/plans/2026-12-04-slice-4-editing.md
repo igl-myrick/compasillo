@@ -1,6 +1,6 @@
 # Slice 4: Editing Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **This slice is built in four chunks. Stop at every "Chunk report" step and wait for the maintainer's approval before starting the next chunk.**
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **This slice is built in five chunks. Stop at every "Chunk report" step and wait for the maintainer's approval before starting the next chunk.**
 
 **Goal:** You can write a short piece in either view, undo mistakes, and hear notes as you place them (`ARCHITECTURE_SPEC.md` §9, slice 4).
 
@@ -36,6 +36,7 @@
   2. Moving and resizing, the conflict highlight, the Grid selector and snap (Tasks 6–8)
   3. Clipboard, Duplicate and the selection strip (Tasks 9–10)
   4. Audio (Tasks 11–14)
+  5. Even note lanes, darker notes on black keys and sticky note length (Tasks 15–19), added 2026-12-05 from the maintainer's feedback after chunk 3
 - **Calls for later-slice dependencies:**
   - The active hand is fixed at right (D16's starting value). The active-hand control, Alt + double-click for the other hand and the strip's hand buttons arrive in slice 5. `hand.*` and `notes.split` commands stay disabled.
   - Grid value, snap and Preview Note Audio last for the session only. The settings file is slice 5. The grid no longer resets when another arrangement opens.
@@ -604,6 +605,8 @@
 
 ### Task 14: Slice wrap-up
 
+> **Moved (2026-12-05):** Step 1 was done in chunk 4 (commit 59126e3). Steps 2–3 now run at the end of Chunk 5 as Task 19, because the slice ends there.
+
 - [ ] **Step 1: Check the README.** Update the status and features if `README.md` describes them (note editing, undo, preview audio). README changes need approval and go in the Step 2 list.
 - [ ] **Step 2: Collect every new or changed in-app string in this slice** (`ARCHITECTURE_SPEC.md` §9), marking each as from `UI_SPEC.md` or new:
   - the hint
@@ -625,5 +628,155 @@
   - the default-velocity listening note (D3)
 
   CI must pass on Windows, macOS and Linux. The maintainer reviews and merges.
+
+---
+
+## Chunk 5: Note lanes, black-key shade and sticky note length
+
+Added 2026-12-05. After trying chunks 1–3, the maintainer approved three changes (session ledger, 2026-12-04):
+
+1. **Even note lanes.** In the falling view, a white-key note is as wide as its white key, so it spills into the black-key lanes beside it. Instead, the falling view uses 12 even lanes per octave, like the back of a real piano's keys. The on-screen keyboard keeps full-width white key fronts, and its black keys sit on the lanes. The piano roll already uses even rows.
+2. **Darker notes on black keys.** A note on a black key is filled with a slightly darker shade of its hand color. The shade is derived (same hue and saturation, lower lightness), like `hand.*.ink`, so custom colors get one too. It applies in both Editor views, and Showcase uses it later.
+3. **Sticky note length.** New notes take the length of the last note you resized. Picking a grid value resets it to that value. The bottom bar shows the current length. It lasts for the session only.
+
+Not in this chunk: pasting at the clicked pitch. It was only an idea, and the maintainer is undecided.
+
+**Chunk 5 globals** (in addition to the Global Constraints above):
+- **The rule "New notes: … length one grid value (`GRID_TICKS[grid]`), even with snap off" is replaced:** new notes are `newNoteTicks` long (Task 18), which is one grid value until a resize changes it.
+- **Lane geometry, falling view:**
+  - Every pitch gets a lane `laneW = 7 × whiteKeyPx / 12` wide, starting at `(pitch × 7/12 − whitesBelow(low)) × whiteKeyPx`. `whitesBelow(p)` counts the white keys among MIDI 0 … p−1.
+  - White key fronts stay at `whiteIndex × whiteKeyPx`, `whiteKeyPx` wide.
+  - The axis extent stays `whiteKeyCount × whiteKeyPx`, so the keyboard still fills the canvas width.
+- **Shade:** the black-key shade is the hand color at HSL lightness − 0.08, clamped to ≥ 0, with the same hue and saturation. The value is provisional and gets tuned by eye in the chunk report.
+- **Copy:** every new string goes in the chunk report for approval.
+
+**Chunk 5 Review Focus:**
+1. **The edges of the layout.** Each layout leaves thin strips with no lane at its ends (for 88 keys: 0.25 white key left of A0, 0.42 right of C8). `pitchAt` returns null there, and a double-click there places nothing and throws nothing. Pinned in Task 16.
+2. **Neighbouring lanes never overlap.** Every offset maps to exactly one pitch, or to null. A click on the edge between E and F, or B and C, picks the lane it's in. Pinned in Task 16.
+3. **Extreme custom colors.** For black (`#000000`), white (`#ffffff`) and grey (zero saturation), the shade is a valid `#rrggbb` and black stays black. Pinned in Task 17.
+4. **The sticky length after refused, undone or snap-off resizes.** A refused resize leaves `newNoteTicks` unchanged. An undone resize doesn't change it either, because it's session UI state and not part of history. A snap-off resize to 250 ticks makes new notes 250 ticks long, shown as "~ eighth". Pinned in Task 18.
+5. **Opening another arrangement.** It resets `newNoteTicks` to one grid value. Pinned in Task 18.
+
+### Task 15: Spec updates for chunk 5
+
+**Files:**
+- Modify: `UI_SPEC.md`, `ARCHITECTURE_SPEC.md`
+
+- [ ] **Step 1: `UI_SPEC.md`.**
+  - **§3.1 color tokens table:** add a `hand.*.black` row: "Fill of notes on black keys: the hand color at HSL lightness − 0.08, same hue and saturation **(call: derived, so custom colors get a matching shade; tuned by eye)**".
+  - **§6.1 bottom bar line:** add "new-note length" after the Grid selector.
+  - **§6.2 "Double-click empty":** "Place a note at the new-note length, in the active hand".
+  - **§6.3:**
+    - In the snap bullet, "Double-click still places a note one grid value long" becomes "Double-click still places a note at the new-note length".
+    - Add a bullet: "**New-note length:** one grid value to start. Resizing a note makes the new length the length of new notes. Picking a grid value (selector, digit keys, Triplet) resets it to that value. The bottom bar shows it as 'New notes: {length in musical terms}'. It lasts for the session."
+  - **§6.5 small states table:** add a row "Note on a black key | Filled with `hand.*.black` instead of the hand color".
+  - **§6.7 key axis, falling view:** add "Notes fall in 12 even lanes per octave, like the back of a real piano's keys. White key fronts on the keyboard keep their full width, and black keys sit on their lanes (7⁄12 of a white key wide). The same holds in Showcase."
+- [ ] **Step 2: `ARCHITECTURE_SPEC.md`.**
+  - **D7's snap-off bullet:** "Double-click still places a note one grid value long" becomes "Double-click still places a note at the new-note length (`UI_SPEC.md` §6.3)".
+  - **§9 slice 4:** add one line: "Chunk 5 (maintainer feedback): even note lanes in the falling view, darker notes on black keys, and sticky new-note length."
+  - Change nothing else.
+- [ ] **Step 3: Commit** with `docs: spec for even note lanes, black-key shade and sticky note length`.
+
+### Task 16: Even note lanes in the falling view
+
+**Files:**
+- Modify: `src/renderer/src/render/pitch-axis.ts` (+ test), `src/renderer/src/render/keyboard-keys.ts` (+ test), `src/renderer/src/render/canvas2d/draw-notes.ts` (the radius line)
+
+**Interfaces:**
+- Produces:
+  - `PitchAxis.face(pitch: number): { start: number; end: number }`: the on-screen key's extent along the axis.
+    - `keyboardPitchAxis`: white keys → the full white key front; black keys → their lane (the same as `span`).
+    - `uniformPitchAxis`: the same as `span`.
+  - `keyboardPitchAxis(range, whiteKeyPx)` keeps its name and signature. `span` and `pitchAt` follow the lane geometry in the chunk globals, and `pitchAt` returns null in the edge strips.
+- Consumers that change: `planKeyboard` (falling view) uses `face` for key rects. The note radius in `drawNotes` uses `face(REFERENCE_WHITE_KEY)` (UI_SPEC §6.7: radius from the white-key width). Every other `span` user keeps `span` (notes, black-key lane shading, hit-testing, centering).
+
+- [ ] **Step 1: Write the failing tests** in `pitch-axis.test.ts`, for the 88-key range (21–108) with `whiteKeyPx` 12, so `laneW` is 7:
+  - Every pitch's span is 7 wide. `span(21).start` is 3, `span(108).end` is 619, and `extent` is 624.
+  - The spans of consecutive pitches touch (`span(p).end === span(p + 1).start`) and never overlap.
+  - `pitchAt(0)` and `pitchAt(2.9)` are null, `pitchAt(3)` is 21, `pitchAt(619)` is null, and `pitchAt(623.9)` is null.
+  - `pitchAt(span(p).start)` is p for every p in range, and so is `pitchAt(span(p).end − 0.01)`.
+  - `face(60)` (C4, a white key) is 12 wide and starts at the white key's index × 12. `face(61)` equals `span(61)`.
+  - For 61 keys (36–96), `span(36).start` is 0. For 128 keys (0–127), `span(0).start` is 0 and `span(127).end` < `extent`.
+  - `uniformPitchAxis`: `face(p)` equals `span(p)`.
+- [ ] **Step 2:** In `keyboard-keys.test.ts`, the falling view's white key rects are `whiteKeyPx` wide and tile the keyboard without gaps, and black key rects equal their lanes. In the piano roll, the rects are unchanged.
+- [ ] **Step 3: Run them to verify they fail.** Run `pnpm vitest run src/renderer/src/render/pitch-axis.test.ts src/renderer/src/render/keyboard-keys.test.ts`. Expected: FAIL (`face` doesn't exist, and the spans are wrong).
+- [ ] **Step 4: Implement it.** The lanes are uniform with an offset (`p × 7/12 − whitesBelow(low)` white keys), so `span` and `pitchAt` are closed-form. `pitchAt` is `floor(offset / laneW + whitesBelow(low) × 12/7)`, then null if it's outside low–high or the offset is outside the lane.
+- [ ] **Step 5: Run the render tests and the e2e editing spec.** Some e2e coordinates may assume the old white-key widths. Fix them by reading positions through the existing helpers, not by hard-coding new pixels.
+- [ ] **Step 6: Look at it.** Run `pnpm dev`, open both views, and take a screenshot of the falling view for the chunk report.
+- [ ] **Step 7: Commit** with `feat(render): even note lanes in the falling view`.
+
+### Task 17: Darker notes on black keys
+
+**Files:**
+- Modify: `src/renderer/src/render/tokens.ts` (+ test), `src/renderer/src/render/canvas2d/draw-notes.ts` (+ test)
+
+**Interfaces:**
+- Produces:
+  - `deriveBlackKeyShade(hex: string): string` in `tokens.ts`: the hand color at HSL lightness − 0.08, clamped to ≥ 0, same hue and saturation, as `#rrggbb`. Factor the HSL conversion that `deriveInk` already does into two private helpers (`hexToHsl`, `hslToHex`) and use them in both. `deriveInk`'s output must not change.
+  - `Theme.colors` gains `hand.${HandColorKey}.black`, set in `buildTheme` for each hand, including custom colors. `app/theme.ts` already writes every theme color as a CSS variable, so nothing changes there.
+  - `drawNotes`: a note's fill is `hand.{hand}.black` when `isBlackKey(note.pitch)`, else `hand.{hand}`. The same applies to drag previews and ghosts that show a note in its hand color.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `tokens.test.ts`:
+    - `deriveBlackKeyShade('#45d3c4')` has the same hue (±1°) and saturation (±0.01) as `#45d3c4`, and lightness 0.08 lower (±0.005).
+    - `deriveBlackKeyShade('#000000')` is `#000000`.
+    - `deriveBlackKeyShade('#ffffff')` is `#ebebeb`.
+    - A grey (`#7a849f`) gives a valid `#rrggbb`.
+    - `deriveInk` gives the same output as before for the three default hand colors.
+    - `buildTheme({ right: '#ff0000' }).colors['hand.right.black']` equals `deriveBlackKeyShade('#ff0000')`.
+  - `draw-notes.test.ts`: with the recording context, a right-hand note at pitch 61 is filled with `hand.right.black`, and at pitch 60 with `hand.right`.
+- [ ] **Step 2: Run them to verify they fail.**
+- [ ] **Step 3: Implement it.**
+- [ ] **Step 4: Run them to verify they pass,** plus `pnpm typecheck`.
+- [ ] **Step 5: Commit** with `feat(render): darker shade for notes on black keys`.
+
+### Task 18: Sticky new-note length
+
+**Files:**
+- Modify: `src/renderer/src/state/view-store.ts` (+ test), `src/renderer/src/features/editor/gestures.ts` (+ test), `src/renderer/src/features/editor/EditorCanvas.tsx`, `src/renderer/src/render/renderer.ts`, `src/renderer/src/render/canvas2d/draw-notes.ts`, `src/renderer/src/features/editor/BottomBar.tsx`, `tests/e2e/editing.spec.ts`
+- Create: `src/renderer/src/features/editor/NewNoteLength.tsx` (+ `.module.css`)
+
+**Interfaces:**
+- Produces:
+  - `useViewStore`:
+    - new fields `newNoteTicks: number | null` (null = one grid value) and `setNewNoteTicks(ticks: number): void`
+    - a selector helper `newNoteLength(): number` that returns `newNoteTicks ?? GRID_TICKS[grid]`
+    - `setGrid` (any call, even with the current value) and `resetForProject` set `newNoteTicks` to null
+  - `GestureEnv` gains `newNoteTicks: number`. The `place` intent's `durationTicks` is `env.newNoteTicks`, replacing `GRID_TICKS[env.grid]`.
+  - The resize drag intent gains `grabbedId: string`, the note whose edge was grabbed.
+  - `EditorCanvas`: after a **committed, successful** resize, `setNewNoteTicks(<the grabbed note's new durationTicks>)`. Previews, refusals and moves never change it.
+  - `FrameInput` gains `newNoteTicks: number`. `drawInsertion` uses it instead of `GRID_TICKS[frame.grid]`.
+  - `NewNoteLength`: bottom-bar text "New notes: {describeLength(newNoteLength(), measureTicks)}". `measureTicks` is the length of the first measure **(call)**, using the same measure helper as the strip. The tooltip is "Resize a note to change this. Picking a grid value resets it." It sits right after `GridSelector`, subscribes with narrow selectors, and never re-renders per frame.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `view-store.test.ts`:
+    - With the grid on eighth, `newNoteLength()` is 240.
+    - After `setNewNoteTicks(480)`, it's 480.
+    - After `setGrid('quarter')`, it's 480 because the value is reset to null and quarter is 480.
+    - After `setNewNoteTicks(720)` then `setGrid('eighth')`, it's 240.
+    - After `setNewNoteTicks(720)` then `resetForProject(p)`, it's one grid value.
+  - `gestures.test.ts`: a double-click on empty space with `env.newNoteTicks` 720 gives a `place` intent with `durationTicks` 720. A resize drag's intents carry `grabbedId`.
+  - e2e:
+    1. Place an eighth note, then drag its end to a quarter's length. The bottom bar reads "New notes: quarter".
+    2. Double-click an empty spot. The new note is 480 ticks long, read through the same test hook the other specs use.
+    3. Press the digit key for eighth. The bar reads "New notes: eighth".
+    4. Resize a note into an overlap so it's refused. The bar is unchanged.
+- [ ] **Step 2: Run them to verify they fail.**
+- [ ] **Step 3: Implement it.**
+- [ ] **Step 4: Run the full check:** `pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e`.
+- [ ] **Step 5: Commit** with `feat(editor): new notes take the last resized length`.
+
+### Task 19: Slice wrap-up (Task 14 Steps 2–3)
+
+- [ ] **Step 1: Collect every new or changed in-app string in the slice** (`ARCHITECTURE_SPEC.md` §9), marking each as from `UI_SPEC.md` or new. That's the Task 14 Step 2 list, plus "New notes: {length}" and its tooltip, and the README status line.
+- [ ] **Step 2: Update `docs/manual-testing.md`** if chunk 5 adds anything platform-specific. It probably doesn't: lanes and colors are drawing, which CI's e2e covers on all three OSes.
+- [ ] **Step 3: Chunk report and slice summary. STOP.**
+  - **Ask before pushing.** After the push, add a "Chunk 5" section to PR #5.
+  - **The report covers:**
+    - what to try: the falling view's lanes and keyboard, black-key notes in the default and a custom color, and resize-then-place
+    - the screenshot from Task 16
+    - the shade amount, to tune by eye
+    - the full string list
+  - **Ask to mark PR #5 ready for review.** The slice is then complete. CI must pass on Windows, macOS and Linux. The maintainer reviews and merges.
 
 **Slice 4 done:** you can write a short piece in either view, undo mistakes, and hear notes as you place them.
