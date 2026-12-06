@@ -3,7 +3,7 @@ import type { CommandId } from '@shared/shortcuts'
 import type { GridId } from '../../model/grid'
 import type { GlyphName } from '../../render/glyphs'
 
-type Base = 'whole' | 'half' | 'quarter' | 'eighth' | '16th' | '32nd' | '64th'
+export type Base = 'whole' | 'half' | 'quarter' | 'eighth' | '16th' | '32nd' | '64th'
 
 const BASE_FOR_COMMAND: Partial<Record<CommandId, Base>> = {
   'grid.64th': '64th',
@@ -58,7 +58,7 @@ export const baseOf = (grid: GridId): Base =>
 
 export const isTriplet = (grid: GridId): boolean => grid.endsWith('-triplet')
 
-const withTriplet = (base: Base, triplet: boolean): GridId =>
+export const withTriplet = (base: Base, triplet: boolean): GridId =>
   // A whole note has no triplet value.
   triplet && base !== 'whole' ? `${base}-triplet` : base
 

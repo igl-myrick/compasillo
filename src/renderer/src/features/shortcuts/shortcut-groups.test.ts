@@ -10,6 +10,7 @@ describe('groupShortcuts', () => {
     const groups = groupShortcuts('win32', US_LABELS)
     expect(groups.map((g) => g.group)).toEqual([
       'Hands',
+      'Note length',
       'Grid',
       'Editing',
       'Playback',
@@ -17,6 +18,15 @@ describe('groupShortcuts', () => {
       'File',
     ])
     expect(groups[0]?.rows[0]).toEqual({ label: 'Active hand: left', keys: ['E'] })
+  })
+
+  it('puts note length on the digits and the grid on Shift + the digits', () => {
+    const groups = groupShortcuts('win32', US_LABELS)
+    expect(rowsOf(groups, 'Note length')).toContainEqual({
+      label: 'Note length: quarter',
+      keys: ['5'],
+    })
+    expect(rowsOf(groups, 'Grid')).toContainEqual({ label: 'Grid: quarter', keys: ['Shift+5'] })
   })
 
   it('shows every binding for a command', () => {

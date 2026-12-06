@@ -180,6 +180,20 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
       item('notes.split', 'Split by Pitch…'),
       SEPARATOR,
       {
+        label: 'Note Length',
+        submenu: [
+          item('length.64th', '64th', { type: 'radio' }),
+          item('length.32nd', '32nd', { type: 'radio' }),
+          item('length.16th', 'Sixteenth', { type: 'radio' }),
+          item('length.eighth', 'Eighth', { type: 'radio' }),
+          item('length.quarter', 'Quarter', { type: 'radio' }),
+          item('length.half', 'Half', { type: 'radio' }),
+          item('length.whole', 'Whole', { type: 'radio' }),
+          SEPARATOR,
+          item('length.triplet', 'Triplet', { type: 'checkbox' }),
+        ],
+      },
+      {
         label: 'Grid',
         submenu: [
           item('grid.64th', '64th', { type: 'radio' }),

@@ -4,6 +4,7 @@ import { formatBinding, type KeyLabels } from '../../app/keymap'
 
 const GROUP_ORDER: readonly ShortcutGroup[] = [
   'Hands',
+  'Note length',
   'Grid',
   'Editing',
   'Playback',

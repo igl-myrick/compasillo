@@ -142,7 +142,7 @@ export function EditorCanvas(): React.JSX.Element {
         project,
         layout,
         grid: view.grid,
-        newNoteTicks: view.newNoteLength(),
+        newNoteTicks: view.newNoteTicks,
         theme: useThemeStore.getState().theme,
         overlay: overlay(),
         view: viewParams(view, layout),
@@ -164,7 +164,7 @@ export function EditorCanvas(): React.JSX.Element {
         selection: useSelectionStore.getState().selection,
         grid: view.grid,
         gridSetting: view.gridSetting(),
-        newNoteTicks: view.newNoteLength(),
+        newNoteTicks: view.newNoteTicks,
       }
     }
     // Coordinates are relative to the note area's corner, as the controller expects.

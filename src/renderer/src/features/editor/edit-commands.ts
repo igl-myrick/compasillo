@@ -20,6 +20,7 @@ import { useSelectionStore } from '../../state/selection-store'
 import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import { baseOf, gridForCommand, isTriplet } from './grid-choice'
+import { lengthForCommand, lengthGrid } from './length-choice'
 import { arrowDelta } from './nudge'
 import { flashRefusal } from './refusal-flash'
 
@@ -87,6 +88,47 @@ const registerGridCommands = (): Array<() => void> => {
   ]
 }
 
+const LENGTH_BASES = [
+  'length.64th',
+  'length.32nd',
+  'length.16th',
+  'length.eighth',
+  'length.quarter',
+  'length.half',
+  'length.whole',
+] as const
+
+const registerLengthCommands = (): Array<() => void> => {
+  const view = (): ReturnType<typeof useViewStore.getState> => useViewStore.getState()
+  const current = (): ReturnType<typeof lengthGrid> => lengthGrid(view().newNoteTicks)
+  const choose = (id: (typeof LENGTH_BASES)[number] | 'length.triplet') => (): void => {
+    view().setNewNoteTicks(lengthForCommand(id, view().newNoteTicks))
+  }
+  return [
+    ...LENGTH_BASES.map((id) => {
+      const base = lengthGrid(lengthForCommand(id, 0))
+      return registerCommand(id, choose(id), {
+        isEnabled: whenOpen,
+        // A length that is no grid value (a dotted quarter, say) checks nothing.
+        isChecked: () => {
+          const grid = current()
+          return grid !== null && base !== null && baseOf(grid) === baseOf(base)
+        },
+      })
+    }),
+    registerCommand('length.triplet', choose('length.triplet'), {
+      isEnabled: (ctx) => {
+        const grid = current()
+        return whenOpen(ctx) && grid !== null && baseOf(grid) !== 'whole'
+      },
+      isChecked: () => {
+        const grid = current()
+        return grid !== null && isTriplet(grid)
+      },
+    }),
+  ]
+}
+
 export const registerEditCommands = (): (() => void) => {
   const offs = [
     registerCommand('edit.undo', undoEdit, {
@@ -135,6 +177,7 @@ export const registerEditCommands = (): (() => void) => {
     ),
     registerCommand('edit.nudge', nudge(false), { isEnabled: hasSelection }),
     registerCommand('edit.nudgeFar', nudge(true), { isEnabled: hasSelection }),
+    ...registerLengthCommands(),
     ...registerGridCommands(),
     registerCommand(
       'playback.audition',

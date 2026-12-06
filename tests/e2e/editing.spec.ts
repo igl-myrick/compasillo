@@ -165,7 +165,7 @@ test('dragging a note sideways moves it to another key', async () => {
   }
 })
 
-test('arrows nudge the selection, digits and G drive the grid, overlaps are refused', async () => {
+test('arrows nudge the selection, Shift+digits and G drive the grid, overlaps are refused', async () => {
   const app = await electron.launch({ args: [mainEntry] })
   try {
     const page = await app.firstWindow()
@@ -193,9 +193,9 @@ test('arrows nudge the selection, digits and G drive the grid, overlaps are refu
     await page.keyboard.press('ArrowDown')
     await expect(host).toHaveAttribute('data-selection-start', String(first))
 
-    await page.keyboard.press('Digit5')
+    await page.keyboard.press('Shift+Digit5')
     await expect(page.getByRole('button', { name: 'Grid: Quarter', exact: true })).toBeVisible()
-    await page.keyboard.press('ControlOrMeta+Digit3')
+    await page.keyboard.press('ControlOrMeta+Shift+Digit3')
     await expect(
       page.getByRole('button', { name: 'Grid: Quarter triplet', exact: true }),
     ).toBeVisible()
@@ -324,7 +324,7 @@ test('the selection strip shows velocity and length, edits velocity, and says mi
     await place(0.5)
     await expect(host).toHaveAttribute('data-selection-count', '1')
     await expect(velocity).toHaveValue('80')
-    await expect(length).toHaveText('eighth')
+    await expect(length).toHaveText('quarter')
 
     await velocity.fill('100')
     await velocity.press('Enter')
@@ -454,7 +454,7 @@ test('a missing built-in soundfont leaves auditions silent and editing working',
   }
 })
 
-test('new notes take the last resized length until a grid value is picked', async () => {
+test('the digit keys and a resize set the new-note length, and the grid leaves it alone', async () => {
   const app = await electron.launch({ args: [mainEntry] })
   try {
     const { page, host, center } = await openEditor(app, 'Sticky')
@@ -475,26 +475,33 @@ test('new notes take the last resized length until a grid value is picked', asyn
       await page.mouse.up()
     }
 
+    // 1. A quarter to start; the digit 4 makes it an eighth.
+    await expect(bar).toHaveText('New notes: quarter')
+    await page.keyboard.press('Digit4')
     await expect(bar).toHaveText('New notes: eighth')
     await page.mouse.dblclick(center.x, center.y)
     await expect(length).toHaveText('eighth')
     const start = Number(await host.getAttribute('data-selection-start'))
 
-    // 1. Resizing a note to a quarter makes new notes a quarter long.
+    // 2. Resizing a note to a quarter makes new notes a quarter long.
     await dragEnd(start + 240, start + 480)
     await expect(length).toHaveText('quarter')
     await expect(bar).toHaveText('New notes: quarter')
 
-    // 2. A double-click elsewhere places a quarter note.
+    // 3. A double-click elsewhere places a quarter note.
     await page.mouse.dblclick(center.x - 60, center.y)
     await expect(host).toHaveAttribute('data-note-count', '2')
     await expect(length).toHaveText('quarter')
 
-    // 3. Picking a grid value resets it, even the one already chosen.
+    // 4. Picking a grid value leaves it alone; the digit 4 sets it again.
+    await page.keyboard.press('Shift+Digit5')
+    await expect(page.getByRole('button', { name: 'Grid: Quarter', exact: true })).toBeVisible()
+    await expect(bar).toHaveText('New notes: quarter')
+    await page.keyboard.press('Shift+Digit4')
     await page.keyboard.press('Digit4')
     await expect(bar).toHaveText('New notes: eighth')
 
-    // 4. A refused resize leaves it alone: an eighth right after the quarter blocks it.
+    // 5. A refused resize leaves it alone: an eighth right after the quarter blocks it.
     // The selection strip floats above the selected note; clear it so it covers nothing.
     await page.keyboard.press('Escape')
     await expect(host).toHaveAttribute('data-selection-count', '0')

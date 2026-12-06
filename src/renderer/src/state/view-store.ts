@@ -28,10 +28,9 @@ interface ViewStore extends ViewState {
   setGrid(grid: GridId): void
   toggleSnap(): void
   gridSetting(): GridSetting
-  /** Set by a resize; null means one grid value (UI_SPEC §6.3). Session only. */
-  newNoteTicks: number | null
+  /** Set by the note-length keys or a resize, apart from the grid (UI_SPEC §6.3). */
+  newNoteTicks: number
   setNewNoteTicks(ticks: number): void
-  newNoteLength(): number
   canvasSize: Size
   canvasLayout: CanvasLayout | null
   setCanvasSize(size: Size): void
@@ -62,14 +61,12 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
   pitchScrollPx: 0,
   grid: DEFAULT_GRID,
   snap: true,
-  newNoteTicks: null,
+  newNoteTicks: GRID_TICKS.quarter,
   canvasSize: { width: 0, height: 0 },
   canvasLayout: null,
 
   setGrid: (grid) => {
-    // Any pick resets the new-note length, even of the current value: it's the way back
-    // to one grid value after a resize.
-    set({ grid, newNoteTicks: null })
+    set({ grid })
   },
   toggleSnap: () => {
     set({ snap: !get().snap })
@@ -78,7 +75,6 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
   setNewNoteTicks: (newNoteTicks) => {
     set({ newNoteTicks })
   },
-  newNoteLength: () => get().newNoteTicks ?? GRID_TICKS[get().grid],
 
   setCanvasSize: (canvasSize) => {
     const s = get()
@@ -96,8 +92,8 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
       pxPerTick: DEFAULT_PX_PER_TICK,
       scrollTick: 0,
       pitchScrollPx: 0,
-      newNoteTicks: null,
-      // grid and snap are app-wide choices, so they survive opening another project
+      // grid, snap and the new-note length are app-wide choices, so they survive opening
+      // another project
       canvasLayout: layoutFor('falling', get().canvasSize, p),
     })
   },

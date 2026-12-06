@@ -27,8 +27,8 @@ describe('matchRendererKey', () => {
   })
 
   it('matches grid digits by position on AZERTY', () => {
-    expect(matchRendererKey(key({ code: 'Digit1', key: '&' }), 'linux')).toBe('grid.64th')
-    expect(matchRendererKey(key({ code: 'Digit7', key: 'è' }), 'linux')).toBe('grid.whole')
+    expect(matchRendererKey(key({ code: 'Digit1', key: '&' }), 'linux')).toBe('length.64th')
+    expect(matchRendererKey(key({ code: 'Digit7', key: 'è' }), 'linux')).toBe('length.whole')
   })
 
   it('ignores keys held with Ctrl, Cmd or Alt', () => {
@@ -62,20 +62,31 @@ describe('matchRendererKey', () => {
   })
 })
 
+describe('Grid keys (Shift + the physical digit keys)', () => {
+  it('match by position, whatever the layout types', () => {
+    expect(matchRendererKey(key({ code: 'Digit1', key: '1', shiftKey: true }), 'linux')).toBe(
+      'grid.64th',
+    )
+    expect(matchRendererKey(key({ code: 'Digit5', key: '5', shiftKey: true }), 'win32')).toBe(
+      'grid.quarter',
+    )
+    const azerty3 = { code: 'Digit3', key: '3', shiftKey: true }
+    expect(matchRendererKey(key({ ...azerty3, ctrlKey: true }), 'win32')).toBe('grid.triplet')
+    expect(matchRendererKey(key({ ...azerty3, metaKey: true }), 'darwin')).toBe('grid.triplet')
+  })
+})
+
 describe('Triplet (Ctrl/Cmd + the physical 3 key)', () => {
   it('matches by position, whatever the layout types', () => {
     const azerty = { code: 'Digit3', key: '"' }
-    expect(matchRendererKey(key({ ...azerty, ctrlKey: true }), 'win32')).toBe('grid.triplet')
-    expect(matchRendererKey(key({ ...azerty, ctrlKey: true }), 'linux')).toBe('grid.triplet')
-    expect(matchRendererKey(key({ ...azerty, metaKey: true }), 'darwin')).toBe('grid.triplet')
+    expect(matchRendererKey(key({ ...azerty, ctrlKey: true }), 'win32')).toBe('length.triplet')
+    expect(matchRendererKey(key({ ...azerty, ctrlKey: true }), 'linux')).toBe('length.triplet')
+    expect(matchRendererKey(key({ ...azerty, metaKey: true }), 'darwin')).toBe('length.triplet')
   })
 
   it('leaves other chords and a plain 3 alone', () => {
-    expect(matchRendererKey(key({ code: 'Digit3', key: '3' }), 'win32')).toBe('grid.16th')
+    expect(matchRendererKey(key({ code: 'Digit3', key: '3' }), 'win32')).toBe('length.16th')
     expect(matchRendererKey(key({ code: 'Digit3', key: '3', ctrlKey: true }), 'darwin')).toBeNull()
-    expect(
-      matchRendererKey(key({ code: 'Digit3', key: '3', ctrlKey: true, shiftKey: true }), 'win32'),
-    ).toBeNull()
     expect(matchRendererKey(key({ code: 'Digit4', key: '4', ctrlKey: true }), 'win32')).toBeNull()
   })
 })
