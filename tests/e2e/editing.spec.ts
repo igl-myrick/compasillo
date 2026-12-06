@@ -500,8 +500,16 @@ test('new notes take the last resized length until a grid value is picked', asyn
     await expect(host).toHaveAttribute('data-selection-count', '0')
     await page.mouse.dblclick(center.x, yAt(start + 600))
     await expect(host).toHaveAttribute('data-note-count', '3')
-    await dragEnd(start + 480, start + 720)
+    // Grab note 1's end at the seam with note 3, and check the refusal really shows.
+    await page.mouse.move(center.x, yAt(start + 480) + 2)
+    await page.mouse.down()
+    await page.mouse.move(center.x, yAt(start + 720) - 2, { steps: 8 })
+    await expect(page.getByText(/Would overlap another/)).toBeVisible()
+    await page.mouse.up()
     await expect(host).toHaveAttribute('data-note-count', '3')
+    // Note 1 was the one grabbed, and it kept its place and length.
+    await expect(host).toHaveAttribute('data-selection-start', String(start))
+    await expect(length).toHaveText('quarter')
     await expect(bar).toHaveText('New notes: eighth')
   } finally {
     await app.close()
