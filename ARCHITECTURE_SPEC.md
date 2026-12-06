@@ -134,7 +134,7 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
 
   - Whole-note triplets (1280) and duplets in compound meters are left out **(call)**: they're rare, and no grid covers them.
   - Default: eighth **(call)**, in simple and compound meters alike, within the "eighth or sixteenth" range the maintainer named.
-  - **Snap off** (replaces "no grid", per `UI_SPEC.md` §6.3): the grid is still drawn, but placing, moving and resizing land on the exact tick. Resized ends are free too. Double-click still places a note one grid value long. In code, the snapping input is `'none'` when snap is off.
+  - **Snap off** (replaces "no grid", per `UI_SPEC.md` §6.3): the grid is still drawn, but placing, moving and resizing land on the exact tick. Resized ends are free too. Double-click still places a note at the new-note length (`UI_SPEC.md` §6.3). In code, the snapping input is `'none'` when snap is off.
   - The grid is UI state, remembered app-wide, not saved in the project **(call)**: it's a working preference, not part of the music.
   - Septuplets, 9-tuplets and similar don't land on whole ticks at 480 PPQ. They are rounded to the nearest tick (about 1 ms error, inaudible). They are not grid values in the MVP; no grid covers them.
 
@@ -499,6 +499,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - Cut, copy and paste (D23), duplicate. In-app clipboard.
 - Grid selector and a snap toggle. Undo/redo. Central shortcut table that the menus read from.
 - `AudioEngine` with the spessasynth implementation, the bundled soundfont, auditioning on place and select. The YDP Grand Piano file is bundled as SF3, converted with sf3convert (see `THIRD_PARTY_NOTICES.md`), with its license in `resources/soundfonts/` before this slice. Then the open item on soundfont key range in §7 is resolved.
+- Chunk 5 (maintainer feedback): even note lanes in the falling view, darker notes on black keys, and sticky new-note length.
 - **Smoke test:** create notes.
 - **Done:** you can write a short piece in either view, undo mistakes, and hear notes as you place them.
 

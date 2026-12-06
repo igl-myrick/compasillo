@@ -74,6 +74,7 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `hand.left` | `#f4a259` | Left-hand notes (default; per-project override) |
 | `hand.unassigned` | `#7a849f` | Unassigned notes (default; per-project override) |
 | `hand.*.ink` | derived | Text and side bars on a note: the hand color darkened to about 22% lightness, same hue (defaults: right `#0a3a35`, left `#4a2606`) **(call: derived, so custom colors get matching ink)** |
+| `hand.*.black` | derived | Fill of notes on black keys: the hand color at HSL lightness − 0.08, same hue and saturation **(call: derived, so custom colors get a matching shade; tuned by eye)** |
 | `grid.downbeat` | `rgba(200,210,255,.22)` | Downbeat lines |
 | `grid.downbeatChanged` | `rgba(200,210,255,.32)` | Downbeat lines that carry a change label |
 | `grid.beat` | `rgba(160,180,255,.07)` | Beat and subdivision lines; also Showcase guide lines |
@@ -192,7 +193,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 ```
 
 - **Top bar (slim):** ‹ Start, title with an unsaved dot, Falling | Roll switch, Showcase button.
-- **Bottom bar, next to the keyboard:** transport (back to start, play/pause), position readout (measure · beat · subdivision), current tempo, Grid selector with the snap button, active hand L | R, undo/redo, zoom.
+- **Bottom bar, next to the keyboard:** transport (back to start, play/pause), position readout (measure · beat · subdivision), current tempo, Grid selector with the snap button, new-note length, active hand L | R, undo/redo, zoom.
 - **Right icon rail (40px):** Project, Look, Shortcuts. Each opens a **drawer that slides over the canvas** (about 330px). Clicking the icon again or Esc closes it. Only one drawer at a time.
 - **Selection strip:** floats just above (falling) or beside (roll) the selection, without covering it: velocity, hand L | R | –, Split…. It hides while dragging.
 - In piano roll the keyboard is on the left and the bars are the same.
@@ -201,7 +202,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 
 | Gesture | Result |
 |---|---|
-| Double-click empty | Place a note one grid value long, in the active hand |
+| Double-click empty | Place a note at the new-note length, in the active hand |
 | Alt + double-click empty (Option on macOS) | Place it in the other hand |
 | Click empty | Set the insertion point (snapped), clear the selection |
 | Drag on empty | Box select (Shift + drag adds) |
@@ -218,7 +219,8 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 
 - **The grid is always drawn**, following the meter and beat groups. The Grid selector sets its value: the 13 grid values of D7 (whole, half, quarter, eighth, sixteenth, 32nd, 64th, and the triplet of each except whole). There is no "no grid": D7's "no grid" becomes "snap off" (below); in the slice 2 code that is `GridSetting = 'none'`, with the last `GridId` still drawn and used for new-note length.
 - When zoomed out so far that lines at the grid value would be closer than about 6px, the finer lines fade out. Beat and downbeat lines always stay.
-- **Snap** is a separate toggle, on by default. With snap on, placing, moving and resizing land on grid lines (a moved note's start snaps to a line). With snap off, starts and resized ends land on the exact tick and the grid stays as a guide **(call: resize is free too, unlike D7's "no grid" duration snapping, since the maintainer wants notes placeable off the grid)**. Double-click still places a note one grid value long.
+- **Snap** is a separate toggle, on by default. With snap on, placing, moving and resizing land on grid lines (a moved note's start snaps to a line). With snap off, starts and resized ends land on the exact tick and the grid stays as a guide **(call: resize is free too, unlike D7's "no grid" duration snapping, since the maintainer wants notes placeable off the grid)**. Double-click still places a note at the new-note length.
+- **New-note length:** one grid value to start. Resizing a note makes the new length the length of new notes. Picking a grid value (selector, digit keys, Triplet) resets it to that value. The bottom bar shows it as 'New notes: {length in musical terms}'. It lasts for the session.
 - Arrow keys move by one grid value whether snap is on or off.
 - The grid value and snap state are saved as the D21 grid preference.
 - The Grid selector shows a vector note symbol plus the name ("♪ Eighth", "♪³ Eighth triplet").
@@ -248,6 +250,7 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Playhead | Solid white 1.5px line across the grid with a small cap at the left end (top in roll). Dragging the cap seeks |
 | **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color and gets a 2px `danger` outline. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |
+| Note on a black key | Filled with `hand.*.black` instead of the hand color |
 
 **Refused edits without a drag (call):** paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash a 2px `danger` outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for keyboard edits.
 
@@ -266,7 +269,7 @@ During playback the view follows the playhead when View › Follow Playhead is o
 ### 6.7 Zoom and scroll
 
 - **Time axis:** zoom with the bottom-bar − / + buttons, Ctrl+= / Ctrl+−, or Ctrl + mouse wheel (centered on the pointer). Scroll with the wheel (falling view) or Shift + wheel / horizontal wheel (piano roll). **Zoom to Fit** (Ctrl+0) fits the whole arrangement's length.
-- **Key axis, falling view:** always fits every key of the layout to the canvas width, like Showcase. No key-axis zoom or scroll.
+- **Key axis, falling view:** always fits every key of the layout to the canvas width, like Showcase. No key-axis zoom or scroll. Notes fall in 12 even lanes per octave, like the back of a real piano's keys. White key fronts on the keyboard keep their full width, and black keys sit on their lanes (7⁄12 of a white key wide). The same holds in Showcase.
 - **Key axis, piano roll:** a fixed comfortable key height **(call: about 14px at 100% UI scale)**, scrolling vertically with the wheel. On open, it centers on the arrangement's pitch range (middle C when empty). If the whole layout fits at that height, there's no scrolling.
 - **Showcase:** always fits every key to the window width.
 - Note radius and note-name size come from the white-key width (falling view, Showcase) or key height (piano roll).
