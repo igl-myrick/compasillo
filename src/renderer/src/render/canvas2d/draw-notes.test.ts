@@ -73,6 +73,19 @@ describe('drawNotes', () => {
     expect(out[0]?.color).toBe(colors['hand.right'])
   })
 
+  it('fills a note on a black key with the darker shade of its hand color', () => {
+    const colors = buildTheme().colors
+    const out = fills(
+      draw(
+        frameFor(
+          'falling',
+          withNotes([note({ id: 'a', pitch: 61 }), note({ id: 'b', pitch: 60, startTick: 960 })]),
+        ),
+      ),
+    )
+    expect(out.map((f) => f.color)).toEqual([colors['hand.right'], colors['hand.right.black']])
+  })
+
   it('draws black-key notes after white-key notes', () => {
     const colors = buildTheme().colors
     const project = withNotes([
@@ -80,7 +93,7 @@ describe('drawNotes', () => {
       note({ id: 'white', pitch: 60, hand: 'right' }),
     ])
     const out = fills(draw(frameFor('roll', project)))
-    expect(out.map((f) => f.color)).toEqual([colors['hand.right'], colors['hand.left']])
+    expect(out.map((f) => f.color)).toEqual([colors['hand.right'], colors['hand.left.black']])
   })
 
   it('outlines only selected notes with a 2px white stroke', () => {

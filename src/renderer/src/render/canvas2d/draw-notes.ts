@@ -63,7 +63,8 @@ const drawNote = (
 ): void => {
   const { colors } = frame.theme
   const r = noteRect(frame.view, note)
-  ctx.fillStyle = colors[`hand.${note.hand ?? 'unassigned'}`]
+  const hand = note.hand ?? 'unassigned'
+  ctx.fillStyle = isBlackKey(note.pitch) ? colors[`hand.${hand}.black`] : colors[`hand.${hand}`]
   ctx.beginPath()
   ctx.roundRect(r.x, r.y, r.width, r.height, radius)
   ctx.fill()
