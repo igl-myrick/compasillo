@@ -1,0 +1,269 @@
+// Turns pointer events into editing intents. Everything is in note-area screen
+// coordinates and goes through the shared transform, so nothing here knows which
+// axis is time. The controller keeps only its own drag state; the caller applies
+// the intents and supplies the current view, project and selection on every call.
+import { GRID_TICKS, type GridId, type GridSetting } from '../../model/grid'
+import type { Project } from '../../model/types'
+import { endEdgeAt, noteAt, notesInRect } from '../../render/hit-test'
+import { gridCellStart, snapStartTick } from '../../render/snapping'
+import { musicAt, type Rect, type ViewParams } from '../../render/transform'
+
+export type PointerInput = {
+  x: number
+  y: number
+  shift: boolean
+  alt: boolean
+  /** Only the primary button (0) starts gestures. */
+  button: number
+  time: number
+}
+
+export type GestureEnv = {
+  view: ViewParams
+  project: Project
+  selection: readonly string[]
+  grid: GridId
+  gridSetting: GridSetting
+  /** How long a placed note is (UI_SPEC §6.3). */
+  newNoteTicks: number
+}
+
+export type Intent =
+  | { kind: 'none' }
+  | { kind: 'place'; tick: number; pitch: number; durationTicks: number }
+  | { kind: 'select'; ids: readonly string[]; audition: readonly string[] }
+  | { kind: 'insertion'; tick: number; pitch: number }
+  /** `ids` are the notes the rect touches; the caller unions them with the selection at drag start when additive. */
+  | { kind: 'box'; rect: Rect; ids: readonly string[]; additive: boolean; done: boolean }
+  /** The caller previews with the command on every intent and commits on `done`. */
+  | {
+      kind: 'drag'
+      op: 'move'
+      ids: readonly string[]
+      deltaTick: number
+      deltaPitch: number
+      done: boolean
+    }
+  /** `grabbedId` is the note whose end was grabbed: its new length sets the new-note length. */
+  | {
+      kind: 'drag'
+      op: 'resize'
+      ids: readonly string[]
+      grabbedId: string
+      deltaTick: number
+      done: boolean
+    }
+
+export interface GestureController {
+  down(p: PointerInput, env: GestureEnv): Intent
+  move(p: PointerInput, env: GestureEnv): Intent
+  up(p: PointerInput, env: GestureEnv): Intent
+  doubleClick(p: PointerInput, env: GestureEnv): Intent
+  hover(p: PointerInput, env: GestureEnv): string | null
+  /** Drops any gesture in progress without emitting anything (pointercancel). */
+  cancel(): void
+}
+
+export const DRAG_THRESHOLD_PX = 4
+
+const NONE: Intent = { kind: 'none' }
+
+type State =
+  | { mode: 'idle' }
+  | { mode: 'empty'; x: number; y: number; shift: boolean }
+  // Down on a note body or its end edge. An already-selected note keeps the whole
+  // selection until we know it's a click; `ids` is what a drag would act on.
+  | {
+      mode: 'note'
+      op: 'move' | 'resize'
+      id: string
+      ids: readonly string[]
+      wasSelected: boolean
+      x: number
+      y: number
+      dragged: boolean
+      grabbedStart: number
+      grabbedEnd: number
+      downTick: number
+      downPitch: number | null
+      lastDeltaPitch: number
+      /** Snap for this whole drag: Alt at down flips it. */
+      snap: GridSetting
+    }
+  | { mode: 'box'; x: number; y: number; shift: boolean }
+
+const IDLE: State = { mode: 'idle' }
+
+const inNoteArea = (view: ViewParams, x: number, y: number): boolean =>
+  x >= 0 && y >= 0 && x < view.viewport.width && y < view.viewport.height
+
+const allNotes = (project: Project) => project.tracks.flatMap((t) => t.notes)
+
+const boxIntent = (
+  s: { x: number; y: number; shift: boolean },
+  p: PointerInput,
+  env: GestureEnv,
+  done: boolean,
+): Intent => {
+  const rect: Rect = { x: s.x, y: s.y, width: p.x - s.x, height: p.y - s.y }
+  return {
+    kind: 'box',
+    rect,
+    ids: notesInRect(env.view, allNotes(env.project), rect),
+    additive: s.shift,
+    done,
+  }
+}
+
+const dragIntent = (
+  s: Extract<State, { mode: 'note' }>,
+  p: PointerInput,
+  env: GestureEnv,
+  done: boolean,
+): Intent => {
+  const rawDelta = musicAt(env.view, p.x, p.y).tick - s.downTick
+  const meters = env.project.meterChanges
+  if (s.op === 'resize') {
+    const minLength = s.snap === 'none' ? 1 : GRID_TICKS[env.grid]
+    const end = Math.max(
+      snapStartTick(meters, s.grabbedEnd + rawDelta, s.snap),
+      s.grabbedStart + minLength,
+    )
+    return {
+      kind: 'drag',
+      op: 'resize',
+      ids: s.ids,
+      grabbedId: s.id,
+      deltaTick: end - s.grabbedEnd,
+      done,
+    }
+  }
+  const { pitch } = musicAt(env.view, p.x, p.y)
+  if (pitch !== null && s.downPitch !== null) s.lastDeltaPitch = pitch - s.downPitch
+  const target = s.grabbedStart + rawDelta
+  // snapStartTick clamps at 0, which would hide a move before the start from the
+  // command that has to refuse it, so a negative target keeps its raw delta. A target
+  // less than half a step before the start is just a rounding to tick 0, though.
+  const step = s.snap === 'none' ? 0 : GRID_TICKS[s.snap]
+  const deltaTick =
+    target < 0 && target <= -step / 2
+      ? Math.round(rawDelta)
+      : snapStartTick(meters, target, s.snap) - s.grabbedStart
+  return { kind: 'drag', op: 'move', ids: s.ids, deltaTick, deltaPitch: s.lastDeltaPitch, done }
+}
+
+export const createGestureController = (): GestureController => {
+  let state: State = IDLE
+
+  const noteUnder = (p: PointerInput, env: GestureEnv): string | null =>
+    inNoteArea(env.view, p.x, p.y) ? noteAt(env.view, allNotes(env.project), p.x, p.y) : null
+
+  return {
+    down(p, env) {
+      state = IDLE
+      if (p.button !== 0 || !inNoteArea(env.view, p.x, p.y)) return NONE
+      const edgeId = p.shift ? null : endEdgeAt(env.view, allNotes(env.project), p.x, p.y)
+      const id = edgeId ?? noteUnder(p, env)
+      const selected = id !== null && env.selection.includes(id)
+      if (id !== null) {
+        if (p.shift) {
+          const ids = selected ? env.selection.filter((s) => s !== id) : [...env.selection, id]
+          return { kind: 'select', ids, audition: selected ? [] : [id] }
+        }
+        const note = allNotes(env.project).find((n) => n.id === id)
+        if (!note) return NONE
+        const at = musicAt(env.view, p.x, p.y)
+        state = {
+          mode: 'note',
+          op: edgeId !== null ? 'resize' : 'move',
+          id,
+          ids: selected ? env.selection : [id],
+          wasSelected: selected,
+          x: p.x,
+          y: p.y,
+          dragged: false,
+          grabbedStart: note.startTick,
+          grabbedEnd: note.startTick + note.durationTicks,
+          downTick: at.tick,
+          downPitch: at.pitch,
+          lastDeltaPitch: 0,
+          snap: p.alt ? (env.gridSetting === 'none' ? env.grid : 'none') : env.gridSetting,
+        }
+        return selected ? NONE : { kind: 'select', ids: [id], audition: [id] }
+      }
+      // Off the keys there is nothing to point at, so no gesture starts.
+      if (musicAt(env.view, p.x, p.y).pitch === null) return NONE
+      state = { mode: 'empty', x: p.x, y: p.y, shift: p.shift }
+      return NONE
+    },
+
+    move(p, env) {
+      if (state.mode === 'empty') {
+        if (Math.hypot(p.x - state.x, p.y - state.y) <= DRAG_THRESHOLD_PX) return NONE
+        state = { mode: 'box', x: state.x, y: state.y, shift: state.shift }
+      }
+      if (state.mode === 'note') {
+        if (!state.dragged) {
+          state.dragged = Math.hypot(p.x - state.x, p.y - state.y) > DRAG_THRESHOLD_PX
+        }
+        return state.dragged ? dragIntent(state, p, env, false) : NONE
+      }
+      return state.mode === 'box' ? boxIntent(state, p, env, false) : NONE
+    },
+
+    up(p, env) {
+      const s = state
+      state = IDLE
+      if (s.mode === 'box') return boxIntent(s, p, env, true)
+      if (s.mode === 'note') {
+        const dragged = s.dragged || Math.hypot(p.x - s.x, p.y - s.y) > DRAG_THRESHOLD_PX
+        if (dragged) return dragIntent(s, p, env, true)
+        // A click on an unselected note already selected it at down.
+        return s.wasSelected ? { kind: 'select', ids: [s.id], audition: [] } : NONE
+      }
+      if (s.mode === 'empty') {
+        // Insertion goes where the press landed, not where a few pixels of jitter ended.
+        const { tick, pitch } = musicAt(env.view, s.x, s.y)
+        if (pitch === null) return NONE
+        return {
+          kind: 'insertion',
+          tick: gridCellStart(env.project.meterChanges, tick, env.gridSetting),
+          pitch,
+        }
+      }
+      return NONE
+    },
+
+    doubleClick(p, env) {
+      state = IDLE
+      if (p.button !== 0) return NONE
+      // The edge zone reaches past the note, so it is checked before the note-area test.
+      if (endEdgeAt(env.view, allNotes(env.project), p.x, p.y) !== null) return NONE
+      if (!inNoteArea(env.view, p.x, p.y)) return NONE
+      const id = noteUnder(p, env)
+      if (id !== null) {
+        return {
+          kind: 'select',
+          ids: [id],
+          audition: env.selection.length === 1 && env.selection[0] === id ? [] : [id],
+        }
+      }
+      const { tick, pitch } = musicAt(env.view, p.x, p.y)
+      if (pitch === null) return NONE
+      return {
+        kind: 'place',
+        tick: gridCellStart(env.project.meterChanges, tick, env.gridSetting),
+        pitch,
+        durationTicks: env.newNoteTicks,
+      }
+    },
+
+    hover(p, env) {
+      return noteUnder(p, env)
+    },
+
+    cancel() {
+      state = IDLE
+    },
+  }
+}

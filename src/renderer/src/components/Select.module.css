@@ -67,3 +67,8 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+.above {
+  top: auto;
+  bottom: calc(100% + 4px);
+}

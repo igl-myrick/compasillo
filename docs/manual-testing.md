@@ -1,0 +1,52 @@
+# Manual testing on macOS and Linux
+
+CI runs the unit and end-to-end tests on Windows, macOS and Linux, but some things can only be checked by a person at a real machine: real key presses that go through the native menus, desktop-environment quirks, trackpads, displays and audio. This list collects every item a slice flagged for hand testing. Tick an item when it has been checked, and note the OS version, desktop (for Linux) and keyboard layout.
+
+Build from the branch or pull request named on the item (`pnpm install`, then `pnpm dev`, or `pnpm package` for an installer).
+
+## macOS
+
+No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notarized, so the first launch needs right-click → Open.
+
+### Slice 3: UI fundamentals (PR #4, merged)
+- [ ] Menus: the app menu, the Window menu, Cmd shortcuts in the menus, and Ctrl+Cmd+F for full screen.
+- [ ] Typing in a text field (Space, E, 3) types the character and doesn't trigger a shortcut.
+- [ ] Trackpad pinch and Cmd+scroll zoom the arrangement, not the whole page.
+- [ ] Moving the window between a Retina and a non-Retina display keeps notes and text crisp.
+- [ ] Shortcut labels on a non-US keyboard layout show that keyboard's characters.
+
+### Slice 4: Editing (PR #5)
+- [ ] Cmd+Z, Cmd+Shift+Z and Cmd+A pressed as keys undo, redo and select all notes. (CI clicks the menu items instead of pressing the keys.)
+- [ ] Cmd+C, Cmd+X, Cmd+V and Cmd+D pressed as keys copy, cut, paste and duplicate notes. Inside a text field they act on the text instead.
+- [ ] Cmd+3 toggles triplet grid values exactly once per press (it shouldn't also fire a second time through the menu).
+- [ ] Option-drag on a note flips snapping for that drag.
+- [ ] The selection strip sits next to the selected notes without covering them, in both views.
+- [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on.
+- [ ] Audio in the packaged app (`pnpm package`, then open the DMG's app): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the app bundle.
+
+## Linux
+
+Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (GNOME, KDE, …), and note which.
+
+### Slice 3: UI fundamentals (PR #4, merged)
+- [ ] Typing in a text field (Space, E, 3) types the character and doesn't trigger a shortcut.
+- [ ] Touchpad pinch and Ctrl+scroll zoom the arrangement, not the whole page.
+- [ ] Moving the window between displays with different scaling keeps notes and text crisp.
+- [ ] Shortcut labels on a non-US keyboard layout show that keyboard's characters.
+
+### Slice 4: Editing (PR #5)
+- [ ] Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y and Ctrl+A undo, redo and select all notes.
+- [ ] Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and duplicate notes, each exactly once per press. Inside a text field they act on the text instead.
+- [ ] Alt-drag on a note flips snapping for that drag. Many desktops use Alt-drag to move windows; note whether yours does, and whether the app still gets the drag.
+- [ ] The selection strip sits next to the selected notes without covering them, in both views.
+- [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on. Note the sound system (PipeWire, PulseAudio).
+- [ ] Audio in the packaged app (AppImage, .deb and .rpm from `pnpm package`): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the packaged app.
+
+## Any OS: other keyboard layouts
+
+- [ ] Ctrl+3 (Cmd+3 on macOS) toggles triplets on an AZERTY keyboard, where the key in that position types `"`.
+- [ ] Ctrl+Z, Ctrl+Y and Ctrl+A work with a Cyrillic layout active.
+
+## Done
+
+- Windows: Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D (slice 4), checked by the maintainer on 2026-12-04.

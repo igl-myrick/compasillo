@@ -79,6 +79,16 @@ describe('buildMenuTemplate', () => {
       accelerator: 'Space',
       registerAccelerator: false,
     })
+    expect(find(t, 'length.triplet')).toMatchObject({
+      accelerator: 'CmdOrCtrl+3',
+      registerAccelerator: false,
+    })
+    expect(find(t, 'grid.triplet')).toMatchObject({
+      accelerator: 'CmdOrCtrl+Shift+3',
+      registerAccelerator: false,
+    })
+    expect(find(t, 'length.quarter').accelerator).toBe('5')
+    expect(find(t, 'grid.quarter').accelerator).toBe('Shift+5')
     const undo = find(t, 'edit.undo')
     expect(undo.accelerator).toBe('CmdOrCtrl+Z')
     expect(undo.registerAccelerator).not.toBe(false)

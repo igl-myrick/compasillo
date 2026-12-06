@@ -6,7 +6,7 @@ Existing piano trainers can only play MIDI files made somewhere else, and most M
 
 _Compasillo_ (com-pa-SEE-yo) is Spanish for common time, 4/4.
 
-> **Status:** early development. The app doesn't do anything useful yet.
+> **Status:** early development. You can place, move, resize and delete notes in either view, undo mistakes, and hear notes as you place them. Saving and opening projects aren't there yet.
 
 ## Planned for the first version
 

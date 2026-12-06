@@ -2,6 +2,7 @@
 // API, so a WebGL implementation can replace Canvas 2D later.
 import type { GridId } from '../model/grid'
 import type { Project } from '../model/types'
+import type { EditorOverlay } from './overlay'
 import type { Theme } from './tokens'
 import type { ViewParams } from './transform'
 import type { CanvasLayout } from './viewport'
@@ -11,7 +12,10 @@ export type FrameInput = {
   view: ViewParams
   layout: CanvasLayout
   grid: GridId
+  /** How long a double-click's note would be; the insertion cell shows it. */
+  newNoteTicks: number
   theme: Theme
+  overlay: EditorOverlay
 }
 
 export interface Renderer {
@@ -36,6 +40,10 @@ export type DrawContext = Pick<
   | 'save'
   | 'restore'
   | 'rect'
+  | 'roundRect'
+  | 'fill'
+  | 'strokeRect'
+  | 'setLineDash'
   | 'clip'
   | 'translate'
   | 'fillStyle'

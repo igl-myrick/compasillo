@@ -18,6 +18,13 @@ export interface MenuState {
 /** Request/response channels (`invoke`/`handle`). */
 export interface IpcChannels {
   'app:get-info': { request: undefined; response: AppInfo }
+  /** The path is decided in main; the renderer never sends one. */
+  'audio:read-soundfont': {
+    request: undefined
+    response:
+      | { ok: true; bytes: ArrayBuffer; name: string }
+      | { ok: false; reason: 'missing' | 'unreadable' }
+  }
 }
 
 /**
@@ -37,6 +44,7 @@ export interface IpcEvents {
 
 export const IPC_CHANNELS = {
   appGetInfo: 'app:get-info',
+  audioReadSoundfont: 'audio:read-soundfont',
   menuCommand: 'menu:command',
   menuSetState: 'menu:set-state',
   menuSetTextFocus: 'menu:set-text-focus',
@@ -46,6 +54,7 @@ export const IPC_CHANNELS = {
 /** The API the preload script exposes to the renderer as `window.api`. */
 export interface PreloadApi {
   getAppInfo(): Promise<IpcChannels['app:get-info']['response']>
+  readSoundfont(): Promise<IpcChannels['audio:read-soundfont']['response']>
   /** Returns a function that stops listening. */
   onMenuCommand(cb: (id: CommandId) => void): () => void
   setMenuState(state: MenuState): void

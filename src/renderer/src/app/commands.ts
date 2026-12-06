@@ -5,6 +5,9 @@ import { COMMAND_IDS, type CommandId } from '@shared/shortcuts'
 
 export type CommandContext = { hasArrangement: boolean; dialogOpen: boolean }
 
+/** What a key press hands to its command; menus and buttons pass nothing. */
+export type CommandPayload = { key?: string }
+
 export interface CommandOptions {
   isEnabled?: (ctx: CommandContext) => boolean
   /** For checkbox and radio menu items. */
@@ -12,14 +15,18 @@ export interface CommandOptions {
 }
 
 interface Registered extends CommandOptions {
-  handler: () => void
+  handler: (payload?: CommandPayload) => void
 }
 
 // Function properties, not methods, so they can be passed around unbound.
 export interface CommandRegistry {
   /** Returns a function that unregisters this handler. */
-  register: (id: CommandId, handler: () => void, options?: CommandOptions) => () => void
-  run: (id: CommandId) => void
+  register: (
+    id: CommandId,
+    handler: (payload?: CommandPayload) => void,
+    options?: CommandOptions,
+  ) => () => void
+  run: (id: CommandId, payload?: CommandPayload) => void
   isEnabled: (id: CommandId) => boolean
   menuState: () => MenuState
 }
@@ -41,8 +48,8 @@ export const createCommandRegistry = (getContext: () => CommandContext): Command
         if (commands.get(id) === entry) commands.delete(id)
       }
     },
-    run: (id) => {
-      if (enabledIn(id, getContext())) commands.get(id)?.handler()
+    run: (id, payload) => {
+      if (enabledIn(id, getContext())) commands.get(id)?.handler(payload)
     },
     isEnabled: (id) => {
       return enabledIn(id, getContext())

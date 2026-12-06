@@ -51,3 +51,6 @@ export const HEX_COLOR = /^#[0-9a-f]{6}$/
  * export never has to split a gap. About 77 hours at 120 BPM.
  */
 export const MAX_TICK = 2 ** 28 - 1
+
+/** The bundled default soundfont, in `resources/soundfonts/`. Read by main only. */
+export const DEFAULT_SOUNDFONT_FILE = 'YDP-GrandPiano-20160804.sf3'

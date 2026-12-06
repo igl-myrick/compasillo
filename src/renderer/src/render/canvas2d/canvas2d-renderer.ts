@@ -1,5 +1,6 @@
 // Canvas 2D implementation of the Renderer. Everything it needs arrives in the
 // FrameInput; it never reads CSS or the DOM, so it runs against a recording context.
+import { drawNotes } from './draw-notes'
 import { planGridLines, type GridLine } from '../grid-lines'
 import { planKeyboard } from '../keyboard-keys'
 import { isBlackKey } from '../pitch-axis'
@@ -195,6 +196,7 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
       drawBlackKeyLanes(ctx, frame, size)
       const downbeats = drawGrid(ctx, frame, size, dpr)
       drawMeasureNumbers(ctx, frame, size, downbeats)
+      drawNotes(ctx, frame)
       ctx.restore()
 
       drawKeyboard(ctx, frame)

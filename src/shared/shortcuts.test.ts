@@ -5,7 +5,7 @@ const PLATFORMS: Platform[] = ['darwin', 'win32', 'linux']
 
 const keyOf = (b: Binding): string =>
   b.kind === 'position'
-    ? `position:${b.code}:${String(b.shift ?? false)}`
+    ? `position:${b.code}:${String(b.shift ?? false)}:${String(b.mod ?? false)}`
     : b.kind === 'key'
       ? `key:${b.key}`
       : `letter:${b.key}:${String(b.mod ?? false)}:${String(b.shift ?? false)}:${String(b.macCtrl ?? false)}`

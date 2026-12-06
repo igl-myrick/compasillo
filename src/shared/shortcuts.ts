@@ -33,6 +33,14 @@ export const COMMAND_IDS = [
   'hand.set.flip',
   'hand.set.unassigned',
   'notes.split',
+  'length.64th',
+  'length.32nd',
+  'length.16th',
+  'length.eighth',
+  'length.quarter',
+  'length.half',
+  'length.whole',
+  'length.triplet',
   'grid.64th',
   'grid.32nd',
   'grid.16th',
@@ -67,20 +75,22 @@ export type CommandId = (typeof COMMAND_IDS)[number]
 type OnlyOn = { platforms?: readonly Platform[] }
 
 /**
- * - `position`: matched on `KeyboardEvent.code`, handled by the renderer.
+ * - `position`: matched on `KeyboardEvent.code`, handled by the renderer. `mod` is Ctrl,
+ *   or Cmd on macOS.
  * - `key`: a named key with no modifiers (`event.key`, `' '` read as `'Space'`),
  *   handled by the renderer.
  * - `letter`: a registered menu accelerator. `mod` is Ctrl, or Cmd on macOS;
  *   `macCtrl` is the literal Control key on macOS.
  */
 export type Binding = (
-  | { kind: 'position'; code: string; shift?: true }
+  | { kind: 'position'; code: string; shift?: true; mod?: true }
   | { kind: 'key'; key: string }
   | { kind: 'letter'; key: string; mod?: true; shift?: true; macCtrl?: true }
 ) &
   OnlyOn
 
-export type ShortcutGroup = 'Hands' | 'Grid' | 'Editing' | 'Playback' | 'View' | 'File'
+export type ShortcutGroup =
+  'Hands' | 'Note length' | 'Grid' | 'Editing' | 'Playback' | 'View' | 'File'
 
 export interface ShortcutEntry {
   id: CommandId
@@ -90,8 +100,11 @@ export interface ShortcutEntry {
   bindings: readonly Binding[]
 }
 
-const pos = (code: string, shift?: true): Binding =>
-  shift ? { kind: 'position', code, shift } : { kind: 'position', code }
+const pos = (code: string, options: { shift?: true; mod?: true } = {}): Binding => ({
+  kind: 'position',
+  code,
+  ...options,
+})
 const named = (...keys: string[]): Binding[] => keys.map((key) => ({ kind: 'key', key }))
 const mod = (key: string, extra: { shift?: true; platforms?: Platform[] } = {}): Binding => ({
   kind: 'letter',
@@ -106,27 +119,132 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
   { id: 'hand.active.left', group: 'Hands', label: 'Active hand: left', bindings: [pos('KeyE')] },
   { id: 'hand.active.right', group: 'Hands', label: 'Active hand: right', bindings: [pos('KeyR')] },
   { id: 'hand.active.flip', group: 'Hands', label: 'Active hand: flip', bindings: [pos('KeyT')] },
-  { id: 'hand.set.left', group: 'Hands', label: 'Set hand: left', bindings: [pos('KeyE', true)] },
-  { id: 'hand.set.right', group: 'Hands', label: 'Set hand: right', bindings: [pos('KeyR', true)] },
-  { id: 'hand.set.flip', group: 'Hands', label: 'Set hand: flip', bindings: [pos('KeyT', true)] },
+  {
+    id: 'hand.set.left',
+    group: 'Hands',
+    label: 'Set hand: left',
+    bindings: [pos('KeyE', { shift: true })],
+  },
+  {
+    id: 'hand.set.right',
+    group: 'Hands',
+    label: 'Set hand: right',
+    bindings: [pos('KeyR', { shift: true })],
+  },
+  {
+    id: 'hand.set.flip',
+    group: 'Hands',
+    label: 'Set hand: flip',
+    bindings: [pos('KeyT', { shift: true })],
+  },
   {
     id: 'hand.set.unassigned',
     group: 'Hands',
     label: 'Set hand: unassigned',
-    bindings: [pos('KeyY', true)],
+    bindings: [pos('KeyY', { shift: true })],
   },
   { id: 'notes.split', group: 'Hands', label: 'Split by pitch', bindings: [] },
 
-  { id: 'grid.64th', group: 'Grid', label: 'Grid: 64th', bindings: [pos('Digit1')] },
-  { id: 'grid.32nd', group: 'Grid', label: 'Grid: 32nd', bindings: [pos('Digit2')] },
-  { id: 'grid.16th', group: 'Grid', label: 'Grid: sixteenth', bindings: [pos('Digit3')] },
-  { id: 'grid.eighth', group: 'Grid', label: 'Grid: eighth', bindings: [pos('Digit4')] },
-  { id: 'grid.quarter', group: 'Grid', label: 'Grid: quarter', bindings: [pos('Digit5')] },
-  { id: 'grid.half', group: 'Grid', label: 'Grid: half', bindings: [pos('Digit6')] },
-  { id: 'grid.whole', group: 'Grid', label: 'Grid: whole', bindings: [pos('Digit7')] },
-  // Position-based per UI_SPEC §10.2 (Ctrl/Cmd + the physical 3 key, beside the grid
-  // digits). Still a letter binding until slice 4 gives position bindings a modifier.
-  { id: 'grid.triplet', group: 'Grid', label: 'Triplet', bindings: [mod('3')] },
+  // The digits are MuseScore's duration keys, so step entry can reuse them (UI_SPEC §10.1).
+  {
+    id: 'length.64th',
+    group: 'Note length',
+    label: 'Note length: 64th',
+    bindings: [pos('Digit1')],
+  },
+  {
+    id: 'length.32nd',
+    group: 'Note length',
+    label: 'Note length: 32nd',
+    bindings: [pos('Digit2')],
+  },
+  {
+    id: 'length.16th',
+    group: 'Note length',
+    label: 'Note length: sixteenth',
+    bindings: [pos('Digit3')],
+  },
+  {
+    id: 'length.eighth',
+    group: 'Note length',
+    label: 'Note length: eighth',
+    bindings: [pos('Digit4')],
+  },
+  {
+    id: 'length.quarter',
+    group: 'Note length',
+    label: 'Note length: quarter',
+    bindings: [pos('Digit5')],
+  },
+  {
+    id: 'length.half',
+    group: 'Note length',
+    label: 'Note length: half',
+    bindings: [pos('Digit6')],
+  },
+  {
+    id: 'length.whole',
+    group: 'Note length',
+    label: 'Note length: whole',
+    bindings: [pos('Digit7')],
+  },
+  // Position-based per UI_SPEC §10.2: Ctrl/Cmd + the physical 3 key, beside the digits.
+  {
+    id: 'length.triplet',
+    group: 'Note length',
+    label: 'Note length: triplet',
+    bindings: [pos('Digit3', { mod: true })],
+  },
+
+  // The grid takes the same keys with Shift.
+  {
+    id: 'grid.64th',
+    group: 'Grid',
+    label: 'Grid: 64th',
+    bindings: [pos('Digit1', { shift: true })],
+  },
+  {
+    id: 'grid.32nd',
+    group: 'Grid',
+    label: 'Grid: 32nd',
+    bindings: [pos('Digit2', { shift: true })],
+  },
+  {
+    id: 'grid.16th',
+    group: 'Grid',
+    label: 'Grid: sixteenth',
+    bindings: [pos('Digit3', { shift: true })],
+  },
+  {
+    id: 'grid.eighth',
+    group: 'Grid',
+    label: 'Grid: eighth',
+    bindings: [pos('Digit4', { shift: true })],
+  },
+  {
+    id: 'grid.quarter',
+    group: 'Grid',
+    label: 'Grid: quarter',
+    bindings: [pos('Digit5', { shift: true })],
+  },
+  {
+    id: 'grid.half',
+    group: 'Grid',
+    label: 'Grid: half',
+    bindings: [pos('Digit6', { shift: true })],
+  },
+  {
+    id: 'grid.whole',
+    group: 'Grid',
+    label: 'Grid: whole',
+    bindings: [pos('Digit7', { shift: true })],
+  },
+  {
+    id: 'grid.triplet',
+    group: 'Grid',
+    label: 'Grid: triplet',
+    bindings: [pos('Digit3', { mod: true, shift: true })],
+  },
   { id: 'grid.snap', group: 'Grid', label: 'Snap to grid', bindings: [pos('KeyG')] },
 
   { id: 'edit.undo', group: 'Editing', label: 'Undo', bindings: [mod('Z')] },

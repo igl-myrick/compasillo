@@ -1,14 +1,94 @@
 // The note canvas. React mounts it once; after that the stores drive drawing through
 // the draw loop, so scrolling and zooming never re-render React.
 import { useEffect, useRef } from 'react'
+import { DEFAULT_VELOCITY } from '@shared/constants'
+import { addNotes, moveNotes, resizeNotes } from '../../model/commands/notes'
+import type { CommandResult } from '../../model/commands/types'
+import type { Project } from '../../model/types'
 import { createCanvas2DRenderer } from '../../render/canvas2d/canvas2d-renderer'
 import { createDrawLoop } from '../../render/draw-loop'
+import { endEdgeAt } from '../../render/hit-test'
+import type { EditorOverlay } from '../../render/overlay'
+import { noteRect, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
+import { audition, startAudio, useAudioStore } from '../../state/audio'
+import { ACTIVE_HAND, performEdit, tryEdit } from '../../state/editing'
+import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
+import { useSelectionStore } from '../../state/selection-store'
 import { useThemeStore } from '../../state/theme-store'
+import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
+import {
+  createGestureController,
+  type GestureEnv,
+  type Intent,
+  type PointerInput,
+} from './gestures'
+import { PointerMessage } from './PointerMessage'
+import { refusalMessage } from './refusal'
+import {
+  clearRefusalFlash,
+  getRefusalFlash,
+  messageAnchorIds,
+  subscribeRefusalFlash,
+} from './refusal-flash'
 import styles from './EditorCanvas.module.css'
+
+/** Screen px between the pointer and its message. */
+const MESSAGE_OFFSET_PX = 12
+/** Keeps the message inside the host; a rough width, since it is not measured. */
+const MESSAGE_WIDTH_PX = 190
+
+type DragIntent = Extract<Intent, { kind: 'drag' }>
+
+/** Runs the drag's command: only a release commits, a move just previews. */
+const runDrag = (intent: DragIntent, commit: boolean): CommandResult => {
+  if (intent.op === 'move') {
+    const args = {
+      noteIds: intent.ids,
+      deltaTick: intent.deltaTick,
+      deltaPitch: intent.deltaPitch,
+    }
+    return commit ? performEdit(moveNotes, args) : tryEdit(moveNotes, args)
+  }
+  const args = { noteIds: intent.ids, edge: 'end' as const, deltaTick: intent.deltaTick }
+  return commit ? performEdit(resizeNotes, args) : tryEdit(resizeNotes, args)
+}
+
+const dragPreview = (
+  intent: DragIntent,
+  project: Project,
+  result: CommandResult,
+): NonNullable<EditorOverlay['preview']> => {
+  const ids = new Set(intent.ids)
+  const notes = project.tracks
+    .flatMap((t) => t.notes)
+    .filter((n) => ids.has(n.id))
+    .map((n) => ({
+      id: n.id,
+      hand: n.hand,
+      pitch: n.pitch + (intent.op === 'move' ? intent.deltaPitch : 0),
+      startTick: n.startTick + (intent.op === 'move' ? intent.deltaTick : 0),
+      durationTicks: n.durationTicks + (intent.op === 'resize' ? intent.deltaTick : 0),
+    }))
+  const hitIds = new Set(
+    !result.ok && (result.reason === 'overlap' || result.reason === 'out-of-range')
+      ? result.noteIds.filter((id) => !ids.has(id))
+      : [],
+  )
+  return { notes, refused: !result.ok, hitIds }
+}
+
+// Which screen axis time runs along comes from the transform: a longer copy of a note
+// grows along it. Nothing here names an orientation.
+const resizeCursor = (view: ViewParams): string => {
+  const probe = { startTick: 0, durationTicks: 1, pitch: 60 }
+  const short = noteRect(view, probe)
+  const long = noteRect(view, { ...probe, durationTicks: 1000 })
+  return long.width > short.width ? 'ew-resize' : 'ns-resize'
+}
 
 export function EditorCanvas(): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -20,6 +100,38 @@ export function EditorCanvas(): React.JSX.Element {
     if (!host || !canvas) return
     const renderer = createCanvas2DRenderer(canvas)
     let dpr = window.devicePixelRatio
+    const controller = createGestureController()
+
+    // Pointer state that only the draw loop reads, kept out of the stores on purpose.
+    let hoverId: string | null = null
+    let box: Rect | null = null
+    // The selection when a box drag began, for shift-drag to add to.
+    let boxBase: readonly string[] | null = null
+    let dragging = false
+    // A move or resize drag shown at its would-be place, accepted or refused.
+    let preview: EditorOverlay['preview'] = null
+    // The cursor the pointer's hover picked; a refused preview overrides it.
+    let hoverCursor = ''
+    let flashTimer: number | undefined
+    // Rebuilt only when the selection changes, so a frame allocates nothing.
+    let selectionSet: { source: readonly string[]; set: ReadonlySet<string> } = {
+      source: [],
+      set: new Set(),
+    }
+    let flashSource: ReturnType<typeof getRefusalFlash> = null
+    let flashOverlay: EditorOverlay['flash'] = null
+    const overlay = (): EditorOverlay => {
+      const { selection, insertion } = useSelectionStore.getState()
+      if (selectionSet.source !== selection) {
+        selectionSet = { source: selection, set: new Set(selection) }
+      }
+      const flash = getRefusalFlash()
+      if (flash !== flashSource) {
+        flashSource = flash
+        flashOverlay = flash ? { ids: flash.ids, until: flash.until } : null
+      }
+      return { selection: selectionSet.set, hoverId, box, insertion, preview, flash: flashOverlay }
+    }
 
     const draw = (): void => {
       const project = useProjectStore.getState().project
@@ -30,18 +142,302 @@ export function EditorCanvas(): React.JSX.Element {
         project,
         layout,
         grid: view.grid,
+        newNoteTicks: view.newNoteTicks,
         theme: useThemeStore.getState().theme,
+        overlay: overlay(),
         view: viewParams(view, layout),
       })
+      // A flash ends by the clock, not by any store change, so keep drawing until then.
+      const flash = getRefusalFlash()
+      if (flash && performance.now() < flash.until) loop.invalidate()
     }
     const loop = createDrawLoop({ draw })
+
+    const gestureEnv = (): GestureEnv | null => {
+      const project = useProjectStore.getState().project
+      const view = useViewStore.getState()
+      const layout = view.canvasLayout
+      if (!project || !layout) return null
+      return {
+        view: viewParams(view, layout),
+        project,
+        selection: useSelectionStore.getState().selection,
+        grid: view.grid,
+        gridSetting: view.gridSetting(),
+        newNoteTicks: view.newNoteTicks,
+      }
+    }
+    // Coordinates are relative to the note area's corner, as the controller expects.
+    const pointerInput = (e: PointerEvent | MouseEvent): PointerInput | null => {
+      const layout = useViewStore.getState().canvasLayout
+      if (!layout) return null
+      const rect = canvas.getBoundingClientRect()
+      return {
+        x: e.clientX - rect.left - layout.noteArea.x,
+        y: e.clientY - rect.top - layout.noteArea.y,
+        shift: e.shiftKey,
+        alt: e.altKey,
+        button: e.button,
+        time: e.timeStamp,
+      }
+    }
+    const setHover = (id: string | null): void => {
+      if (id === hoverId) return
+      hoverId = id
+      loop.invalidate()
+    }
+
+    const applyCursor = (): void => {
+      host.style.cursor = preview?.refused ? 'not-allowed' : hoverCursor
+    }
+    const cursorAt = (p: PointerInput, env: GestureEnv): string => {
+      const { viewport } = env.view
+      if (p.x < 0 || p.y < 0 || p.x >= viewport.width || p.y >= viewport.height) return ''
+      const notes = env.project.tracks.flatMap((t) => t.notes)
+      // Shift on an edge grabs the note body instead, as on press.
+      if (!p.shift && endEdgeAt(env.view, notes, p.x, p.y) !== null) return resizeCursor(env.view)
+      return controller.hover(p, env) !== null ? 'move' : ''
+    }
+
+    // The message's position is in the host's CSS px, and it is set only when its text
+    // or position changes (the store ignores equal values).
+    const setMessage = (text: string | null, x: number, y: number): void => {
+      const store = usePointerMessageStore.getState()
+      if (text === null) {
+        store.setMessage(null)
+        return
+      }
+      const room = Math.max(0, host.clientWidth - MESSAGE_WIDTH_PX)
+      store.setMessage({ text, x: Math.round(Math.min(x, room)), y: Math.round(y) })
+    }
+    const clearPreview = (): void => {
+      if (!preview) return
+      preview = null
+      setMessage(null, 0, 0)
+      applyCursor()
+      loop.invalidate()
+    }
+
+    // A refused edit without a drag: show the message beside the selection, then hide it.
+    const showFlash = (): void => {
+      window.clearTimeout(flashTimer)
+      loop.invalidate()
+      const flash = getRefusalFlash()
+      const project = useProjectStore.getState().project
+      const layout = useViewStore.getState().canvasLayout
+      if (!flash || !project || !layout) {
+        setMessage(null, 0, 0)
+        return
+      }
+      const selected = messageAnchorIds(useSelectionStore.getState().selection, flash.ids)
+      const view = viewParams(useViewStore.getState(), layout)
+      let right = -Infinity
+      let top = Infinity
+      for (const note of project.tracks.flatMap((t) => t.notes)) {
+        if (!selected.has(note.id)) continue
+        const r = noteRect(view, note)
+        right = Math.max(right, r.x + r.width)
+        top = Math.min(top, r.y)
+      }
+      const area = layout.noteArea
+      setMessage(
+        Number.isFinite(right) ? flash.message : null,
+        area.x + right + MESSAGE_OFFSET_PX,
+        area.y + top,
+      )
+      flashTimer = window.setTimeout(
+        () => {
+          clearRefusalFlash()
+          setMessage(null, 0, 0)
+        },
+        Math.max(0, flash.until - performance.now()),
+      )
+    }
+
+    const applyDrag = (intent: DragIntent, p: PointerInput): void => {
+      const project = useProjectStore.getState().project
+      if (!project) return
+      const unchanged =
+        intent.deltaTick === 0 && (intent.op === 'resize' || intent.deltaPitch === 0)
+      if (intent.done) {
+        clearPreview()
+        // A refused release changes nothing and makes no undo step.
+        if (unchanged) return
+        const result = runDrag(intent, true)
+        // Only a resize that went through sets the new-note length (UI_SPEC §6.3).
+        if (result.ok && intent.op === 'resize') {
+          const grabbed = result.project.tracks
+            .flatMap((t) => t.notes)
+            .find((n) => n.id === intent.grabbedId)
+          if (grabbed) useViewStore.getState().setNewNoteTicks(grabbed.durationTicks)
+        }
+        return
+      }
+      if (unchanged) {
+        clearPreview()
+        return
+      }
+      const result = runDrag(intent, false)
+      preview = dragPreview(intent, project, result)
+      const area = useViewStore.getState().canvasLayout?.noteArea
+      setMessage(
+        refusalMessage(project, result, intent.ids),
+        p.x + (area?.x ?? 0) + MESSAGE_OFFSET_PX,
+        p.y + (area?.y ?? 0) + MESSAGE_OFFSET_PX,
+      )
+      applyCursor()
+      loop.invalidate()
+    }
+
+    const apply = (intent: Intent, p: PointerInput): void => {
+      const selection = useSelectionStore.getState()
+      switch (intent.kind) {
+        case 'none':
+          return
+        case 'drag':
+          applyDrag(intent, p)
+          return
+        case 'place': {
+          const track = useProjectStore.getState().project?.tracks[0]
+          if (!track) return
+          const result = performEdit(
+            addNotes,
+            {
+              trackId: track.id,
+              notes: [
+                {
+                  pitch: intent.pitch,
+                  startTick: intent.tick,
+                  durationTicks: intent.durationTicks,
+                  velocity: DEFAULT_VELOCITY,
+                  hand: ACTIVE_HAND,
+                },
+              ],
+            },
+            'created',
+          )
+          // A refused placement changes nothing; showing the conflict comes later.
+          if (result.ok) {
+            selection.setInsertion(null)
+            audition(result.createdIds)
+          }
+          return
+        }
+        case 'select':
+          selection.setSelection(intent.ids)
+          // Only a click or shift-click names notes to hear; box select never does.
+          audition(intent.audition)
+          return
+        case 'insertion':
+          selection.setInsertion({ tick: intent.tick, pitch: intent.pitch })
+          selection.setSelection([])
+          return
+        case 'box': {
+          if (boxBase === null) {
+            boxBase = selection.selection
+            selection.setInsertion(null)
+          }
+          const ids = intent.additive ? [...new Set([...boxBase, ...intent.ids])] : intent.ids
+          selection.setSelection(ids)
+          box = intent.done ? null : intent.rect
+          if (intent.done) boxBase = null
+          loop.invalidate()
+        }
+      }
+    }
+
+    const onPointerDown = (e: PointerEvent): void => {
+      // Chromium lets audio start only from a user gesture; this is the first one.
+      void startAudio()
+      // Only the primary button starts a gesture.
+      if (e.button !== 0) return
+      const p = pointerInput(e)
+      const env = gestureEnv()
+      if (!p || !env) return
+      // Captured so a drag that leaves the canvas still delivers its moves and release.
+      canvas.setPointerCapture(e.pointerId)
+      dragging = true
+      useUiStore.getState().setGestureActive(true)
+      apply(controller.down(p, env), p)
+    }
+    const onPointerMove = (e: PointerEvent): void => {
+      const p = pointerInput(e)
+      const env = gestureEnv()
+      if (!p || !env) return
+      if (dragging) {
+        apply(controller.move(p, env), p)
+        return
+      }
+      setHover(controller.hover(p, env))
+      hoverCursor = cursorAt(p, env)
+      applyCursor()
+    }
+    const endGesture = (e: PointerEvent): void => {
+      dragging = false
+      useUiStore.getState().setGestureActive(false)
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId)
+    }
+    // Drops the gesture without applying anything; pointercancel and an unusable release.
+    const abandonGesture = (e: PointerEvent): void => {
+      endGesture(e)
+      controller.cancel()
+      box = null
+      boxBase = null
+      clearPreview()
+      loop.invalidate()
+    }
+    const onPointerUp = (e: PointerEvent): void => {
+      if (!dragging) return
+      const p = pointerInput(e)
+      const env = gestureEnv()
+      if (!p || !env) {
+        abandonGesture(e)
+        return
+      }
+      endGesture(e)
+      apply(controller.up(p, env), p)
+    }
+    const onPointerCancel = (e: PointerEvent): void => {
+      if (dragging) abandonGesture(e)
+    }
+    const onPointerLeave = (): void => {
+      if (dragging) return
+      setHover(null)
+      hoverCursor = ''
+      applyCursor()
+    }
+    const onDoubleClick = (e: MouseEvent): void => {
+      const p = pointerInput(e)
+      const env = gestureEnv()
+      if (!p || !env) return
+      apply(controller.doubleClick(p, env), p)
+    }
 
     // For e2e tests, which can't see inside the canvas.
     const syncAttributes = (): void => {
       const view = useViewStore.getState()
       host.dataset['orientation'] = view.orientation
+      host.dataset['audioStatus'] = useAudioStore.getState().status
       host.dataset['zoom'] = String(view.pxPerTick)
       host.dataset['scroll'] = String(view.scrollTick)
+      const area = view.canvasLayout?.noteArea
+      if (area) host.dataset['noteArea'] = [area.x, area.y, area.width, area.height].join(',')
+      host.dataset['noteCount'] = String(
+        useProjectStore.getState().project?.tracks[0]?.notes.length ?? 0,
+      )
+      host.dataset['selectionCount'] = String(useSelectionStore.getState().selection.length)
+      const notes = useProjectStore.getState().project?.tracks[0]?.notes ?? []
+      host.dataset['notePitches'] = notes.map((n) => n.pitch).join(',')
+      // The earliest selected note's start and pitch.
+      const chosen = new Set(useSelectionStore.getState().selection)
+      const earliest = notes
+        .filter((n) => chosen.has(n.id))
+        .reduce<(typeof notes)[number] | undefined>(
+          (a, n) => (!a || n.startTick < a.startTick ? n : a),
+          undefined,
+        )
+      host.dataset['selectionStart'] = earliest ? String(earliest.startTick) : ''
+      host.dataset['selectionPitch'] = earliest ? String(earliest.pitch) : ''
     }
 
     const measure = (): void => {
@@ -85,13 +481,13 @@ export function EditorCanvas(): React.JSX.Element {
       if (action.kind === 'zoom') {
         const layout = view.canvasLayout
         if (!layout) return
-        const box = canvas.getBoundingClientRect()
+        const rect = canvas.getBoundingClientRect()
         const area = layout.noteArea
         // Anchor at the pointer, measured from the time axis's origin edge.
         const anchor =
           view.orientation === 'falling'
-            ? area.y + area.height - (e.clientY - box.top)
-            : e.clientX - box.left - area.x
+            ? area.y + area.height - (e.clientY - rect.top)
+            : e.clientX - rect.left - area.x
         view.zoomBy(action.factor, anchor)
         return
       }
@@ -103,12 +499,27 @@ export function EditorCanvas(): React.JSX.Element {
     resizeObserver.observe(canvas)
     watchDpr()
     host.addEventListener('wheel', onWheel, { passive: false })
-    const offProject = useProjectStore.subscribe(loop.invalidate)
-    const offTheme = useThemeStore.subscribe(loop.invalidate)
-    const offView = useViewStore.subscribe(() => {
+    canvas.addEventListener('pointerdown', onPointerDown)
+    canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('pointerup', onPointerUp)
+    canvas.addEventListener('pointercancel', onPointerCancel)
+    canvas.addEventListener('pointerleave', onPointerLeave)
+    canvas.addEventListener('dblclick', onDoubleClick)
+    const redraw = (): void => {
       syncAttributes()
       loop.invalidate()
-    })
+    }
+    const offProject = useProjectStore.subscribe(redraw)
+    const offSelection = useSelectionStore.subscribe(redraw)
+    const offTheme = useThemeStore.subscribe(loop.invalidate)
+    const offView = useViewStore.subscribe(redraw)
+    const offFlash = subscribeRefusalFlash(showFlash)
+    const offAudio = useAudioStore.subscribe(syncAttributes)
+    // A key press is a user gesture too, and may come before any click.
+    const onKeyDown = (): void => {
+      void startAudio()
+    }
+    window.addEventListener('keydown', onKeyDown, { capture: true })
     syncAttributes()
     measure()
     // Measure numbers are drawn in Manrope, which may still be loading.
@@ -116,12 +527,26 @@ export function EditorCanvas(): React.JSX.Element {
 
     return () => {
       loop.stop()
+      window.clearTimeout(flashTimer)
       resizeObserver.disconnect()
       dprQuery?.removeEventListener('change', onDprChange)
       host.removeEventListener('wheel', onWheel)
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointercancel', onPointerCancel)
+      canvas.removeEventListener('pointerleave', onPointerLeave)
+      canvas.removeEventListener('dblclick', onDoubleClick)
       offProject()
+      offSelection()
       offTheme()
       offView()
+      offFlash()
+      offAudio()
+      window.removeEventListener('keydown', onKeyDown, { capture: true })
+      clearRefusalFlash()
+      usePointerMessageStore.getState().setMessage(null)
+      useUiStore.getState().setGestureActive(false)
       renderer.dispose()
     }
   }, [])
@@ -129,6 +554,7 @@ export function EditorCanvas(): React.JSX.Element {
   return (
     <div ref={hostRef} className={styles.host} data-testid="editor-canvas">
       <canvas ref={canvasRef} className={styles.canvas} />
+      <PointerMessage />
     </div>
   )
 }

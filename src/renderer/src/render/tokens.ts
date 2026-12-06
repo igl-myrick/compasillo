@@ -80,12 +80,13 @@ const toHex = (v: number): string =>
     .toString(16)
     .padStart(2, '0')
 
-/**
- * The hand color at HSL lightness 0.15, same hue and saturation. The spec's sample
- * inks sit at about 22% HSV value, which is this lightness for those colors; deriving
- * it means a custom hand color always gets a matching ink.
- */
-export const deriveInk = (hex: string): string => {
+interface Hsl {
+  h: number
+  s: number
+  l: number
+}
+
+const hexToHsl = (hex: string): Hsl => {
   const r = parseInt(hex.slice(1, 3), 16) / 255
   const g = parseInt(hex.slice(3, 5), 16) / 255
   const b = parseInt(hex.slice(5, 7), 16) / 255
@@ -100,12 +101,13 @@ export const deriveInk = (hex: string): string => {
     else if (max === g) h = (b - r) / d + 2
     else h = (r - g) / d + 4
   }
-  h = (h * 60 + 360) % 360
+  return { h: (h * 60 + 360) % 360, s, l }
+}
 
-  const L = 0.15
-  const c = (1 - Math.abs(2 * L - 1)) * s
+const hslToHex = ({ h, s, l }: Hsl): string => {
+  const c = (1 - Math.abs(2 * l - 1)) * s
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
-  const m = L - c / 2
+  const m = l - c / 2
   const [r1, g1, b1] =
     h < 60
       ? [c, x, 0]
@@ -121,11 +123,29 @@ export const deriveInk = (hex: string): string => {
   return `#${toHex(r1 + m)}${toHex(g1 + m)}${toHex(b1 + m)}`
 }
 
+/**
+ * The hand color at HSL lightness 0.15, same hue and saturation. The spec's sample
+ * inks sit at about 22% HSV value, which is this lightness for those colors; deriving
+ * it means a custom hand color always gets a matching ink.
+ */
+export const deriveInk = (hex: string): string => hslToHex({ ...hexToHsl(hex), l: 0.15 })
+
+/**
+ * The fill of notes on black keys (UI_SPEC §3.1): the hand color 0.14 darker in HSL
+ * lightness, same hue and saturation. Derived, like the ink, so custom colors get a
+ * matching shade. The amount is provisional, to be tuned by eye.
+ */
+export const deriveBlackKeyShade = (hex: string): string => {
+  const hsl = hexToHsl(hex)
+  return hslToHex({ ...hsl, l: Math.max(0, hsl.l - 0.14) })
+}
+
 export type HandColorKey = 'left' | 'right' | 'unassigned'
 type InkToken = `hand.${HandColorKey}.ink`
+type BlackKeyToken = `hand.${HandColorKey}.black`
 
 export interface Theme {
-  colors: Record<ColorToken | InkToken, string>
+  colors: Record<ColorToken | InkToken | BlackKeyToken, string>
 }
 
 const HAND_KEYS: readonly HandColorKey[] = ['left', 'right', 'unassigned']
@@ -136,6 +156,7 @@ export const buildTheme = (handColors: Partial<Record<HandColorKey, string>> = {
     const color = handColors[hand] ?? COLOR_TOKENS[`hand.${hand}`]
     colors[`hand.${hand}`] = color
     colors[`hand.${hand}.ink`] = deriveInk(color)
+    colors[`hand.${hand}.black`] = deriveBlackKeyShade(color)
   }
   return { colors: colors }
 }

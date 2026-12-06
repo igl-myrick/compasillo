@@ -4,6 +4,7 @@ import {
   COLOR_TOKENS,
   buildTheme,
   cssVarName,
+  deriveBlackKeyShade,
   deriveInk,
   noteRadius,
   resolveBackground,
@@ -135,5 +136,52 @@ describe('buildTheme', () => {
 
   it('derives default inks', () => {
     expect(buildTheme().colors['hand.right.ink']).toBe(deriveInk('#45d3c4'))
+  })
+})
+
+const hsl = (hex: string): { h: number; s: number; l: number } => {
+  const [r, g, b] = rgb(hex).map((v) => v / 255) as [number, number, number]
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  const d = max - min
+  return { h: hue(hex), s: d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)), l }
+}
+
+describe('deriveBlackKeyShade', () => {
+  it('lowers lightness by 0.14 and keeps hue and saturation', () => {
+    const base = hsl('#45d3c4')
+    const shade = hsl(deriveBlackKeyShade('#45d3c4'))
+    expect(Math.abs(shade.h - base.h)).toBeLessThanOrEqual(1)
+    expect(Math.abs(shade.s - base.s)).toBeLessThanOrEqual(0.01)
+    expect(Math.abs(shade.l - (base.l - 0.14))).toBeLessThanOrEqual(0.005)
+  })
+
+  it('keeps black black', () => {
+    expect(deriveBlackKeyShade('#000000')).toBe('#000000')
+  })
+
+  it('darkens white to a light grey', () => {
+    expect(deriveBlackKeyShade('#ffffff')).toBe('#dbdbdb')
+  })
+
+  it('gives a valid color for a grey', () => {
+    expect(deriveBlackKeyShade('#7a849f')).toMatch(/^#[0-9a-f]{6}$/)
+  })
+})
+
+describe('deriveInk output', () => {
+  it('is unchanged for the default hand colors', () => {
+    expect(deriveInk('#45d3c4')).toBe('#0f3e39')
+    expect(deriveInk('#f4a259')).toBe('#482405')
+    expect(deriveInk('#7a849f')).toBe('#20232c')
+  })
+})
+
+describe('buildTheme black-key shade', () => {
+  it('derives a shade for a custom hand color', () => {
+    expect(buildTheme({ right: '#ff0000' }).colors['hand.right.black']).toBe(
+      deriveBlackKeyShade('#ff0000'),
+    )
   })
 })

@@ -4,7 +4,9 @@ export type BuildMode = 'development' | 'production'
 // out: browsers ignore them there and log an error.
 const productionDirectives: ReadonlyArray<readonly [string, string]> = [
   ['default-src', "'self'"],
-  ['script-src', "'self'"],
+  // spessasynth decodes SF3 samples with WebAssembly; wasm-unsafe-eval allows compiling
+  // WebAssembly only, not JS eval.
+  ['script-src', "'self' 'wasm-unsafe-eval'"],
   ['style-src', "'self'"],
   ['img-src', "'self' data: blob:"],
   ['font-src', "'self'"],

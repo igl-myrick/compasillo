@@ -1,0 +1,10 @@
+.hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-size: var(--type-body);
+  color: var(--text-muted);
+}

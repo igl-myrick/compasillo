@@ -8,6 +8,8 @@ export interface PitchAxis {
   /** Total length of the axis in pixels. */
   extent: number
   span(pitch: number): { start: number; end: number }
+  /** The on-screen key's extent along the axis (white keys: the full front). */
+  face(pitch: number): { start: number; end: number }
   /** The pitch at an offset, or null outside the axis. */
   pitchAt(offset: number): number | null
 }
@@ -19,55 +21,65 @@ export const isBlackKey = (pitch: number): boolean => [1, 3, 6, 8, 10].includes(
 /** Every pitch gets the same lane. */
 export const uniformPitchAxis = ({ low, high }: Range, lanePx: number): PitchAxis => {
   const extent = (high - low + 1) * lanePx
+  const span = (pitch: number) => ({
+    start: (pitch - low) * lanePx,
+    end: (pitch - low + 1) * lanePx,
+  })
   return {
     low,
     high,
     extent,
-    span: (pitch) => ({ start: (pitch - low) * lanePx, end: (pitch - low + 1) * lanePx }),
+    span,
+    face: span,
     pitchAt: (offset) =>
       offset < 0 || offset >= extent ? null : low + Math.floor(offset / lanePx),
   }
 }
 
-const BLACK_KEY_WIDTH = 0.6
+const WHITES_PER_OCTAVE = 7
 
 /**
- * Like a piano keyboard: white keys get equal widths, and each black key is 0.6 of a
- * white key, centered on the boundary between its neighbors.
+ * Like a piano keyboard, but every pitch gets an equal lane of 7/12 of a white key, so
+ * notes in the falling view line up evenly (UI_SPEC §6.7). White keys keep their full
+ * front (`face`); black keys' face is their lane. Lanes tile the extent with thin
+ * strips left over at both ends, where `pitchAt` returns null.
  */
 export const keyboardPitchAxis = ({ low, high }: Range, whiteKeyPx: number): PitchAxis => {
   // whitesBefore[p - low] = white keys in [low, p)
   const whitesBefore: number[] = []
-  const whitePitches: number[] = []
+  let whiteCount = 0
   for (let p = low; p <= high; p++) {
-    whitesBefore.push(whitePitches.length)
-    if (!isBlackKey(p)) whitePitches.push(p)
+    whitesBefore.push(whiteCount)
+    if (!isBlackKey(p)) whiteCount++
   }
-  const blackPitches: number[] = []
-  for (let p = low; p <= high; p++) if (isBlackKey(p)) blackPitches.push(p)
+  // White keys among MIDI 0 … low − 1: the lane grid is anchored to MIDI 0 and shifted.
+  let whitesBelowLow = 0
+  for (let p = 0; p < low; p++) if (!isBlackKey(p)) whitesBelowLow++
 
-  const extent = whitePitches.length * whiteKeyPx
-  const half = (BLACK_KEY_WIDTH * whiteKeyPx) / 2
+  const laneW = (WHITES_PER_OCTAVE * whiteKeyPx) / 12
+  const extent = whiteCount * whiteKeyPx
+  const laneStart = (pitch: number) =>
+    ((pitch * WHITES_PER_OCTAVE) / 12 - whitesBelowLow) * whiteKeyPx
 
-  const span = (pitch: number) => {
-    const start = (whitesBefore[pitch - low] ?? 0) * whiteKeyPx
-    return isBlackKey(pitch)
-      ? { start: start - half, end: start + half }
-      : { start, end: start + whiteKeyPx }
-  }
+  const span = (pitch: number) => ({ start: laneStart(pitch), end: laneStart(pitch) + laneW })
 
   return {
     low,
     high,
     extent,
     span,
+    face: (pitch) => {
+      if (isBlackKey(pitch)) return span(pitch)
+      const start = (whitesBefore[pitch - low] ?? 0) * whiteKeyPx
+      return { start, end: start + whiteKeyPx }
+    },
     pitchAt: (offset) => {
-      for (const p of blackPitches) {
-        const s = span(p)
-        if (offset >= s.start && offset < s.end) return p
-      }
-      if (offset < 0 || offset >= extent) return null
-      return whitePitches[Math.floor(offset / whiteKeyPx)] ?? null
+      let p = Math.floor(offset / laneW + (whitesBelowLow * 12) / WHITES_PER_OCTAVE)
+      // Rounding can land one lane off exactly on a boundary; settle it against the spans.
+      if (offset >= laneStart(p + 1)) p++
+      else if (offset < laneStart(p)) p--
+      if (p < low || p > high) return null
+      return offset >= laneStart(p) && offset < span(p).end ? p : null
     },
   }
 }

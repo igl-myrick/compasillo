@@ -134,7 +134,7 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
 
   - Whole-note triplets (1280) and duplets in compound meters are left out **(call)**: they're rare, and no grid covers them.
   - Default: eighth **(call)**, in simple and compound meters alike, within the "eighth or sixteenth" range the maintainer named.
-  - **Snap off** (replaces "no grid", per `UI_SPEC.md` §6.3): the grid is still drawn, but placing, moving and resizing land on the exact tick. Resized ends are free too. Double-click still places a note one grid value long. In code, the snapping input is `'none'` when snap is off.
+  - **Snap off** (replaces "no grid", per `UI_SPEC.md` §6.3): the grid is still drawn, but placing, moving and resizing land on the exact tick. Resized ends are free too. Double-click still places a note at the new-note length (`UI_SPEC.md` §6.3). In code, the snapping input is `'none'` when snap is off.
   - The grid is UI state, remembered app-wide, not saved in the project **(call)**: it's a working preference, not part of the music.
   - Septuplets, 9-tuplets and similar don't land on whole ticks at 480 PPQ. They are rounded to the nearest tick (about 1 ms error, inaudible). They are not grid values in the MVP; no grid covers them.
 
@@ -426,11 +426,10 @@ Loading rejects files that break invariants 1, 3 or 4 with a clear error. For in
 - play from a tick, pause, seek
 - the current position in ticks, read every frame
 - notes outside the loaded soundfont's key range play whatever the soundfont provides, which may be silence **(call)**. The model and Editor don't change because of it. This mainly matters for the 128-key layout.
-- **Open item: soundfont key range.**
-  - When the bundled YDP Grand Piano file is added (before slice 4), read its real key mapping from the SF2 data. It may stop at the 88 piano keys, or stretch the end samples further.
-  - Depending on the result, warnings may be needed telling the user that notes outside the soundfont's range may be **silent or distorted** (pitch-shifted). The two moments are importing a MIDI file with notes beyond that range, and choosing the 128-key Extended layout.
-  - The warning should use the *loaded* soundfont's range, read when it's loaded, since user soundfonts differ.
-  - Decide whether this is needed, and its exact form, once the range is known. Revisit the layout ranges (D2) if the result calls for it.
+- **Soundfont key range (measured in slice 4).**
+  - The bundled YDP Grand Piano file's piano preset maps samples to MIDI 20–109 (G♯0–C♯8): one key past each end of the 88-key range (21–108). Keys outside 20–109 are silent with it.
+  - The engine reads the *loaded* soundfont's range from its preset zones when it loads (`SoundfontInfo.keyRange`), since user soundfonts differ.
+  - **Warnings (maintainer decision, slice 4):** a short warning that notes outside the loaded soundfont's range may be silent, at two moments: choosing the 128-key Extended layout (built in slice 5) and importing a MIDI file with notes beyond the range (built in slice 7). Each uses the loaded soundfont's range. Wording is approved with those slices.
 - mute per track and per hand (D24)
 - hold and resume at a tick (D24)
 
@@ -469,6 +468,8 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 
 **Branches and pull requests.** Each slice is built on its own branch and reaches `main` through pull requests that pass CI on all three OSes and that the maintainer approves. A slice can span several pull requests, and it's done when its last one merges. Fixes and doc changes follow the same path. The rules are in `CLAUDE.md`.
 
+**Chunks.** Each slice plan splits the slice into chunks with an approval stop after each; the rule is in `CLAUDE.md`.
+
 ### Slice 1: Scaffolding
 - electron-vite React + TypeScript project with the six script names. `.npmrc` with `node-linker=hoisted` and `save-exact=true`. Node pinned via `engines` and `.nvmrc` to match Electron's bundled Node.
 - `git init` with a public GitHub repository as the remote. macOS runners are free on public repos, so CI runs the full matrix on every push.
@@ -497,7 +498,8 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - Place, select (click, shift-click, box, all), move (drag and arrows), resize, delete, velocity. Overlap rejection with the conflict highlight (D10). New notes take the active hand (D16).
 - Cut, copy and paste (D23), duplicate. In-app clipboard.
 - Grid selector and a snap toggle. Undo/redo. Central shortcut table that the menus read from.
-- `AudioEngine` with the spessasynth implementation, the bundled soundfont, auditioning on place and select. The maintainer adds the YDP Grand Piano file (SF2, unconverted) and its license to `resources/soundfonts/` before this slice. Then the open item on soundfont key range in §7 is resolved.
+- `AudioEngine` with the spessasynth implementation, the bundled soundfont, auditioning on place and select. The YDP Grand Piano file is bundled as SF3, converted with sf3convert (see `THIRD_PARTY_NOTICES.md`), with its license in `resources/soundfonts/` before this slice. Then the open item on soundfont key range in §7 is resolved.
+- Chunk 5 (maintainer feedback): even note lanes in the falling view, darker notes on black keys, and sticky new-note length. After review: the digit keys 1–7 set the new-note length and Shift+1–7 the grid.
 - **Smoke test:** create notes.
 - **Done:** you can write a short piece in either view, undo mistakes, and hear notes as you place them.
 

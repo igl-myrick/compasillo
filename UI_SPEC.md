@@ -74,6 +74,7 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `hand.left` | `#f4a259` | Left-hand notes (default; per-project override) |
 | `hand.unassigned` | `#7a849f` | Unassigned notes (default; per-project override) |
 | `hand.*.ink` | derived | Text and side bars on a note: the hand color darkened to about 22% lightness, same hue (defaults: right `#0a3a35`, left `#4a2606`) **(call: derived, so custom colors get matching ink)** |
+| `hand.*.black` | derived | Fill of notes on black keys: the hand color at HSL lightness − 0.14, same hue and saturation **(call: derived, so custom colors get a matching shade; tuned by eye)** |
 | `grid.downbeat` | `rgba(200,210,255,.22)` | Downbeat lines |
 | `grid.downbeatChanged` | `rgba(200,210,255,.32)` | Downbeat lines that carry a change label |
 | `grid.beat` | `rgba(160,180,255,.07)` | Beat and subdivision lines; also Showcase guide lines |
@@ -192,7 +193,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 ```
 
 - **Top bar (slim):** ‹ Start, title with an unsaved dot, Falling | Roll switch, Showcase button.
-- **Bottom bar, next to the keyboard:** transport (back to start, play/pause), position readout (measure · beat · subdivision), current tempo, Grid selector with the snap button, active hand L | R, undo/redo, zoom.
+- **Bottom bar, next to the keyboard:** transport (back to start, play/pause), position readout (measure · beat · subdivision), current tempo, Grid selector with the snap button, new-note length, active hand L | R, undo/redo, zoom.
 - **Right icon rail (40px):** Project, Look, Shortcuts. Each opens a **drawer that slides over the canvas** (about 330px). Clicking the icon again or Esc closes it. Only one drawer at a time.
 - **Selection strip:** floats just above (falling) or beside (roll) the selection, without covering it: velocity, hand L | R | –, Split…. It hides while dragging.
 - In piano roll the keyboard is on the left and the bars are the same.
@@ -201,7 +202,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 
 | Gesture | Result |
 |---|---|
-| Double-click empty | Place a note one grid value long, in the active hand |
+| Double-click empty | Place a note at the new-note length, in the active hand |
 | Alt + double-click empty (Option on macOS) | Place it in the other hand |
 | Click empty | Set the insertion point (snapped), clear the selection |
 | Drag on empty | Box select (Shift + drag adds) |
@@ -216,9 +217,10 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 
 ### 6.3 Grid and snap
 
-- **The grid is always drawn**, following the meter and beat groups. The Grid selector sets its value: the 13 grid values of D7 (whole, half, quarter, eighth, sixteenth, 32nd, 64th, and the triplet of each except whole). There is no "no grid": D7's "no grid" becomes "snap off" (below); in the slice 2 code that is `GridSetting = 'none'`, with the last `GridId` still drawn and used for new-note length.
+- **The grid is always drawn**, following the meter and beat groups. The Grid selector sets its value: the 13 grid values of D7 (whole, half, quarter, eighth, sixteenth, 32nd, 64th, and the triplet of each except whole). There is no "no grid": D7's "no grid" becomes "snap off" (below); in the slice 2 code that is `GridSetting = 'none'`, with the last `GridId` still drawn.
 - When zoomed out so far that lines at the grid value would be closer than about 6px, the finer lines fade out. Beat and downbeat lines always stay.
-- **Snap** is a separate toggle, on by default. With snap on, placing, moving and resizing land on grid lines (a moved note's start snaps to a line). With snap off, starts and resized ends land on the exact tick and the grid stays as a guide **(call: resize is free too, unlike D7's "no grid" duration snapping, since the maintainer wants notes placeable off the grid)**. Double-click still places a note one grid value long.
+- **Snap** is a separate toggle, on by default. With snap on, placing, moving and resizing land on grid lines (a moved note's start snaps to a line). With snap off, starts and resized ends land on the exact tick and the grid stays as a guide **(call: resize is free too, unlike D7's "no grid" duration snapping, since the maintainer wants notes placeable off the grid)**. Double-click still places a note at the new-note length.
+- **New-note length:** a quarter to start, and separate from the grid. The digit keys 1–7 and Triplet (Ctrl+3) set it, like MuseScore's duration keys, and resizing a note sets it to that note's length. Picking a grid value doesn't change it. The bottom bar shows it as 'New notes: {length in musical terms}'. It lasts for the session **(call: maintainer, chunk 5 review: each key sets one thing; the digits follow MuseScore so step entry can reuse them)**.
 - Arrow keys move by one grid value whether snap is on or off.
 - The grid value and snap state are saved as the D21 grid preference.
 - The Grid selector shows a vector note symbol plus the name ("♪ Eighth", "♪³ Eighth triplet").
@@ -248,6 +250,7 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Playhead | Solid white 1.5px line across the grid with a small cap at the left end (top in roll). Dragging the cap seeks |
 | **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color and gets a 2px `danger` outline. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |
+| Note on a black key | Filled with `hand.*.black` instead of the hand color |
 
 **Refused edits without a drag (call):** paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash a 2px `danger` outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for keyboard edits.
 
@@ -266,7 +269,7 @@ During playback the view follows the playhead when View › Follow Playhead is o
 ### 6.7 Zoom and scroll
 
 - **Time axis:** zoom with the bottom-bar − / + buttons, Ctrl+= / Ctrl+−, or Ctrl + mouse wheel (centered on the pointer). Scroll with the wheel (falling view) or Shift + wheel / horizontal wheel (piano roll). **Zoom to Fit** (Ctrl+0) fits the whole arrangement's length.
-- **Key axis, falling view:** always fits every key of the layout to the canvas width, like Showcase. No key-axis zoom or scroll.
+- **Key axis, falling view:** always fits every key of the layout to the canvas width, like Showcase. No key-axis zoom or scroll. Notes fall in 12 even lanes per octave, like the back of a real piano's keys. White key fronts on the keyboard keep their full width, and black keys sit on their lanes (7⁄12 of a white key wide). The same holds in Showcase.
 - **Key axis, piano roll:** a fixed comfortable key height **(call: about 14px at 100% UI scale)**, scrolling vertically with the wheel. On open, it centers on the arrangement's pitch range (middle C when empty). If the whole layout fits at that height, there's no scrolling.
 - **Showcase:** always fits every key to the window width.
 - Note radius and note-name size come from the white-key width (falling view, Showcase) or key height (piano roll).
@@ -405,7 +408,8 @@ Ctrl means Cmd on macOS. Keys in *italics* are **position-based** (§10.2).
   - Active Hand ▸ Left *E*, Right *R*, Flip *T*
   - Set Hand ▸ Left *Shift+E*, Right *Shift+R*, Flip *Shift+T* (unassigned stays unassigned), Unassigned *Shift+Y*
   - Split by Pitch…
-  - Grid ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole)
+  - Note Length ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole, and when the length is not one grid value or its triplet; then no length is checked)
+  - Grid ▸ 64th *Shift+1*, 32nd *Shift+2*, Sixteenth *Shift+3*, Eighth *Shift+4*, Quarter *Shift+5*, Half *Shift+6*, Whole *Shift+7*, Triplet *Ctrl+Shift+3* (unavailable on Whole)
   - Snap to Grid *G*
 - **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Zoom to Fit (Ctrl+0), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
 - **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Preview Note Audio.
@@ -415,11 +419,11 @@ On the start screen, items that need an open arrangement are disabled. Showcase 
 
 **Arrow keys** move the selection in the direction the arrow points on screen: in falling view ↑/↓ move in time and ←/→ in pitch; in piano roll the reverse. One grid value or one semitone per press; Ctrl+arrow moves an octave or a measure. The view decides only which axis an arrow means; the command receives Δtick and Δpitch (orientation-independent, per `CLAUDE.md`).
 
-The grid number keys match MuseScore's duration keys, and Ctrl+3 matches its triplet key, so step entry (post-MVP) can reuse them.
+The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches its triplet key, so step entry (post-MVP) can reuse them. The grid uses the same keys with Shift.
 
 ### 10.2 Position-based vs letter-based keys
 
-- **Position-based** (matched on `KeyboardEvent.code`): Compasillo's own editing keys: E, R, T, G, Shift+E/R/T/Y, the grid digits 1–7, and Triplet (Ctrl+3, Cmd+3 on macOS: the modifier plus the physical 3 key). They stay in the same physical place on every layout (on AZERTY the digits work without Shift).
+- **Position-based** (matched on `KeyboardEvent.code`): Compasillo's own editing keys: E, R, T, G, Shift+E/R/T/Y, the digits 1–7 and Shift+1–7, and the two Triplets (Ctrl+3 and Ctrl+Shift+3; Cmd on macOS: the modifier plus the physical 3 key). They stay in the same physical place on every layout (on AZERTY the digits work without Shift).
 - **Letter-based** (matched on the character, per each OS's convention): standard commands such as Ctrl+Z, C, V, S, O and everything in the File and Edit menus.
 - **Labels** in tooltips, menus and the Shortcuts drawer show the character on the user's own keyboard for position-based keys, through Chromium's keyboard-layout map, falling back to US labels when unavailable. Labels refresh when the window regains focus.
 - Native menu items for position-based keys display the shortcut without registering it (Electron's `registerAccelerator: false`); the renderer handles the key. **Platform-specific: flag for manual testing on macOS and Linux.**

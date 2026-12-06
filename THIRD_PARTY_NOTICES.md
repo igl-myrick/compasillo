@@ -12,9 +12,13 @@ Compasillo is licensed under the GNU General Public License v3.0 or later. See [
 - **Location:** `src/renderer/src/assets/fonts/`. It ships as its own file, never embedded in the code.
 - **Changes:** none. The font is unmodified.
 
-### Planned
+### YDP Grand Piano soundfont
 
-- **YDP Grand Piano** soundfont (FreePats project), CC BY 3.0, added by the maintainer with its license file before slice 4.
+- **What:** the Yamaha Disklavier Pro grand piano soundfont, release 2016-08-04 (`YDP-GrandPiano-20160804.sf3`), the default piano sound.
+- **Copyright or credit:** produced by roberto@zenvoid.org for the FreePats project (https://freepats.zenvoid.org/), built from the Zenph Studios Yamaha Disklavier Pro Piano Multisamples for OLPC. The full notice is in [`resources/soundfonts/YDP-GrandPiano-20160804.txt`](resources/soundfonts/YDP-GrandPiano-20160804.txt), and ships with the app next to the soundfont.
+- **License:** Creative Commons Attribution 3.0 (CC BY 3.0), http://creativecommons.org/licenses/by/3.0/
+- **Location:** `resources/soundfonts/`. It ships as its own data file under `soundfonts/` next to the app (electron-builder `extraResources`), loaded at runtime, never embedded in the code.
+- **Changes:** converted from SF2 to SF3 (Ogg Vorbis compressed samples) by the Compasillo maintainer with sf3convert 20201011-1build2, using `sf3convert -z`, to fit GitHub's file size limit. No other changes. The in-app About/Credits entry comes with the credits screen.
 
 ## Dependencies
 
