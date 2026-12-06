@@ -429,7 +429,7 @@ Loading rejects files that break invariants 1, 3 or 4 with a clear error. For in
 - **Soundfont key range (measured in slice 4).**
   - The bundled YDP Grand Piano file's piano preset maps samples to MIDI 20–109 (G♯0–C♯8): one key past each end of the 88-key range (21–108). Keys outside 20–109 are silent with it.
   - The engine reads the *loaded* soundfont's range from its preset zones when it loads (`SoundfontInfo.keyRange`), since user soundfonts differ.
-  - **Pending the maintainer:** whether to warn that notes outside the range may be silent, and in what form. The two moments are importing a MIDI file with notes beyond the range (slice 7) and choosing the 128-key Extended layout (slice 5). No warning exists yet.
+  - **Warnings (maintainer decision, slice 4):** a short warning that notes outside the loaded soundfont's range may be silent, at two moments: choosing the 128-key Extended layout (built in slice 5) and importing a MIDI file with notes beyond the range (built in slice 7). Each uses the loaded soundfont's range. Wording is approved with those slices.
 - mute per track and per hand (D24)
 - hold and resume at a tick (D24)
 
