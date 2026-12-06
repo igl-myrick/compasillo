@@ -12,6 +12,8 @@ export type FrameInput = {
   view: ViewParams
   layout: CanvasLayout
   grid: GridId
+  /** How long a double-click's note would be; the insertion cell shows it. */
+  newNoteTicks: number
   theme: Theme
   overlay: EditorOverlay
 }

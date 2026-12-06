@@ -34,6 +34,7 @@ const frameFor = (
     project,
     layout,
     grid: 'eighth',
+    newNoteTicks: 240,
     theme: buildTheme(),
     overlay: { ...EMPTY_OVERLAY, ...overlay },
     view: viewParams({ orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0 }, layout),
@@ -124,6 +125,14 @@ describe('drawNotes', () => {
     expect(dash).toBeGreaterThanOrEqual(0)
     expect((calls[dash]?.args[0] as number[]).length).toBeGreaterThan(0)
     expect(calls.slice(dash).some((c) => c.op === 'strokeRect')).toBe(true)
+  })
+
+  it('draws the insertion cell at the new-note length', () => {
+    const frame = { ...frameFor('roll', withNotes([]), { insertion: { tick: 480, pitch: 60 } }) }
+    frame.newNoteTicks = 720
+    const cell = noteRect(frame.view, { startTick: 480, durationTicks: 720, pitch: 60 })
+    const rect = draw(frame).find((c) => c.op === 'roundRect')
+    expect(rect?.args.slice(0, 4)).toEqual([cell.x, cell.y, cell.width, cell.height])
   })
 
   it('draws the insertion cell and its line', () => {

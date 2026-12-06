@@ -44,6 +44,7 @@ const setup = (orientation: Orientation, notes: Note[], selection: string[] = []
     selection,
     grid: 'eighth',
     gridSetting: 'eighth',
+    newNoteTicks: 240,
   }
   const at = (tick: number, pitch: number, dur = 1): { x: number; y: number } => {
     const r = noteRect(view, { startTick: tick, durationTicks: dur, pitch })
@@ -72,6 +73,14 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
       pitch: 60,
       durationTicks: 240,
     })
+  })
+
+  it('places a note at the new-note length', () => {
+    const { env, at } = setup(orientation, [])
+    const pt = at(250, 60)
+    expect(
+      createGestureController().doubleClick(ptr(pt.x, pt.y), { ...env, newNoteTicks: 720 }),
+    ).toMatchObject({ kind: 'place', durationTicks: 720 })
   })
 
   it('selects a note on double-click over it', () => {
@@ -290,6 +299,7 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
         kind: 'drag',
         op: 'resize',
         ids: ['a'],
+        grabbedId: 'a',
         deltaTick: 480,
         done: false,
       })
@@ -338,7 +348,11 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
       const c = createGestureController()
       c.down(ptr(grab.x, grab.y), env)
       const to = at(482 + 240, 60)
-      expect(c.move(ptr(to.x, to.y), env)).toMatchObject({ op: 'resize', ids: ['a', 'b'] })
+      expect(c.move(ptr(to.x, to.y), env)).toMatchObject({
+        op: 'resize',
+        ids: ['a', 'b'],
+        grabbedId: 'a',
+      })
     })
 
     it('treats a resize press that never passes the threshold as a click', () => {

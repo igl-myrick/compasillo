@@ -3,6 +3,7 @@ import { Button } from '../../components/Button'
 import { canRedo, canUndo } from '../../model/history'
 import { useProjectStore } from '../../state/project-store'
 import { GridSelector } from './GridSelector'
+import { NewNoteLength } from './NewNoteLength'
 import styles from './BottomBar.module.css'
 
 // Transport, position, tempo, grid, hands and undo join this bar in later slices.
@@ -12,6 +13,7 @@ export function BottomBar(): React.JSX.Element {
   return (
     <footer className={styles.bar}>
       <GridSelector />
+      <NewNoteLength />
       <span className={styles.spacer} />
       <Button
         aria-label="Undo"

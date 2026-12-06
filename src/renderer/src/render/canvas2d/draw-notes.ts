@@ -1,6 +1,5 @@
 // Notes and the editor overlay, drawn in note-area coordinates (the caller has
 // already clipped and translated to the note area's corner).
-import { GRID_TICKS } from '../../model/grid'
 import type { Note } from '../../model/types'
 import type { EditorOverlay } from '../overlay'
 import { isBlackKey } from '../pitch-axis'
@@ -152,7 +151,7 @@ const drawInsertion = (
   if (point.pitch < pitch.low || point.pitch > pitch.high) return
   const cell = noteRect(frame.view, {
     startTick: point.tick,
-    durationTicks: GRID_TICKS[frame.grid],
+    durationTicks: frame.newNoteTicks,
     pitch: point.pitch,
   })
   ctx.strokeStyle = frame.theme.colors.insertion

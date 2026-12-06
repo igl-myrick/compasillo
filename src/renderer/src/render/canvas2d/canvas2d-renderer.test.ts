@@ -20,6 +20,7 @@ const setup = (orientation: 'falling' | 'roll', size: { width: number; height: n
     project,
     layout,
     grid: 'eighth',
+    newNoteTicks: 240,
     theme: buildTheme(),
     overlay: EMPTY_OVERLAY,
     view: viewParams(

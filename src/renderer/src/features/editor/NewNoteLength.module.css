@@ -1,0 +1,5 @@
+.length {
+  color: var(--text-muted);
+  white-space: nowrap;
+  margin-inline-start: var(--space-2);
+}

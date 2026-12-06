@@ -453,3 +453,57 @@ test('a missing built-in soundfont leaves auditions silent and editing working',
     rmSync(emptyDir, { recursive: true, force: true })
   }
 })
+
+test('new notes take the last resized length until a grid value is picked', async () => {
+  const app = await electron.launch({ args: [mainEntry] })
+  try {
+    const { page, host, center } = await openEditor(app, 'Sticky')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [, areaY, , areaH] = raw.split(',').map(Number) as [number, number, number, number]
+    const zoom = Number(await host.getAttribute('data-zoom'))
+    const scroll = Number(await host.getAttribute('data-scroll'))
+    // Falling view: time runs up from the note area's bottom edge.
+    const yAt = (tick: number): number => box.y + areaY + areaH - (tick - scroll) * zoom
+    const bar = page.getByTestId('new-note-length')
+    const length = page.getByTestId('selection-length')
+    const dragEnd = async (fromTick: number, toTick: number): Promise<void> => {
+      await page.mouse.move(center.x, yAt(fromTick) + 2)
+      await page.mouse.down()
+      await page.mouse.move(center.x, yAt(toTick) - 2, { steps: 8 })
+      await page.mouse.up()
+    }
+
+    await expect(bar).toHaveText('New notes: eighth')
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(length).toHaveText('eighth')
+    const start = Number(await host.getAttribute('data-selection-start'))
+
+    // 1. Resizing a note to a quarter makes new notes a quarter long.
+    await dragEnd(start + 240, start + 480)
+    await expect(length).toHaveText('quarter')
+    await expect(bar).toHaveText('New notes: quarter')
+
+    // 2. A double-click elsewhere places a quarter note.
+    await page.mouse.dblclick(center.x - 60, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await expect(length).toHaveText('quarter')
+
+    // 3. Picking a grid value resets it, even the one already chosen.
+    await page.keyboard.press('Digit4')
+    await expect(bar).toHaveText('New notes: eighth')
+
+    // 4. A refused resize leaves it alone: an eighth right after the quarter blocks it.
+    // The selection strip floats above the selected note; clear it so it covers nothing.
+    await page.keyboard.press('Escape')
+    await expect(host).toHaveAttribute('data-selection-count', '0')
+    await page.mouse.dblclick(center.x, yAt(start + 600))
+    await expect(host).toHaveAttribute('data-note-count', '3')
+    await dragEnd(start + 480, start + 720)
+    await expect(host).toHaveAttribute('data-note-count', '3')
+    await expect(bar).toHaveText('New notes: eighth')
+  } finally {
+    await app.close()
+  }
+})

@@ -24,6 +24,8 @@ export type GestureEnv = {
   selection: readonly string[]
   grid: GridId
   gridSetting: GridSetting
+  /** How long a placed note is (UI_SPEC §6.3). */
+  newNoteTicks: number
 }
 
 export type Intent =
@@ -42,7 +44,15 @@ export type Intent =
       deltaPitch: number
       done: boolean
     }
-  | { kind: 'drag'; op: 'resize'; ids: readonly string[]; deltaTick: number; done: boolean }
+  /** `grabbedId` is the note whose end was grabbed: its new length sets the new-note length. */
+  | {
+      kind: 'drag'
+      op: 'resize'
+      ids: readonly string[]
+      grabbedId: string
+      deltaTick: number
+      done: boolean
+    }
 
 export interface GestureController {
   down(p: PointerInput, env: GestureEnv): Intent
@@ -119,7 +129,14 @@ const dragIntent = (
       snapStartTick(meters, s.grabbedEnd + rawDelta, s.snap),
       s.grabbedStart + minLength,
     )
-    return { kind: 'drag', op: 'resize', ids: s.ids, deltaTick: end - s.grabbedEnd, done }
+    return {
+      kind: 'drag',
+      op: 'resize',
+      ids: s.ids,
+      grabbedId: s.id,
+      deltaTick: end - s.grabbedEnd,
+      done,
+    }
   }
   const { pitch } = musicAt(env.view, p.x, p.y)
   if (pitch !== null && s.downPitch !== null) s.lastDeltaPitch = pitch - s.downPitch
@@ -237,7 +254,7 @@ export const createGestureController = (): GestureController => {
         kind: 'place',
         tick: gridCellStart(env.project.meterChanges, tick, env.gridSetting),
         pitch,
-        durationTicks: GRID_TICKS[env.grid],
+        durationTicks: env.newNoteTicks,
       }
     },
 

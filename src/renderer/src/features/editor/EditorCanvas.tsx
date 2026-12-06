@@ -142,6 +142,7 @@ export function EditorCanvas(): React.JSX.Element {
         project,
         layout,
         grid: view.grid,
+        newNoteTicks: view.newNoteLength(),
         theme: useThemeStore.getState().theme,
         overlay: overlay(),
         view: viewParams(view, layout),
@@ -163,6 +164,7 @@ export function EditorCanvas(): React.JSX.Element {
         selection: useSelectionStore.getState().selection,
         grid: view.grid,
         gridSetting: view.gridSetting(),
+        newNoteTicks: view.newNoteLength(),
       }
     }
     // Coordinates are relative to the note area's corner, as the controller expects.
@@ -260,7 +262,15 @@ export function EditorCanvas(): React.JSX.Element {
       if (intent.done) {
         clearPreview()
         // A refused release changes nothing and makes no undo step.
-        if (!unchanged) runDrag(intent, true)
+        if (unchanged) return
+        const result = runDrag(intent, true)
+        // Only a resize that went through sets the new-note length (UI_SPEC §6.3).
+        if (result.ok && intent.op === 'resize') {
+          const grabbed = result.project.tracks
+            .flatMap((t) => t.notes)
+            .find((n) => n.id === intent.grabbedId)
+          if (grabbed) useViewStore.getState().setNewNoteTicks(grabbed.durationTicks)
+        }
         return
       }
       if (unchanged) {

@@ -2,7 +2,7 @@
 // The time zoom is shared by both views, so switching keeps your place.
 import { create } from 'zustand'
 import { LAYOUT_RANGES } from '@shared/constants'
-import { DEFAULT_GRID, type GridId, type GridSetting } from '../model/grid'
+import { DEFAULT_GRID, GRID_TICKS, type GridId, type GridSetting } from '../model/grid'
 import type { Project } from '../model/types'
 import type { Orientation } from '../render/transform'
 import {
@@ -28,6 +28,10 @@ interface ViewStore extends ViewState {
   setGrid(grid: GridId): void
   toggleSnap(): void
   gridSetting(): GridSetting
+  /** Set by a resize; null means one grid value (UI_SPEC §6.3). Session only. */
+  newNoteTicks: number | null
+  setNewNoteTicks(ticks: number): void
+  newNoteLength(): number
   canvasSize: Size
   canvasLayout: CanvasLayout | null
   setCanvasSize(size: Size): void
@@ -58,16 +62,23 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
   pitchScrollPx: 0,
   grid: DEFAULT_GRID,
   snap: true,
+  newNoteTicks: null,
   canvasSize: { width: 0, height: 0 },
   canvasLayout: null,
 
   setGrid: (grid) => {
-    set({ grid })
+    // Any pick resets the new-note length, even of the current value: it's the way back
+    // to one grid value after a resize.
+    set({ grid, newNoteTicks: null })
   },
   toggleSnap: () => {
     set({ snap: !get().snap })
   },
   gridSetting: () => (get().snap ? get().grid : 'none'),
+  setNewNoteTicks: (newNoteTicks) => {
+    set({ newNoteTicks })
+  },
+  newNoteLength: () => get().newNoteTicks ?? GRID_TICKS[get().grid],
 
   setCanvasSize: (canvasSize) => {
     const s = get()
@@ -85,6 +96,7 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
       pxPerTick: DEFAULT_PX_PER_TICK,
       scrollTick: 0,
       pitchScrollPx: 0,
+      newNoteTicks: null,
       // grid and snap are app-wide choices, so they survive opening another project
       canvasLayout: layoutFor('falling', get().canvasSize, p),
     })
