@@ -149,12 +149,12 @@ const hsl = (hex: string): { h: number; s: number; l: number } => {
 }
 
 describe('deriveBlackKeyShade', () => {
-  it('lowers lightness by 0.08 and keeps hue and saturation', () => {
+  it('lowers lightness by 0.14 and keeps hue and saturation', () => {
     const base = hsl('#45d3c4')
     const shade = hsl(deriveBlackKeyShade('#45d3c4'))
     expect(Math.abs(shade.h - base.h)).toBeLessThanOrEqual(1)
     expect(Math.abs(shade.s - base.s)).toBeLessThanOrEqual(0.01)
-    expect(Math.abs(shade.l - (base.l - 0.08))).toBeLessThanOrEqual(0.005)
+    expect(Math.abs(shade.l - (base.l - 0.14))).toBeLessThanOrEqual(0.005)
   })
 
   it('keeps black black', () => {
@@ -162,7 +162,7 @@ describe('deriveBlackKeyShade', () => {
   })
 
   it('darkens white to a light grey', () => {
-    expect(deriveBlackKeyShade('#ffffff')).toBe('#ebebeb')
+    expect(deriveBlackKeyShade('#ffffff')).toBe('#dbdbdb')
   })
 
   it('gives a valid color for a grey', () => {

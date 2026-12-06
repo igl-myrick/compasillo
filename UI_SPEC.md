@@ -74,7 +74,7 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `hand.left` | `#f4a259` | Left-hand notes (default; per-project override) |
 | `hand.unassigned` | `#7a849f` | Unassigned notes (default; per-project override) |
 | `hand.*.ink` | derived | Text and side bars on a note: the hand color darkened to about 22% lightness, same hue (defaults: right `#0a3a35`, left `#4a2606`) **(call: derived, so custom colors get matching ink)** |
-| `hand.*.black` | derived | Fill of notes on black keys: the hand color at HSL lightness − 0.08, same hue and saturation **(call: derived, so custom colors get a matching shade; tuned by eye)** |
+| `hand.*.black` | derived | Fill of notes on black keys: the hand color at HSL lightness − 0.14, same hue and saturation **(call: derived, so custom colors get a matching shade; tuned by eye)** |
 | `grid.downbeat` | `rgba(200,210,255,.22)` | Downbeat lines |
 | `grid.downbeatChanged` | `rgba(200,210,255,.32)` | Downbeat lines that carry a change label |
 | `grid.beat` | `rgba(160,180,255,.07)` | Beat and subdivision lines; also Showcase guide lines |

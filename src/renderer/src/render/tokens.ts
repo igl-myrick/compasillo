@@ -131,13 +131,13 @@ const hslToHex = ({ h, s, l }: Hsl): string => {
 export const deriveInk = (hex: string): string => hslToHex({ ...hexToHsl(hex), l: 0.15 })
 
 /**
- * The fill of notes on black keys (UI_SPEC §3.1): the hand color 0.08 darker in HSL
+ * The fill of notes on black keys (UI_SPEC §3.1): the hand color 0.14 darker in HSL
  * lightness, same hue and saturation. Derived, like the ink, so custom colors get a
  * matching shade. The amount is provisional, to be tuned by eye.
  */
 export const deriveBlackKeyShade = (hex: string): string => {
   const hsl = hexToHsl(hex)
-  return hslToHex({ ...hsl, l: Math.max(0, hsl.l - 0.08) })
+  return hslToHex({ ...hsl, l: Math.max(0, hsl.l - 0.14) })
 }
 
 export type HandColorKey = 'left' | 'right' | 'unassigned'
