@@ -25,7 +25,8 @@ export interface FileActions {
   close(): Promise<void>
 }
 
-export const REPAIR_BANNER = 'Some overlapping notes were trimmed.'
+export const REPAIR_BANNER =
+  'There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite.'
 
 export const createFileActions = (api: FileApi): FileActions => {
   const save = async (saveAs: boolean): Promise<boolean> => {

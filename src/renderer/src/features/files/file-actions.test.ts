@@ -179,7 +179,9 @@ describe('openText (Review Focus 3)', () => {
     })
     expect(opened).toBe(true)
     expect(useUiStore.getState().screen).toBe('editor')
-    expect(useUiStore.getState().banner).toBe('Some overlapping notes were trimmed.')
+    expect(useUiStore.getState().banner).toBe(
+      'There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite.',
+    )
     expect(useDocumentStore.getState().path).toBe('/o.cmps')
     expect(isDirty()).toBe(true)
   })

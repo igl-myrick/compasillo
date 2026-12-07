@@ -442,7 +442,7 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 **Import banner** (slim, top of Editor, after a MIDI import; only lines that apply; **Details** expands, ✕ dismisses):
 "Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · 5/4 converted to … · hands split at middle C"
 
-**Repaired on open** (same banner style): "Some overlapping notes were trimmed."
+**Repaired on open** (same banner style): "There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite."
 
 **Missing soundfont** (banner at startup): "Your soundfont wasn't found. Using the built-in piano. [Choose…]"
 
