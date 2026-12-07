@@ -16,9 +16,8 @@ import { Glyph } from '../../components/Glyph'
 import { Segmented } from '../../components/Segmented'
 import { Select } from '../../components/Select'
 import { TextField } from '../../components/TextField'
-import { useProjectStore } from '../../state/project-store'
+import { startArrangement } from '../../state/document-store'
 import { randomId } from '../../state/ids'
-import { useViewStore } from '../../state/view-store'
 import { useUiStore } from '../../state/ui-store'
 import { MeterEditor } from '../meter-editor/MeterEditor'
 import {
@@ -76,12 +75,8 @@ export function NewArrangementDialog(): React.JSX.Element {
 
   const create = (): void => {
     if (!result.ok) return
-    const project = createProject(result.options, randomId)
-    useProjectStore.getState().openProject(project)
-    useViewStore.getState().resetForProject(project)
-    const ui = useUiStore.getState()
-    ui.closeDialog()
-    ui.setScreen('editor')
+    useUiStore.getState().closeDialog()
+    startArrangement(createProject(result.options, randomId))
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {

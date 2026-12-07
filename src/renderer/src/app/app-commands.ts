@@ -1,6 +1,7 @@
 // The app's command registry, wired to the stores, and the commands that belong to
 // no single screen.
 import { ZOOM_STEP } from '../render/viewport'
+import { useDocumentStore } from '../state/document-store'
 import { useProjectStore } from '../state/project-store'
 import { useSelectionStore } from '../state/selection-store'
 import { useUiStore } from '../state/ui-store'
@@ -104,6 +105,7 @@ export const registerAppCommands = (): void => {
     'file.close',
     () => {
       useProjectStore.getState().closeProject()
+      useDocumentStore.getState().reset()
       useUiStore.getState().setScreen('start')
     },
     { isEnabled: hasArrangement },
