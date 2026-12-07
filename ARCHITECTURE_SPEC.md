@@ -505,6 +505,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 
 ### Slice 5: Arrangement and files
 - Hands (D16): active-hand control and modifier-click, reassign, split by pitch, colors plus a non-color cue.
+- The Look drawer with hand colors and the color picker (`UI_SPEC.md` §8.2). Recent files show a placeholder icon; thumbnails come in slice 6.
 - Tempo, meter and key markers through downbeat tabs, with editing of existing markers (D5, D6, D11, D27). Layout change (D2).
 - Save and save as, unsaved-change tracking and a prompt on close, open with the `format` check, file association on all three OSes including macOS `open-file`.
 - Settings file (D21), and recent files on the start screen.
@@ -512,7 +513,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - **Done:** an arrangement with hands, a tempo change, a meter change and a key change survives quitting, including reopening by double-click.
 
 ### Slice 6: Showcase
-- Showcase screen (D14, D19): full window, native full screen, hiding transport (play, pause, seek, restart), fall speed, one-screen lead-in, ending hold, lit keys, title card, note names spelled from the key (D27), guide lines, opt-in key glow, gradient backgrounds.
+- Showcase screen (D14, D19): full window, native full screen, hiding transport (play, pause, seek, restart), fall speed, one-screen lead-in, ending hold, lit keys, title card, note names spelled from the key (D27), guide lines, opt-in key glow, gradient backgrounds. The Look drawer's Showcase section and Preview button. Start-screen thumbnails.
 - The Editor play button with a playhead.
 - Engine scheduling and the position clock. Renderer performance requirements (§7).
 - **Done:** open an arrangement in Showcase and screen-record a clean video from start to finish.

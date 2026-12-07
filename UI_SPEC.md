@@ -154,6 +154,7 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
 - Missing files (D21) are dimmed and show **Remove** instead of Showcase.
 - Footer: Settings · Credits · version.
 - The thumbnail is a small render of the arrangement's opening in falling-notes style **(call: generated on save and stored in the app's cache folder, not in the project file)**.
+- Until slice 6, rows show a plain placeholder icon instead of the thumbnail, and Showcase ▶ is disabled.
 
 ### 5.1 New-arrangement dialog
 
