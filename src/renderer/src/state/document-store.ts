@@ -73,5 +73,7 @@ export const startArrangement = (
   if (opened) useDocumentStore.getState().markOpened(opened.path, opened.needsSave)
   else useDocumentStore.getState().markNew()
   useViewStore.getState().resetForProject(project)
+  // A notice about the previous arrangement doesn't carry over.
+  useUiStore.getState().dismissBanner()
   useUiStore.getState().setScreen('editor')
 }

@@ -4,6 +4,7 @@ import { App } from './app/App'
 import { registerAppCommands, runCommand, startCommandSync } from './app/app-commands'
 import { startKeyboard } from './app/keyboard'
 import { startMenuBridge } from './app/menu-bridge'
+import { startDocumentSync } from './features/files/document-sync'
 import { applyTheme } from './app/theme'
 import { buildTheme } from './render/tokens'
 import { useThemeStore } from './state/theme-store'
@@ -30,6 +31,7 @@ async function start(): Promise<void> {
     useUiStore.getState().setKeyLabels(labels)
   })
   startCommandSync()
+  startDocumentSync()
   startKeyboard(info.platform)
 
   createRoot(root).render(

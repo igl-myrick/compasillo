@@ -16,6 +16,8 @@ interface UiState {
   keyLabels: Readonly<Record<string, string>>
   /** A pointer gesture on the note canvas is in progress; floating UI hides meanwhile. */
   gestureActive: boolean
+  /** A one-line notice at the top of the editor, e.g. after a file was repaired. */
+  banner: string | null
   setScreen(screen: Screen): void
   openDialog(dialog: DialogId): void
   closeDialog(): void
@@ -24,6 +26,8 @@ interface UiState {
   setAppInfo(info: { platform: AppPlatform; version: string }): void
   setKeyLabels(labels: Readonly<Record<string, string>>): void
   setGestureActive(active: boolean): void
+  showBanner(text: string): void
+  dismissBanner(): void
 }
 
 export const useUiStore = create<UiState>()((set) => ({
@@ -34,8 +38,9 @@ export const useUiStore = create<UiState>()((set) => ({
   version: '',
   keyLabels: {},
   gestureActive: false,
+  banner: null,
   setScreen: (screen) => {
-    set({ screen, drawer: null })
+    set(screen === 'start' ? { screen, drawer: null, banner: null } : { screen, drawer: null })
   },
   openDialog: (dialog) => {
     set({ dialog })
@@ -57,5 +62,11 @@ export const useUiStore = create<UiState>()((set) => ({
   },
   setGestureActive: (gestureActive) => {
     set({ gestureActive })
+  },
+  showBanner: (banner) => {
+    set({ banner })
+  },
+  dismissBanner: () => {
+    set({ banner: null })
   },
 }))

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useUiStore } from '../../state/ui-store'
 import { ShortcutsDrawer } from '../shortcuts/ShortcutsDrawer'
+import { Banner } from './Banner'
 import { BottomBar } from './BottomBar'
 import { EditorCanvas } from './EditorCanvas'
 import { registerEditCommands } from './edit-commands'
@@ -20,6 +21,7 @@ export function EditorScreen(): React.JSX.Element {
         <div className={styles.stage}>
           <EditorCanvas />
           <EmptyHint />
+          <Banner />
           <SelectionStrip />
           {drawer === 'shortcuts' && <ShortcutsDrawer />}
         </div>

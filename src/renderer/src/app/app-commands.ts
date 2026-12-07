@@ -1,7 +1,7 @@
 // The app's command registry, wired to the stores, and the commands that belong to
 // no single screen.
 import { ZOOM_STEP } from '../render/viewport'
-import { useDocumentStore } from '../state/document-store'
+import { fileActions } from '../features/files/app-file-actions'
 import { useProjectStore } from '../state/project-store'
 import { useSelectionStore } from '../state/selection-store'
 import { useUiStore } from '../state/ui-store'
@@ -99,14 +99,32 @@ const registerViewCommands = (): void => {
 
 export const registerAppCommands = (): void => {
   registerCommand('file.new', () => {
-    useUiStore.getState().openDialog('newArrangement')
+    // Asks about unsaved work before the New dialog opens, not after it.
+    void fileActions.confirmLeave().then((ok) => {
+      if (ok) useUiStore.getState().openDialog('newArrangement')
+    })
   })
+  registerCommand('file.open', () => {
+    void fileActions.openFromDialog()
+  })
+  registerCommand(
+    'file.save',
+    () => {
+      void fileActions.save(false)
+    },
+    { isEnabled: hasArrangement },
+  )
+  registerCommand(
+    'file.saveAs',
+    () => {
+      void fileActions.save(true)
+    },
+    { isEnabled: hasArrangement },
+  )
   registerCommand(
     'file.close',
     () => {
-      useProjectStore.getState().closeProject()
-      useDocumentStore.getState().reset()
-      useUiStore.getState().setScreen('start')
+      void fileActions.close()
     },
     { isEnabled: hasArrangement },
   )
