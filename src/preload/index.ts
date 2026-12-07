@@ -1,7 +1,15 @@
 // Sandboxed preload: only `electron` may be required at runtime. Shared code is
 // bundled in, and the shared imports here are types or plain constants.
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC_CHANNELS, type AppInfo, type IpcChannels, type PreloadApi } from '@shared/ipc'
+import {
+  IPC_CHANNELS,
+  type AppInfo,
+  type IpcChannels,
+  type OpenResult,
+  type PreloadApi,
+  type SaveResult,
+  type UnsavedChoice,
+} from '@shared/ipc'
 import { isCommandId } from '@shared/shortcuts'
 
 const api: PreloadApi = {
@@ -27,6 +35,20 @@ const api: PreloadApi = {
   },
   setKeyLabels: (labels) => {
     ipcRenderer.send(IPC_CHANNELS.menuSetKeyLabels, labels)
+  },
+  openFileDialog: () => ipcRenderer.invoke(IPC_CHANNELS.fileOpenDialog) as Promise<OpenResult>,
+  readFile: (path) => ipcRenderer.invoke(IPC_CHANNELS.fileRead, { path }) as Promise<OpenResult>,
+  saveFile: (request) => ipcRenderer.invoke(IPC_CHANNELS.fileSave, request) as Promise<SaveResult>,
+  confirmUnsaved: (title) =>
+    ipcRenderer.invoke(IPC_CHANNELS.documentConfirmUnsaved, { title }) as Promise<UnsavedChoice>,
+  showError: async (message, detail) => {
+    await ipcRenderer.invoke(
+      IPC_CHANNELS.appShowError,
+      detail === undefined ? { message } : { message, detail },
+    )
+  },
+  setDocumentState: (info) => {
+    ipcRenderer.send(IPC_CHANNELS.documentSetState, info)
   },
 }
 

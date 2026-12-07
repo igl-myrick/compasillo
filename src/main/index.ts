@@ -1,8 +1,39 @@
-import { app, BrowserWindow, ipcMain, Menu, session, type IpcMainEvent } from 'electron'
-import { join } from 'path'
-import { APP_ID, APP_NAME } from '@shared/constants'
-import { IPC_CHANNELS, type AppInfo, type AppPlatform, type MenuState } from '@shared/ipc'
-import { keyLabelsSchema, menuStateSchema, textFocusSchema } from '@shared/ipc-schemas'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  session,
+  type FileFilter,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+  type MessageBoxOptions,
+} from 'electron'
+import { dirname, join } from 'path'
+import { APP_ID, APP_NAME, PROJECT_EXTENSION } from '@shared/constants'
+import {
+  IPC_CHANNELS,
+  type AppInfo,
+  type AppPlatform,
+  type DocumentInfo,
+  type MenuState,
+  type OpenResult,
+  type SaveResult,
+  type UnsavedChoice,
+} from '@shared/ipc'
+import {
+  confirmUnsavedSchema,
+  documentInfoSchema,
+  keyLabelsSchema,
+  menuStateSchema,
+  noPayloadSchema,
+  readFileSchema,
+  saveFileSchema,
+  showErrorSchema,
+  textFocusSchema,
+} from '@shared/ipc-schemas'
+import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, buildMenuTemplate } from './menu'
 import { readSoundfont, soundfontPath } from './soundfont'
@@ -59,6 +90,32 @@ function dispatchMenuCommand(id: CommandId): void {
   window.webContents.send(IPC_CHANNELS.menuCommand, id)
 }
 
+// Every path the renderer may name. It only ever sends back a path main handed it.
+const paths = createPathRegistry()
+
+// The open arrangement, as the renderer last reported it.
+let documentInfo: DocumentInfo = null
+
+const PROJECT_FILTERS: FileFilter[] = [
+  { name: `${APP_NAME} projects`, extensions: [PROJECT_EXTENSION] },
+  // Files are identified by content, so any file may be opened.
+  { name: 'All files', extensions: ['*'] },
+]
+
+function windowTitle(info: DocumentInfo): string {
+  return info ? `${info.title} — ${APP_NAME}` : APP_NAME
+}
+
+type TitledWindow = Pick<BrowserWindow, 'setTitle' | 'setDocumentEdited' | 'setRepresentedFilename'>
+
+function showDocumentState(window: TitledWindow): void {
+  window.setTitle(windowTitle(documentInfo))
+  if (process.platform === 'darwin') {
+    window.setDocumentEdited(documentInfo?.dirty ?? false)
+    window.setRepresentedFilename(documentInfo?.path ?? '')
+  }
+}
+
 function rebuildMenu(): void {
   const template = buildMenuTemplate({
     platform: appPlatform(),
@@ -85,6 +142,12 @@ function createWindow(): void {
     },
   })
 
+  // Main owns the window title (the document's title); the page's <title> never replaces it.
+  mainWindow.on('page-title-updated', (event) => {
+    event.preventDefault()
+  })
+  showDocumentState(mainWindow)
+
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
@@ -106,12 +169,121 @@ function createWindow(): void {
 }
 
 // Only the app's own page may talk to main.
-function fromOwnPage(event: IpcMainEvent): boolean {
+function fromOwnPage(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
   const url = event.senderFrame?.url
   return url !== undefined && isOwnAppUrl(url, appLocation)
 }
 
+type Parser<T> = { safeParse(v: unknown): { success: true; data: T } | { success: false } }
+
+/** Parses an invoke payload from the app's own page, or throws so the call rejects. */
+function checked<T>(event: IpcMainInvokeEvent, schema: Parser<T>, payload: unknown): T {
+  const parsed = schema.safeParse(payload)
+  if (!fromOwnPage(event) || !parsed.success) throw new Error('Rejected IPC request')
+  return parsed.data
+}
+
+// The dialog functions are looked up on `dialog` at call time, never destructured,
+// so the end-to-end tests can replace them.
+async function showMessageBox(
+  event: IpcMainInvokeEvent,
+  options: MessageBoxOptions,
+): Promise<number> {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const result = await (window
+    ? dialog.showMessageBox(window, options)
+    : dialog.showMessageBox(options))
+  return result.response
+}
+
+async function openFromDialog(event: IpcMainInvokeEvent): Promise<OpenResult> {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const options = { properties: ['openFile' as const], filters: PROJECT_FILTERS }
+  const result = await (window
+    ? dialog.showOpenDialog(window, options)
+    : dialog.showOpenDialog(options))
+  const path = result.filePaths[0]
+  if (result.canceled || !path) return { ok: false, reason: 'canceled' }
+  paths.allow(path)
+  return readProjectFile(path)
+}
+
+async function saveDocument(
+  event: IpcMainInvokeEvent,
+  text: string,
+  saveAs: boolean,
+): Promise<SaveResult> {
+  let target = !saveAs && documentInfo?.path ? documentInfo.path : null
+  if (!target) {
+    const folder = documentInfo?.path ? dirname(documentInfo.path) : app.getPath('documents')
+    const options = {
+      defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '')),
+      filters: PROJECT_FILTERS,
+    }
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const result = await (window
+      ? dialog.showSaveDialog(window, options)
+      : dialog.showSaveDialog(options))
+    if (result.canceled || !result.filePath) return { ok: false, reason: 'canceled' }
+    target = result.filePath
+    paths.allow(target)
+  }
+  try {
+    await writeFileAtomic(target, text)
+    return { ok: true, path: target }
+  } catch (e) {
+    return { ok: false, reason: 'io', message: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+const UNSAVED_CHOICES: readonly UnsavedChoice[] = ['save', 'discard', 'cancel']
+
+function registerFileHandlers(): void {
+  ipcMain.handle(IPC_CHANNELS.fileOpenDialog, (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    return openFromDialog(event)
+  })
+  ipcMain.handle(IPC_CHANNELS.fileRead, (event, payload: unknown): Promise<OpenResult> => {
+    const { path } = checked(event, readFileSchema, payload)
+    if (!paths.has(path)) return Promise.resolve({ ok: false, reason: 'not-allowed' })
+    return readProjectFile(path)
+  })
+  ipcMain.handle(IPC_CHANNELS.fileSave, (event, payload: unknown) => {
+    const { text, saveAs } = checked(event, saveFileSchema, payload)
+    return saveDocument(event, text, saveAs)
+  })
+  ipcMain.handle(
+    IPC_CHANNELS.documentConfirmUnsaved,
+    async (event, payload: unknown): Promise<UnsavedChoice> => {
+      const { title } = checked(event, confirmUnsavedSchema, payload)
+      const response = await showMessageBox(event, {
+        type: 'warning',
+        message: `Save changes to “${title}”?`,
+        buttons: ['Save', "Don't Save", 'Cancel'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      })
+      return UNSAVED_CHOICES[response] ?? 'cancel'
+    },
+  )
+  ipcMain.handle(IPC_CHANNELS.appShowError, async (event, payload: unknown): Promise<void> => {
+    const { message, detail } = checked(event, showErrorSchema, payload)
+    await showMessageBox(event, { type: 'error', message, ...(detail ? { detail } : {}) })
+  })
+  ipcMain.on(IPC_CHANNELS.documentSetState, (event, payload: unknown) => {
+    const parsed = documentInfoSchema.safeParse(payload)
+    if (!fromOwnPage(event) || !parsed.success) return
+    const info = parsed.data
+    if (info?.path && !paths.has(info.path)) return
+    documentInfo = info
+    // The app has one window.
+    for (const window of BrowserWindow.getAllWindows()) showDocumentState(window)
+  })
+}
+
 function registerIpcHandlers(): void {
+  registerFileHandlers()
   ipcMain.on(IPC_CHANNELS.menuSetState, (event, payload: unknown) => {
     const parsed = menuStateSchema.safeParse(payload)
     if (!fromOwnPage(event) || !parsed.success) return

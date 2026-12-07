@@ -15,6 +15,25 @@ export interface MenuState {
   checked: CommandId[]
 }
 
+export type OpenedFile = { path: string; text: string }
+
+export type OpenResult =
+  | { ok: true; file: OpenedFile }
+  | { ok: false; reason: 'canceled' | 'not-allowed' }
+  | { ok: false; reason: 'io'; message: string }
+
+export type SaveResult =
+  | { ok: true; path: string }
+  | { ok: false; reason: 'canceled' }
+  | { ok: false; reason: 'io'; message: string }
+
+/** What the renderer tells main about the open arrangement. null: no arrangement is open. */
+export type DocumentInfo = { path: string | null; title: string; dirty: boolean } | null
+
+export type UnsavedChoice = 'save' | 'discard' | 'cancel'
+
+export type SaveRequest = { text: string; saveAs: boolean }
+
 /** Request/response channels (`invoke`/`handle`). */
 export interface IpcChannels {
   'app:get-info': { request: undefined; response: AppInfo }
@@ -25,6 +44,14 @@ export interface IpcChannels {
       | { ok: true; bytes: ArrayBuffer; name: string }
       | { ok: false; reason: 'missing' | 'unreadable' }
   }
+  /** Shows the Open dialog; the chosen file is read and returned. */
+  'file:open-dialog': { request: undefined; response: OpenResult }
+  /** Only a path main handed out earlier; anything else is 'not-allowed'. */
+  'file:read': { request: { path: string }; response: OpenResult }
+  /** Writes to the document's path, or asks for one when there's none or saveAs is set. */
+  'file:save': { request: SaveRequest; response: SaveResult }
+  'document:confirm-unsaved': { request: { title: string }; response: UnsavedChoice }
+  'app:show-error': { request: { message: string; detail?: string }; response: undefined }
 }
 
 /**
@@ -40,6 +67,8 @@ export interface IpcEvents {
   'menu:set-text-focus': boolean
   /** renderer → main: the keyboard-layout labels of the position-based keys */
   'menu:set-key-labels': Record<string, string>
+  /** renderer → main: the open arrangement's path, title and unsaved state */
+  'document:set-state': DocumentInfo
 }
 
 export const IPC_CHANNELS = {
@@ -49,6 +78,12 @@ export const IPC_CHANNELS = {
   menuSetState: 'menu:set-state',
   menuSetTextFocus: 'menu:set-text-focus',
   menuSetKeyLabels: 'menu:set-key-labels',
+  fileOpenDialog: 'file:open-dialog',
+  fileRead: 'file:read',
+  fileSave: 'file:save',
+  documentConfirmUnsaved: 'document:confirm-unsaved',
+  appShowError: 'app:show-error',
+  documentSetState: 'document:set-state',
 } as const satisfies Record<string, keyof IpcChannels | keyof IpcEvents>
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -60,4 +95,10 @@ export interface PreloadApi {
   setMenuState(state: MenuState): void
   setTextFocus(focused: boolean): void
   setKeyLabels(labels: Record<string, string>): void
+  openFileDialog(): Promise<OpenResult>
+  readFile(path: string): Promise<OpenResult>
+  saveFile(request: SaveRequest): Promise<SaveResult>
+  confirmUnsaved(title: string): Promise<UnsavedChoice>
+  showError(message: string, detail?: string): Promise<void>
+  setDocumentState(info: DocumentInfo): void
 }
