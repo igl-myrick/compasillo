@@ -50,6 +50,18 @@ const api: PreloadApi = {
   setDocumentState: (info) => {
     ipcRenderer.send(IPC_CHANNELS.documentSetState, info)
   },
+  onCloseRequested: (cb) => {
+    const listener = (): void => {
+      cb()
+    }
+    ipcRenderer.on(IPC_CHANNELS.appCloseRequested, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.appCloseRequested, listener)
+    }
+  },
+  confirmClose: () => {
+    ipcRenderer.send(IPC_CHANNELS.appCloseConfirmed)
+  },
 }
 
 contextBridge.exposeInMainWorld('api', api)

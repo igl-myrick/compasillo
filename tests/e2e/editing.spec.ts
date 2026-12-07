@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
+import { answerMessageBoxes, closeApp, pressAccelerator } from './app-helpers'
 
 const mainEntry = resolve(__dirname, '../../out/main/index.js')
 // Launched from the repository root (as `pnpm dev` does), app.getAppPath() is the root,
@@ -13,46 +14,6 @@ const menuItem = (app: ElectronApplication, id: string) =>
     const item = Menu.getApplicationMenu()?.getMenuItemById(itemId)
     return { enabled: item?.enabled }
   }, id)
-
-/**
- * Presses a menu shortcut. Playwright's keyboard dispatches synthetic events that
- * never reach Electron's menu accelerators, so these go through main's input path.
- * On macOS the menu bar matches key equivalents against real keyboard events only,
- * so there the menu item that owns the shortcut is found and clicked instead: that
- * still proves the key is bound to the right command. Real Cmd keys are checked by hand.
- */
-const pressAccelerator = (app: ElectronApplication, keyCode: string, shift = false) =>
-  app.evaluate(
-    ({ BrowserWindow, Menu }, { keyCode, shift }) => {
-      if (process.platform === 'darwin') {
-        const accelerator = ['CmdOrCtrl', ...(shift ? ['Shift'] : []), keyCode].join('+')
-        const owners: Electron.MenuItem[] = []
-        const walk = (menu: Electron.Menu | null | undefined): void => {
-          for (const entry of menu?.items ?? []) {
-            if (entry.accelerator === accelerator) owners.push(entry)
-            walk(entry.submenu)
-          }
-        }
-        walk(Menu.getApplicationMenu())
-        const [owner] = owners
-        if (owners.length !== 1 || !owner) {
-          throw new Error(`${String(owners.length)} menu items own ${accelerator}`)
-        }
-        if (!owner.enabled) return
-        // Electron types MenuItem.click as a bare Function.
-        const click = owner.click as () => void
-        click()
-        return
-      }
-      const contents = BrowserWindow.getAllWindows()[0]?.webContents
-      if (!contents) throw new Error('No window')
-      const modifiers: Array<'shift' | 'control'> = ['control']
-      if (shift) modifiers.push('shift')
-      contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
-      contents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
-    },
-    { keyCode, shift },
-  )
 
 test('slice smoke: create notes, select, delete and undo in both views', async () => {
   const app = await electron.launch({ args: [mainEntry] })
@@ -129,11 +90,13 @@ test('slice smoke: create notes, select, delete and undo in both views', async (
     // The menu follows.
     // Undo and Redo stay enabled in the menu for text fields, so Delete shows the state.
     await expect.poll(() => menuItem(app, 'edit.delete')).toMatchObject({ enabled: true })
+    // The arrangement was never saved, so leaving asks first.
+    await answerMessageBoxes(app, 1)
     await page.getByRole('button', { name: 'Start' }).click()
     await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
     await expect.poll(() => menuItem(app, 'edit.delete')).toMatchObject({ enabled: false })
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -161,7 +124,7 @@ test('dragging a note sideways moves it to another key', async () => {
     await expect(host).toHaveAttribute('data-note-count', '1')
     await expect.poll(() => host.getAttribute('data-note-pitches')).not.toBe(before)
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -223,7 +186,7 @@ test('arrows nudge the selection, Shift+digits and G drive the grid, overlaps ar
     await expect(host).toHaveAttribute('data-note-count', '2')
     await expect(page.getByText(/Would overlap another/)).toBeVisible()
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -263,7 +226,7 @@ test('the Grid selector hands focus back to the editor after a mouse choice only
     await expect(list).toBeHidden()
     await expect(button).toBeFocused()
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -298,7 +261,7 @@ test('copy and paste at the insertion point, and duplicate', async () => {
     await pressAccelerator(app, 'D')
     await expect(host).toHaveAttribute('data-note-count', '3')
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -341,7 +304,7 @@ test('the selection strip shows velocity and length, edits velocity, and says mi
     await expect(host).toHaveAttribute('data-selection-count', '2')
     await expect(velocity).toHaveValue('mixed')
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -373,7 +336,7 @@ test('a typed velocity is applied once when the canvas is clicked instead of Ent
     await pressAccelerator(app, 'Z')
     await expect(velocity).toHaveValue('80')
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -432,7 +395,7 @@ test('the first edit starts audio, and Preview Note Audio toggles', async () => 
     // The SF3 decoder (WebAssembly) must not be blocked by the CSP.
     expect(errors.filter((e) => /Vorbis|WebAssembly|Content Security/.test(e))).toEqual([])
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -449,7 +412,7 @@ test('a missing built-in soundfont leaves auditions silent and editing working',
     await page.mouse.click(center.x, center.y)
     await expect(host).toHaveAttribute('data-selection-count', '1')
   } finally {
-    await app.close()
+    await closeApp(app)
     rmSync(emptyDir, { recursive: true, force: true })
   }
 })
@@ -519,6 +482,6 @@ test('the digit keys and a resize set the new-note length, and the grid leaves i
     await expect(length).toHaveText('quarter')
     await expect(bar).toHaveText('New notes: eighth')
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })

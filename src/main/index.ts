@@ -33,6 +33,7 @@ import {
   showErrorSchema,
   textFocusSchema,
 } from '@shared/ipc-schemas'
+import { createCloseGuard, type CloseGuard } from './close-guard'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, buildMenuTemplate } from './menu'
@@ -102,6 +103,13 @@ const PROJECT_FILTERS: FileFilter[] = [
   { name: 'All files', extensions: ['*'] },
 ]
 
+// The window's close guard. The app has one window; macOS may make a new one later.
+let closeGuard: CloseGuard | null = null
+
+// Set when the user asked to quit, so a close confirmed after the unsaved prompt
+// carries on quitting on macOS too, where closing the window alone doesn't quit.
+let quitting = false
+
 function windowTitle(info: DocumentInfo): string {
   return info ? `${info.title} — ${APP_NAME}` : APP_NAME
 }
@@ -147,6 +155,22 @@ function createWindow(): void {
     event.preventDefault()
   })
   showDocumentState(mainWindow)
+
+  // With unsaved changes the close waits while the renderer asks Save / Don't Save / Cancel.
+  const guard = createCloseGuard({
+    isDirty: () => documentInfo?.dirty ?? false,
+    ask: () => {
+      mainWindow.webContents.send(IPC_CHANNELS.appCloseRequested)
+    },
+  })
+  closeGuard = guard
+  mainWindow.on('close', (event) => {
+    guard.onClose(event)
+  })
+  mainWindow.on('closed', () => {
+    if (closeGuard === guard) closeGuard = null
+    documentInfo = null
+  })
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
@@ -264,7 +288,10 @@ function registerFileHandlers(): void {
         cancelId: 2,
         noLink: true,
       })
-      return UNSAVED_CHOICES[response] ?? 'cancel'
+      const choice = UNSAVED_CHOICES[response] ?? 'cancel'
+      closeGuard?.settled()
+      if (choice === 'cancel') quitting = false
+      return choice
     },
   )
   ipcMain.handle(IPC_CHANNELS.appShowError, async (event, payload: unknown): Promise<void> => {
@@ -279,6 +306,12 @@ function registerFileHandlers(): void {
     documentInfo = info
     // The app has one window.
     for (const window of BrowserWindow.getAllWindows()) showDocumentState(window)
+  })
+  ipcMain.on(IPC_CHANNELS.appCloseConfirmed, (event, payload: unknown) => {
+    if (!fromOwnPage(event) || payload !== undefined) return
+    closeGuard?.confirmed()
+    for (const window of BrowserWindow.getAllWindows()) window.close()
+    if (quitting) app.quit()
   })
 }
 
@@ -331,6 +364,10 @@ void app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('before-quit', () => {
+  quitting = true
 })
 
 // macOS convention: closing the last window doesn't quit the app.

@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 import { _electron as electron, expect, test } from '@playwright/test'
 import { APP_NAME } from '../../src/shared/constants'
 import { cspFor } from '../../src/shared/csp'
+import { closeApp } from './app-helpers'
 
 const mainEntry = resolve(__dirname, '../../out/main/index.js')
 
@@ -57,6 +58,6 @@ test('launches one secure window', async () => {
 
     expect(consoleErrors).toEqual([])
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })

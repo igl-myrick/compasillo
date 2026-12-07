@@ -4,6 +4,7 @@ import { App } from './app/App'
 import { registerAppCommands, runCommand, startCommandSync } from './app/app-commands'
 import { startKeyboard } from './app/keyboard'
 import { startMenuBridge } from './app/menu-bridge'
+import { fileActions } from './features/files/app-file-actions'
 import { startDocumentSync } from './features/files/document-sync'
 import { applyTheme } from './app/theme'
 import { buildTheme } from './render/tokens'
@@ -32,6 +33,13 @@ async function start(): Promise<void> {
   })
   startCommandSync()
   startDocumentSync()
+  // Closing the window or quitting with unsaved changes: main holds the close until
+  // the user has answered here.
+  window.api.onCloseRequested(() => {
+    void fileActions.confirmLeave().then((ok) => {
+      if (ok) window.api.confirmClose()
+    })
+  })
   startKeyboard(info.platform)
 
   createRoot(root).render(

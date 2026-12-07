@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { _electron as electron, expect, test } from '@playwright/test'
+import { closeApp } from './app-helpers'
 
 const mainEntry = resolve(__dirname, '../../out/main/index.js')
 
@@ -78,7 +79,7 @@ test('new-arrangement dialog: typing stays in the text field, and Create opens t
     await expect(dialog).toBeHidden()
     await expect(page.getByRole('heading', { name: 'Smoke' })).toBeVisible()
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -94,7 +95,7 @@ test('Esc closes the dialog and Space presses the focused button', async () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })
 
@@ -128,6 +129,6 @@ test('meter editor: a beat-group entry wider than the field keeps its end in vie
     await expect(field).toHaveValue('12+12+12+12+12+12+1')
     await expect.poll(async () => (await metrics()).hiddenAfterEnd).toBeLessThanOrEqual(1)
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 })

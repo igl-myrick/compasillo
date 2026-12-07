@@ -69,6 +69,10 @@ export interface IpcEvents {
   'menu:set-key-labels': Record<string, string>
   /** renderer → main: the open arrangement's path, title and unsaved state */
   'document:set-state': DocumentInfo
+  /** main → renderer: the window is closing (or the app quitting) with unsaved changes */
+  'app:close-requested': undefined
+  /** renderer → main: it's fine to close; the unsaved changes were saved or discarded */
+  'app:close-confirmed': undefined
 }
 
 export const IPC_CHANNELS = {
@@ -84,6 +88,8 @@ export const IPC_CHANNELS = {
   documentConfirmUnsaved: 'document:confirm-unsaved',
   appShowError: 'app:show-error',
   documentSetState: 'document:set-state',
+  appCloseRequested: 'app:close-requested',
+  appCloseConfirmed: 'app:close-confirmed',
 } as const satisfies Record<string, keyof IpcChannels | keyof IpcEvents>
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -101,4 +107,7 @@ export interface PreloadApi {
   confirmUnsaved(title: string): Promise<UnsavedChoice>
   showError(message: string, detail?: string): Promise<void>
   setDocumentState(info: DocumentInfo): void
+  /** Returns a function that stops listening. */
+  onCloseRequested(cb: () => void): () => void
+  confirmClose(): void
 }
