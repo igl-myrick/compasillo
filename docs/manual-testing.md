@@ -24,6 +24,14 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on.
 - [ ] Audio in the packaged app (`pnpm package`, then open the DMG's app): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the app bundle.
 
+### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
+- [ ] Cmd+S, Cmd+Shift+S and Cmd+O pressed as keys save, save as and open. (CI clicks the menu items instead of pressing the keys.)
+- [ ] The native Open and Save dialogs: the "All files" choice lets you pick a project with another extension, and the Save dialog suggests the title as the file name.
+- [ ] With unsaved changes, Cmd+Q asks Save / Don't Save / Cancel. Cancel keeps the app open with the arrangement; Don't Save quits.
+- [ ] With unsaved changes, closing the window with its red button asks the same (Cmd+W closes the arrangement instead, and asks too). Don't Save closes the window and the app keeps running in the dock; clicking the dock icon opens a new window on the start screen.
+- [ ] The title bar reads "{title} — Compasillo". With unsaved changes the close button shows the edited dot; it clears after saving.
+- [ ] After saving or opening a file, the title bar shows the file's icon, and Cmd-clicking the title shows its folder path.
+
 ## Linux
 
 Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (GNOME, KDE, …), and note which.
@@ -41,6 +49,12 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] The selection strip sits next to the selected notes without covering them, in both views.
 - [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on. Note the sound system (PipeWire, PulseAudio).
 - [ ] Audio in the packaged app (AppImage, .deb and .rpm from `pnpm package`): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the packaged app.
+
+### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
+- [ ] The native Open and Save dialogs appear (GTK or the KDE portal, depending on the desktop). The "All files" choice lets you pick a project with another extension.
+- [ ] Saving with a name typed without `.cmps` still saves a file that Open… reads back. Note whether your dialog added the extension.
+- [ ] With unsaved changes, closing the window and File › Exit ask Save / Don't Save / Cancel. Cancel keeps the arrangement open; Don't Save closes the app.
+- [ ] The window title reads "{title} — Compasillo" in the title bar and the taskbar or dock.
 
 ## Any OS: other keyboard layouts
 
