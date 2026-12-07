@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { documentInfoSchema, saveFileSchema } from '@shared/ipc-schemas'
+import { confirmUnsavedSchema, documentInfoSchema, saveFileSchema } from '@shared/ipc-schemas'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 
 let dir = ''
@@ -83,6 +83,13 @@ describe('file IPC schemas', () => {
   it('saveFileSchema rejects a non-string text', () => {
     expect(saveFileSchema.safeParse({ text: 3, saveAs: false }).success).toBe(false)
     expect(saveFileSchema.safeParse({ text: '{}', saveAs: true }).success).toBe(true)
+  })
+  it('shortens a long title to 500 characters for display, rather than rejecting it', () => {
+    const long = 'a'.repeat(5000)
+    const parsed = documentInfoSchema.parse({ path: null, title: long, dirty: false })
+    expect(parsed?.title).toBe(`${'a'.repeat(500)}…`)
+    expect(confirmUnsavedSchema.parse({ title: long }).title).toBe(`${'a'.repeat(500)}…`)
+    expect(confirmUnsavedSchema.parse({ title: 'a'.repeat(500) }).title).toBe('a'.repeat(500))
   })
   it('documentInfoSchema accepts null', () => {
     expect(documentInfoSchema.safeParse(null).success).toBe(true)

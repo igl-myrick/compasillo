@@ -23,6 +23,8 @@ const MAX_PATH = 4096
 const MAX_MESSAGE = 2000
 /** Generous: a long arrangement is a few megabytes of JSON. */
 const MAX_PROJECT_TEXT = 64 * 1024 * 1024
+/** Window titles and dialogs show far less than this; the OS clips the rest. */
+const MAX_DISPLAY_TITLE = 500
 
 /**
  * Project titles have no length limit, so a long one is shortened for the window title
@@ -31,7 +33,7 @@ const MAX_PROJECT_TEXT = 64 * 1024 * 1024
 const displayTitle = z
   .string()
   .max(MAX_PROJECT_TEXT)
-  .transform((t) => (t.length > MAX_MESSAGE ? `${t.slice(0, MAX_MESSAGE)}…` : t))
+  .transform((t) => (t.length > MAX_DISPLAY_TITLE ? `${t.slice(0, MAX_DISPLAY_TITLE)}…` : t))
 
 export const readFileSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH) })
 
