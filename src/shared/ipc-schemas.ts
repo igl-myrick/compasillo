@@ -57,5 +57,7 @@ export const showErrorSchema = z.strictObject({
   detail: z.string().max(MAX_MESSAGE).optional(),
 })
 
+export { settingsPatchSchema } from './settings-schema'
+
 /** Channels that take no request. */
 export const noPayloadSchema = z.undefined()

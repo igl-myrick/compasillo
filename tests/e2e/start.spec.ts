@@ -1,12 +1,10 @@
-import { resolve } from 'node:path'
-import { _electron as electron, expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { APP_NAME } from '../../src/shared/constants'
 import { closeApp } from './app-helpers'
-
-const mainEntry = resolve(__dirname, '../../out/main/index.js')
+import { launchApp } from './launch-app'
 
 test('start screen offers a new arrangement and the menus follow it', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await expect(page.getByRole('heading', { name: APP_NAME })).toBeVisible()
@@ -27,6 +25,6 @@ test('start screen offers a new arrangement and the menus follow it', async () =
       )
       .toEqual({ newEnabled: true, closeEnabled: false })
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })

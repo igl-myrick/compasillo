@@ -1,13 +1,9 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
+import { join } from 'node:path'
+import { expect, test, type ElectronApplication } from '@playwright/test'
 import { answerMessageBoxes, closeApp, pressAccelerator } from './app-helpers'
-
-const mainEntry = resolve(__dirname, '../../out/main/index.js')
-// Launched from the repository root (as `pnpm dev` does), app.getAppPath() is the root,
-// where main finds resources/soundfonts in development; from mainEntry it is out/main.
-const appRoot = resolve(__dirname, '../..')
+import { launchApp } from './launch-app'
 
 const menuItem = (app: ElectronApplication, id: string) =>
   app.evaluate(({ Menu }, itemId) => {
@@ -16,7 +12,7 @@ const menuItem = (app: ElectronApplication, id: string) =>
   }, id)
 
 test('slice smoke: create notes, select, delete and undo in both views', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -96,12 +92,12 @@ test('slice smoke: create notes, select, delete and undo in both views', async (
     await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
     await expect.poll(() => menuItem(app, 'edit.delete')).toMatchObject({ enabled: false })
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })
 
 test('dragging a note sideways moves it to another key', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -124,12 +120,12 @@ test('dragging a note sideways moves it to another key', async () => {
     await expect(host).toHaveAttribute('data-note-count', '1')
     await expect.poll(() => host.getAttribute('data-note-pitches')).not.toBe(before)
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })
 
 test('arrows nudge the selection, Shift+digits and G drive the grid, overlaps are refused', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -186,12 +182,12 @@ test('arrows nudge the selection, Shift+digits and G drive the grid, overlaps ar
     await expect(host).toHaveAttribute('data-note-count', '2')
     await expect(page.getByText(/Would overlap another/)).toBeVisible()
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })
 
 test('the Grid selector hands focus back to the editor after a mouse choice only', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -226,12 +222,12 @@ test('the Grid selector hands focus back to the editor after a mouse choice only
     await expect(list).toBeHidden()
     await expect(button).toBeFocused()
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })
 
 test('copy and paste at the insertion point, and duplicate', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -261,12 +257,12 @@ test('copy and paste at the insertion point, and duplicate', async () => {
     await pressAccelerator(app, 'D')
     await expect(host).toHaveAttribute('data-note-count', '3')
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })
 
 test('the selection strip shows velocity and length, edits velocity, and says mixed', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -304,12 +300,12 @@ test('the selection strip shows velocity and length, edits velocity, and says mi
     await expect(host).toHaveAttribute('data-selection-count', '2')
     await expect(velocity).toHaveValue('mixed')
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })
 
 test('a typed velocity is applied once when the canvas is clicked instead of Enter', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -336,7 +332,7 @@ test('a typed velocity is applied once when the canvas is clicked instead of Ent
     await pressAccelerator(app, 'Z')
     await expect(velocity).toHaveValue('80')
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })
 
@@ -363,7 +359,7 @@ const audioMenuItem = (app: ElectronApplication) =>
 
 test('the first edit starts audio, and Preview Note Audio toggles', async () => {
   const errors: string[] = []
-  const app = await electron.launch({ args: [appRoot] })
+  const { app, userData } = await launchApp({ root: true })
   try {
     const { page, host, center } = await openEditor(app, 'Audio')
     page.on('console', (m) => {
@@ -395,13 +391,13 @@ test('the first edit starts audio, and Preview Note Audio toggles', async () => 
     // The SF3 decoder (WebAssembly) must not be blocked by the CSP.
     expect(errors.filter((e) => /Vorbis|WebAssembly|Content Security/.test(e))).toEqual([])
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })
 
 test('a missing built-in soundfont leaves auditions silent and editing working', async () => {
   const emptyDir = mkdtempSync(join(tmpdir(), 'soundfont-missing-'))
-  const app = await electron.launch({ args: [appRoot, `--soundfont-dir=${emptyDir}`] })
+  const { app, userData } = await launchApp({ root: true, args: [`--soundfont-dir=${emptyDir}`] })
   try {
     const { page, host, center } = await openEditor(app, 'No sound')
     await page.mouse.dblclick(center.x, center.y)
@@ -412,13 +408,13 @@ test('a missing built-in soundfont leaves auditions silent and editing working',
     await page.mouse.click(center.x, center.y)
     await expect(host).toHaveAttribute('data-selection-count', '1')
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
     rmSync(emptyDir, { recursive: true, force: true })
   }
 })
 
 test('the digit keys and a resize set the new-note length, and the grid leaves it alone', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const { page, host, center } = await openEditor(app, 'Sticky')
     const box = await host.boundingBox()
@@ -482,6 +478,6 @@ test('the digit keys and a resize set the new-note length, and the grid leaves i
     await expect(length).toHaveText('quarter')
     await expect(bar).toHaveText('New notes: eighth')
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })

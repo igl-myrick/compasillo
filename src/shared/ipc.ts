@@ -1,3 +1,4 @@
+import type { SettingsPatch, SettingsView } from './settings-schema'
 import type { CommandId } from './shortcuts'
 
 /** The platforms the app ships on. Main narrows process.platform to this. */
@@ -52,6 +53,9 @@ export interface IpcChannels {
   'file:save': { request: SaveRequest; response: SaveResult }
   'document:confirm-unsaved': { request: { title: string }; response: UnsavedChoice }
   'app:show-error': { request: { message: string; detail?: string }; response: undefined }
+  'settings:get': { request: undefined; response: SettingsView }
+  /** Returns the settings after the change. */
+  'settings:update': { request: SettingsPatch; response: SettingsView }
 }
 
 /**
@@ -90,6 +94,8 @@ export const IPC_CHANNELS = {
   documentSetState: 'document:set-state',
   appCloseRequested: 'app:close-requested',
   appCloseConfirmed: 'app:close-confirmed',
+  settingsGet: 'settings:get',
+  settingsUpdate: 'settings:update',
 } as const satisfies Record<string, keyof IpcChannels | keyof IpcEvents>
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -110,4 +116,6 @@ export interface PreloadApi {
   /** Returns a function that stops listening. */
   onCloseRequested(cb: () => void): () => void
   confirmClose(): void
+  getSettings(): Promise<SettingsView>
+  updateSettings(patch: SettingsPatch): Promise<SettingsView>
 }

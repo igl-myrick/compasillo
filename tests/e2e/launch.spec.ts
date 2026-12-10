@@ -1,13 +1,11 @@
-import { resolve } from 'node:path'
-import { _electron as electron, expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { APP_NAME } from '../../src/shared/constants'
 import { cspFor } from '../../src/shared/csp'
 import { closeApp } from './app-helpers'
-
-const mainEntry = resolve(__dirname, '../../out/main/index.js')
+import { launchApp } from './launch-app'
 
 test('launches one secure window', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     const consoleErrors: string[] = []
@@ -56,8 +54,17 @@ test('launches one secure window', async () => {
     // Every permission request is denied until a slice needs one (e.g. MIDI input).
     expect(await page.evaluate(() => Notification.requestPermission())).toBe('denied')
 
+    // Tests never read or write the developer's own settings.
+    expect(await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'))).toBe(
+      userData,
+    )
+    expect(await page.evaluate(() => window.api.getSettings())).toMatchObject({
+      grid: 'eighth',
+      recent: [],
+    })
+
     expect(consoleErrors).toEqual([])
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })

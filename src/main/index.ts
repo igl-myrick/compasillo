@@ -10,6 +10,7 @@ import {
   type IpcMainInvokeEvent,
   type MessageBoxOptions,
 } from 'electron'
+import { existsSync } from 'fs'
 import { dirname, join } from 'path'
 import { APP_ID, APP_NAME, PROJECT_EXTENSION } from '@shared/constants'
 import {
@@ -30,6 +31,7 @@ import {
   noPayloadSchema,
   readFileSchema,
   saveFileSchema,
+  settingsPatchSchema,
   showErrorSchema,
   textFocusSchema,
 } from '@shared/ipc-schemas'
@@ -37,6 +39,7 @@ import { createCloseGuard, type CloseGuard } from './close-guard'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, buildMenuTemplate } from './menu'
+import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
 
@@ -272,6 +275,16 @@ function registerFileHandlers(): void {
     if (!paths.has(path)) return Promise.resolve({ ok: false, reason: 'not-allowed' })
     return readProjectFile(path)
   })
+  ipcMain.handle(IPC_CHANNELS.settingsGet, async (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    return (await settings()).view()
+  })
+  ipcMain.handle(IPC_CHANNELS.settingsUpdate, async (event, payload: unknown) => {
+    const patch = checked(event, settingsPatchSchema, payload)
+    const store = await settings()
+    await store.update(patch)
+    return store.view()
+  })
   ipcMain.handle(IPC_CHANNELS.fileSave, (event, payload: unknown) => {
     const { text, saveAs } = checked(event, saveFileSchema, payload)
     return saveDocument(event, text, saveAs)
@@ -353,6 +366,23 @@ function registerIpcHandlers(): void {
 }
 
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+
+// Tests give each run its own user-data folder, so settings and recent files never
+// leak between tests or into the developer's own. Ignored in a packaged app.
+if (!app.isPackaged && app.commandLine.hasSwitch('test-user-data')) {
+  app.setPath('userData', app.commandLine.getSwitchValue('test-user-data'))
+}
+
+// Read once, when first needed after startup. Main is the settings file's only writer.
+let settingsStore: Promise<SettingsStore> | null = null
+function settings(): Promise<SettingsStore> {
+  settingsStore ??= createSettingsStore(join(app.getPath('userData'), 'settings.json'), {
+    now: () => new Date(),
+    exists: (path) => existsSync(path),
+    home: app.getPath('home'),
+  })
+  return settingsStore
+}
 
 void app.whenReady().then(() => {
   denyAllPermissions()

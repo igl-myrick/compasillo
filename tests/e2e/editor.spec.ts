@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
+import { expect, test, type ElectronApplication } from '@playwright/test'
 import { answerMessageBoxes, closeApp, pressAccelerator } from './app-helpers'
+import { launchApp } from './launch-app'
 
-const mainEntry = resolve(__dirname, '../../out/main/index.js')
 const rendererAssets = resolve(__dirname, '../../out/renderer/assets')
 
 const menuItem = (app: ElectronApplication, id: string) =>
@@ -13,7 +13,7 @@ const menuItem = (app: ElectronApplication, id: string) =>
   }, id)
 
 test('slice smoke: create an arrangement, zoom, scroll and switch views', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
 
@@ -91,6 +91,6 @@ test('slice smoke: create an arrangement, zoom, scroll and switch views', async 
     await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
     await expect.poll(() => menuItem(app, 'file.close')).toMatchObject({ enabled: false })
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })

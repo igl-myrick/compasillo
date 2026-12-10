@@ -10,6 +10,7 @@ import {
   type SaveResult,
   type UnsavedChoice,
 } from '@shared/ipc'
+import type { SettingsView } from '@shared/settings-schema'
 import { isCommandId } from '@shared/shortcuts'
 
 const api: PreloadApi = {
@@ -59,6 +60,9 @@ const api: PreloadApi = {
       ipcRenderer.removeListener(IPC_CHANNELS.appCloseRequested, listener)
     }
   },
+  getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGet) as Promise<SettingsView>,
+  updateSettings: (patch) =>
+    ipcRenderer.invoke(IPC_CHANNELS.settingsUpdate, patch) as Promise<SettingsView>,
   confirmClose: () => {
     ipcRenderer.send(IPC_CHANNELS.appCloseConfirmed)
   },

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { _electron as electron, expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { APP_NAME } from '../../src/shared/constants'
 import {
   answerMessageBoxes,
@@ -11,8 +11,8 @@ import {
   messageBoxes,
   pressAccelerator,
 } from './app-helpers'
+import { launchApp } from './launch-app'
 
-const mainEntry = resolve(__dirname, '../../out/main/index.js')
 const wrongFormat = resolve(__dirname, '../fixtures/projects/wrong-format.json')
 
 const DONT_SAVE = 1
@@ -38,7 +38,7 @@ const placeNote = async (page: Page, fx: number, fy: number): Promise<void> => {
 test('slice smoke: save, reopen, the unsaved prompt and opening a non-project', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'files-e2e-'))
   const saved = join(folder, 'Round trip.cmps')
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     const host = page.getByTestId('editor-canvas')
@@ -89,13 +89,13 @@ test('slice smoke: save, reopen, the unsaved prompt and opening a non-project', 
       .toBe(`This file isn't a ${APP_NAME} project.`)
     await expect(newButton).toBeVisible()
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
     rmSync(folder, { recursive: true, force: true })
   }
 })
 
 test('closing the window with unsaved changes asks first', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await createArrangement(page, 'Closing')
@@ -128,6 +128,6 @@ test('closing the window with unsaved changes asks first', async () => {
       await exited
     }
   } finally {
-    await closeApp(app)
+    await closeApp(app, userData)
   }
 })

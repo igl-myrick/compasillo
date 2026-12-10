@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs'
 // Shared helpers for driving the app's menus and native dialogs from end-to-end tests.
 import type { ElectronApplication } from '@playwright/test'
 
@@ -84,12 +85,14 @@ export const answerOpenDialog = (app: ElectronApplication, path: string) =>
 /**
  * Quits the app, discarding unsaved work: quitting asks Save / Don't Save / Cancel
  * first, and a real native box would wait forever. Safe after the app has exited.
+ * Deletes the test's user-data folder (from launchApp) once the app is gone.
  */
-export const closeApp = async (app: ElectronApplication): Promise<void> => {
+export const closeApp = async (app: ElectronApplication, userData?: string): Promise<void> => {
   try {
     await answerMessageBoxes(app, 1)
   } catch {
     // The app is already gone.
   }
   await app.close()
+  if (userData) rmSync(userData, { recursive: true, force: true })
 }
