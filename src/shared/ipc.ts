@@ -56,6 +56,8 @@ export interface IpcChannels {
   'settings:get': { request: undefined; response: SettingsView }
   /** Returns the settings after the change. */
   'settings:update': { request: SettingsPatch; response: SettingsView }
+  /** Takes a file off the recent list, e.g. one that no longer exists. */
+  'settings:remove-recent': { request: { path: string }; response: SettingsView }
 }
 
 /**
@@ -77,6 +79,10 @@ export interface IpcEvents {
   'app:close-requested': undefined
   /** renderer → main: it's fine to close; the unsaved changes were saved or discarded */
   'app:close-confirmed': undefined
+  /** main → renderer: open this file (File › Open Recent); the path is in the registry */
+  'file:open-path': string
+  /** main → renderer: main changed the settings itself (the recent list after a save or an open) */
+  'settings:changed': SettingsView
 }
 
 export const IPC_CHANNELS = {
@@ -96,6 +102,9 @@ export const IPC_CHANNELS = {
   appCloseConfirmed: 'app:close-confirmed',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
+  settingsRemoveRecent: 'settings:remove-recent',
+  fileOpenPath: 'file:open-path',
+  settingsChanged: 'settings:changed',
 } as const satisfies Record<string, keyof IpcChannels | keyof IpcEvents>
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -118,4 +127,9 @@ export interface PreloadApi {
   confirmClose(): void
   getSettings(): Promise<SettingsView>
   updateSettings(patch: SettingsPatch): Promise<SettingsView>
+  removeRecent(path: string): Promise<SettingsView>
+  /** Returns a function that stops listening. */
+  onOpenPath(cb: (path: string) => void): () => void
+  /** Returns a function that stops listening. */
+  onSettingsChanged(cb: (view: SettingsView) => void): () => void
 }

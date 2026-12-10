@@ -5,6 +5,9 @@
   flex-direction: column;
   align-items: center;
   padding-top: 12vh;
+  /* Room for the footer, which sits over the bottom edge. */
+  padding-bottom: var(--space-7);
+  box-sizing: border-box;
 }
 
 /* Placeholder styling: the maintainer replaces the wordmark (UI_SPEC §5). */

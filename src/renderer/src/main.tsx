@@ -30,6 +30,12 @@ async function start(): Promise<void> {
   // Remembered preferences are in place before the first render, so nothing flickers.
   applySettingsView(await window.api.getSettings())
   startSettingsSync(window.api)
+  // Main changes the recent list itself after a save or an open.
+  window.api.onSettingsChanged(applySettingsView)
+  // File › Open Recent.
+  window.api.onOpenPath((path) => {
+    void fileActions.openPath(path)
+  })
 
   registerAppCommands()
   startMenuBridge(runCommand, (labels) => {

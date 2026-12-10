@@ -1,0 +1,133 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import {
+  answerMessageBoxes,
+  answerOpenDialog,
+  answerSaveDialog,
+  closeApp,
+  messageBoxes,
+  pressAccelerator,
+} from './app-helpers'
+import { launchApp } from './launch-app'
+
+const wrongFormat = resolve(__dirname, '../fixtures/projects/wrong-format.json')
+
+const createArrangement = async (page: Page, title: string): Promise<void> => {
+  await page.getByRole('button', { name: 'New arrangement' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+  await dialog.getByRole('textbox', { name: 'Title' }).fill(title)
+  await dialog.getByRole('button', { name: 'Create' }).click()
+}
+
+const recentList = (page: Page) => page.getByRole('region', { name: 'Recent' })
+
+const openRecentLabels = (app: ElectronApplication) =>
+  app.evaluate(({ Menu }) => {
+    const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'File')
+    const recent = file?.submenu?.items.find((i) => i.label === 'Open Recent')
+    return { enabled: recent?.enabled, labels: recent?.submenu?.items.map((i) => i.label) ?? [] }
+  })
+
+test('a saved file appears in the recent list and opens from it and from the menu', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recent-e2e-'))
+  const saved = join(folder, 'Recent one.cmps')
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await expect(recentList(page)).toBeHidden()
+    expect(await openRecentLabels(app)).toEqual({ enabled: false, labels: [] })
+
+    await createArrangement(page, 'Recent one')
+    await answerSaveDialog(app, saved)
+    await pressAccelerator(app, 'S')
+    await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+    await expect
+      .poll(() => openRecentLabels(app))
+      .toEqual({ enabled: true, labels: ['Recent one'] })
+
+    await page.getByRole('button', { name: 'Start' }).click()
+    const row = recentList(page).getByRole('button', { name: /Recent one/ })
+    await expect(row).toBeVisible()
+    await expect(row).toContainText('today')
+    await expect(recentList(page).getByRole('button', { name: 'Showcase ▶' })).toBeDisabled()
+
+    await row.click()
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+    await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+    await expect
+      .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle()))
+      .toContain('Recent one')
+
+    // File › Open Recent, from the start screen.
+    await page.getByRole('button', { name: 'Start' }).click()
+    await app.evaluate(({ Menu }) => {
+      const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'File')
+      const recent = file?.submenu?.items.find((i) => i.label === 'Open Recent')
+      recent?.submenu?.items[0]?.click()
+    })
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+// Review Focus 3: a file that fails to open never joins the list.
+test('a file that is not a project is not added to the recent list', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await answerMessageBoxes(app, 0)
+    await answerOpenDialog(app, wrongFormat)
+    await page.getByRole('button', { name: 'Open…' }).click()
+    await expect.poll(async () => (await messageBoxes(app)).length).toBe(1)
+    await expect(recentList(page)).toBeHidden()
+    expect(await openRecentLabels(app)).toEqual({ enabled: false, labels: [] })
+    expect((await page.evaluate(() => window.api.getSettings())).recent).toEqual([])
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('a missing file is dimmed with Remove, and Remove lasts after a relaunch', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recent-e2e-'))
+  const saved = join(folder, 'Gone soon.cmps')
+  const first = await launchApp()
+  const userData = first.userData
+  try {
+    const page = await first.app.firstWindow()
+    await createArrangement(page, 'Gone soon')
+    await answerSaveDialog(first.app, saved)
+    await pressAccelerator(first.app, 'S')
+    await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+    await expect.poll(() => openRecentLabels(first.app)).toMatchObject({ labels: ['Gone soon'] })
+  } finally {
+    await closeApp(first.app)
+  }
+  rmSync(saved)
+
+  const second = await launchApp({ userData })
+  try {
+    const page = await second.app.firstWindow()
+    const list = recentList(page)
+    await expect(list.getByRole('button', { name: /Gone soon/ })).toBeVisible()
+    await expect(list.getByRole('button', { name: 'Showcase ▶' })).toHaveCount(0)
+    await list.getByRole('button', { name: 'Remove' }).click()
+    await expect(list).toBeHidden()
+    expect(await openRecentLabels(second.app)).toEqual({ enabled: false, labels: [] })
+  } finally {
+    await closeApp(second.app)
+  }
+
+  const third = await launchApp({ userData })
+  try {
+    const page = await third.app.firstWindow()
+    await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
+    await expect(recentList(page)).toBeHidden()
+  } finally {
+    await closeApp(third.app, userData)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

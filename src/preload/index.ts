@@ -63,6 +63,27 @@ const api: PreloadApi = {
   getSettings: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGet) as Promise<SettingsView>,
   updateSettings: (patch) =>
     ipcRenderer.invoke(IPC_CHANNELS.settingsUpdate, patch) as Promise<SettingsView>,
+  removeRecent: (path) =>
+    ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveRecent, { path }) as Promise<SettingsView>,
+  onOpenPath: (cb) => {
+    const listener = (_event: IpcRendererEvent, path: unknown): void => {
+      if (typeof path === 'string') cb(path)
+    }
+    ipcRenderer.on(IPC_CHANNELS.fileOpenPath, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.fileOpenPath, listener)
+    }
+  },
+  onSettingsChanged: (cb) => {
+    // From main itself, which builds the view; no shape check needed here.
+    const listener = (_event: IpcRendererEvent, view: SettingsView): void => {
+      cb(view)
+    }
+    ipcRenderer.on(IPC_CHANNELS.settingsChanged, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.settingsChanged, listener)
+    }
+  },
   confirmClose: () => {
     ipcRenderer.send(IPC_CHANNELS.appCloseConfirmed)
   },

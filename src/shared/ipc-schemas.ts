@@ -37,6 +37,8 @@ const displayTitle = z
 
 export const readFileSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH) })
 
+export const removeRecentSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH) })
+
 export const saveFileSchema = z.strictObject({
   text: z.string().max(MAX_PROJECT_TEXT),
   saveAs: z.boolean(),

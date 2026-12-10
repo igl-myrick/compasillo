@@ -30,6 +30,7 @@ import {
   menuStateSchema,
   noPayloadSchema,
   readFileSchema,
+  removeRecentSchema,
   saveFileSchema,
   settingsPatchSchema,
   showErrorSchema,
@@ -64,10 +65,16 @@ function denyAllPermissions(): void {
 }
 
 // What the renderer last reported. The app has one window, so one copy is enough.
-const menuInputs: { state: MenuState; labels: Record<string, string>; textFocus: boolean } = {
+const menuInputs: {
+  state: MenuState
+  labels: Record<string, string>
+  textFocus: boolean
+  recent: readonly { path: string; title: string }[]
+} = {
   state: { enabled: [], checked: [] },
   labels: {},
   textFocus: false,
+  recent: [],
 }
 
 const TEXT_ACTIONS: Partial<
@@ -134,6 +141,8 @@ function rebuildMenu(): void {
     state: menuInputs.state,
     labels: menuInputs.labels,
     dispatch: dispatchMenuCommand,
+    recent: menuInputs.recent,
+    openRecent: openPathInWindow,
   })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
@@ -285,6 +294,13 @@ function registerFileHandlers(): void {
     await store.update(patch)
     return store.view()
   })
+  ipcMain.handle(IPC_CHANNELS.settingsRemoveRecent, async (event, payload: unknown) => {
+    const { path } = checked(event, removeRecentSchema, payload)
+    const store = await settings()
+    await store.removeRecent(path)
+    recentChanged(store)
+    return store.view()
+  })
   ipcMain.handle(IPC_CHANNELS.fileSave, (event, payload: unknown) => {
     const { text, saveAs } = checked(event, saveFileSchema, payload)
     return saveDocument(event, text, saveAs)
@@ -319,6 +335,7 @@ function registerFileHandlers(): void {
     documentInfo = info
     // The app has one window.
     for (const window of BrowserWindow.getAllWindows()) showDocumentState(window)
+    if (info?.path) void rememberRecent(info.path, info.title, info.dirty)
   })
   ipcMain.on(IPC_CHANNELS.appCloseConfirmed, (event, payload: unknown) => {
     if (!fromOwnPage(event) || payload !== undefined) return
@@ -373,6 +390,53 @@ if (!app.isPackaged && app.commandLine.hasSwitch('test-user-data')) {
   app.setPath('userData', app.commandLine.getSwitchValue('test-user-data'))
 }
 
+// The file last put at the top of the recent list, so repeated document updates (every
+// edit sends one) don't rewrite the settings file.
+let lastRecent: { path: string; title: string } | null = null
+
+/**
+ * Puts the open file at the top of the recent list: when a different file is opened or
+ * saved, and when a saved file's title changes. Files that failed to open never get
+ * here, since the renderer reports a path only once the arrangement is open.
+ */
+async function rememberRecent(path: string, title: string, dirty: boolean): Promise<void> {
+  const samePath = lastRecent?.path === path
+  if (samePath && (dirty || lastRecent?.title === title)) return
+  lastRecent = { path, title }
+  const store = await settings()
+  try {
+    await store.addRecent(path, title)
+  } catch {
+    // Not remembered this time; the file itself is fine.
+    return
+  }
+  recentChanged(store)
+}
+
+/** Keeps the menu, the path registry and the start screen in step with the recent list. */
+function recentChanged(store: SettingsStore): void {
+  const recent = store.get().recent
+  // The start screen and Open Recent may open these without a dialog.
+  for (const entry of recent) paths.allow(entry.path)
+  menuInputs.recent = recent.map(({ path, title }) => ({ path, title }))
+  rebuildMenu()
+  const view = store.view()
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC_CHANNELS.settingsChanged, view)
+  }
+}
+
+/** File › Open Recent: the renderer opens it, asking first about unsaved changes. */
+function openPathInWindow(path: string): void {
+  const window = BrowserWindow.getAllWindows()[0]
+  // macOS can have no window open; Task 9's launch queue will hold the path for the new one.
+  if (!window) {
+    createWindow()
+    return
+  }
+  window.webContents.send(IPC_CHANNELS.fileOpenPath, path)
+}
+
 // Read once, when first needed after startup. Main is the settings file's only writer.
 let settingsStore: Promise<SettingsStore> | null = null
 function settings(): Promise<SettingsStore> {
@@ -389,6 +453,7 @@ void app.whenReady().then(() => {
   registerIpcHandlers()
   rebuildMenu()
   createWindow()
+  void settings().then(recentChanged)
 
   // macOS convention: clicking the dock icon with no windows open makes a new one.
   app.on('activate', () => {
