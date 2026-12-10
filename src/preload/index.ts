@@ -65,6 +65,7 @@ const api: PreloadApi = {
     ipcRenderer.invoke(IPC_CHANNELS.settingsUpdate, patch) as Promise<SettingsView>,
   removeRecent: (path) =>
     ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveRecent, { path }) as Promise<SettingsView>,
+  takeLaunchPaths: () => ipcRenderer.invoke(IPC_CHANNELS.fileTakeLaunchPaths) as Promise<string[]>,
   onOpenPath: (cb) => {
     const listener = (_event: IpcRendererEvent, path: unknown): void => {
       if (typeof path === 'string') cb(path)

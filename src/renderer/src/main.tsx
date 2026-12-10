@@ -57,6 +57,10 @@ async function start(): Promise<void> {
       <App />
     </StrictMode>,
   )
+
+  // Files double-clicked to launch the app. Each asks first if the one before it was
+  // changed; the last one stays open.
+  for (const path of await window.api.takeLaunchPaths()) await fileActions.openPath(path)
 }
 
 void start()

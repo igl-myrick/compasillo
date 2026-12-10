@@ -40,6 +40,7 @@ import { createCloseGuard, type CloseGuard } from './close-guard'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, buildMenuTemplate } from './menu'
+import { projectPathsFromArgv } from './launch-paths'
 import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
@@ -148,6 +149,8 @@ function rebuildMenu(): void {
 }
 
 function createWindow(): void {
+  // A new page hasn't taken its launch paths yet; anything opened from outside waits.
+  launchPathsTaken = false
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -301,6 +304,13 @@ function registerFileHandlers(): void {
     recentChanged(store)
     return store.view()
   })
+  ipcMain.handle(IPC_CHANNELS.fileTakeLaunchPaths, (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    const taken = launchPaths
+    launchPaths = []
+    launchPathsTaken = true
+    return taken
+  })
   ipcMain.handle(IPC_CHANNELS.fileSave, (event, payload: unknown) => {
     const { text, saveAs } = checked(event, saveFileSchema, payload)
     return saveDocument(event, text, saveAs)
@@ -426,16 +436,52 @@ function recentChanged(store: SettingsStore): void {
   }
 }
 
-/** File › Open Recent: the renderer opens it, asking first about unsaved changes. */
+// Files to open that arrived before the page could take them: at launch, or on macOS
+// while no window was open. The page takes them once, after its first render.
+let launchPaths: string[] = []
+let launchPathsTaken = false
+
+/**
+ * Opens a file from outside the page: Open Recent, a double-click, a second instance.
+ * The renderer asks about unsaved changes first. With no page ready yet the path waits.
+ */
 function openPathInWindow(path: string): void {
+  paths.allow(path)
   const window = BrowserWindow.getAllWindows()[0]
-  // macOS can have no window open; Task 9's launch queue will hold the path for the new one.
-  if (!window) {
-    createWindow()
+  if (window && launchPathsTaken) {
+    if (window.isMinimized()) window.restore()
+    window.focus()
+    window.webContents.send(IPC_CHANNELS.fileOpenPath, path)
     return
   }
-  window.webContents.send(IPC_CHANNELS.fileOpenPath, path)
+  launchPaths.push(path)
+  // macOS keeps running with no window; open one for the file.
+  if (!window && app.isReady()) createWindow()
 }
+
+// One app at a time per user-data folder: a second launch (double-clicking another
+// file) hands its files to this one and quits.
+const firstInstance = app.requestSingleInstanceLock()
+if (!firstInstance) app.quit()
+
+for (const path of projectPathsFromArgv(process.argv, app.isPackaged)) openPathInWindow(path)
+
+app.on('second-instance', (_event, argv, workingDirectory) => {
+  const files = projectPathsFromArgv(argv, app.isPackaged, workingDirectory)
+  const window = BrowserWindow.getAllWindows()[0]
+  if (files.length === 0 && window) {
+    if (window.isMinimized()) window.restore()
+    window.focus()
+  }
+  for (const path of files) openPathInWindow(path)
+  if (files.length === 0 && !window && app.isReady()) createWindow()
+})
+
+// macOS hands files over with open-file, at launch (before ready) and while running.
+app.on('open-file', (event, path) => {
+  event.preventDefault()
+  openPathInWindow(path)
+})
 
 // Read once, when first needed after startup. Main is the settings file's only writer.
 let settingsStore: Promise<SettingsStore> | null = null
@@ -449,6 +495,8 @@ function settings(): Promise<SettingsStore> {
 }
 
 void app.whenReady().then(() => {
+  // A second instance has handed its files over and is quitting; it shows nothing.
+  if (!firstInstance) return
   denyAllPermissions()
   registerIpcHandlers()
   rebuildMenu()

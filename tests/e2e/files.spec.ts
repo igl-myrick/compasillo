@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
 import { APP_NAME } from '../../src/shared/constants'
 import {
   answerMessageBoxes,
@@ -127,6 +127,74 @@ test('closing the window with unsaved changes asks first', async () => {
         .catch(() => undefined)
       await exited
     }
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+const basicProject = resolve(__dirname, '../fixtures/projects/basic-v1.cmps')
+
+const windowTitle = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle() ?? '')
+
+test('a project passed at launch opens in the editor', async () => {
+  const { app, userData } = await launchApp({ args: [basicProject] })
+  try {
+    const page = await app.firstWindow()
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+    await expect.poll(() => windowTitle(app)).toBe(`Fixture — ${APP_NAME}`)
+    await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+    // It joins the recent list like any other opened file.
+    await expect
+      .poll(async () => (await page.evaluate(() => window.api.getSettings())).recent.length)
+      .toBe(1)
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('macOS: a file handed over with open-file opens', async () => {
+  test.skip(process.platform !== 'darwin', 'open-file is a macOS event')
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
+    await app.evaluate(({ app: electronApp }, path) => {
+      electronApp.emit('open-file', { preventDefault: () => undefined }, path)
+    }, basicProject)
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+    await expect.poll(() => windowTitle(app)).toBe(`Fixture — ${APP_NAME}`)
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+// Review Focus 5: a file from a second instance never throws away unsaved work unasked.
+test('a file from a second instance asks about unsaved work first', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await createArrangement(page, 'Unsaved work')
+    await placeNote(page, 0.5, 0.5)
+    await expect(page.getByTestId('unsaved-dot')).toBeVisible()
+    const secondInstance = (): Promise<void> =>
+      app.evaluate(({ app: electronApp }, path) => {
+        // Shaped like a development second instance: Electron, the app's path, the file.
+        const argv = [process.execPath, electronApp.getAppPath(), path]
+        electronApp.emit('second-instance', {}, argv, process.cwd())
+      }, basicProject)
+
+    await answerMessageBoxes(app, CANCEL)
+    await secondInstance()
+    await expect.poll(async () => (await messageBoxes(app)).length).toBe(1)
+    expect((await messageBoxes(app))[0]).toBe('Save changes to “Unsaved work”?')
+    await expect(page.getByTestId('editor-canvas')).toHaveAttribute('data-note-count', '1')
+    await expect.poll(() => windowTitle(app)).toBe(`Unsaved work — ${APP_NAME}`)
+
+    await answerMessageBoxes(app, DONT_SAVE)
+    await secondInstance()
+    await expect.poll(() => windowTitle(app)).toBe(`Fixture — ${APP_NAME}`)
+    await expect(page.getByTestId('unsaved-dot')).toBeHidden()
   } finally {
     await closeApp(app, userData)
   }
