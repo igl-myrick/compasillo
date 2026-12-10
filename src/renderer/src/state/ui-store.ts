@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { AppPlatform } from '@shared/ipc'
 
 export type Screen = 'start' | 'editor'
-export type DialogId = 'newArrangement'
+export type DialogId = 'newArrangement' | 'settings'
 export type DrawerId = 'shortcuts'
 
 interface UiState {

@@ -5,7 +5,7 @@ import { useUiStore } from '../../state/ui-store'
 import styles from './StartScreen.module.css'
 
 // UI_SPEC §5. Import arrives in slice 7; it's shown disabled so the layout matches the
-// mockup. The recent list, Settings and Credits come later.
+// mockup. The recent list arrives later in this slice, Credits in slice 7.
 export function StartScreen(): React.JSX.Element {
   const version = useUiStore((s) => s.version)
   const newTooltip = useTooltip('New arrangement', 'file.new')
@@ -38,7 +38,18 @@ export function StartScreen(): React.JSX.Element {
           Import MIDI…
         </button>
       </div>
-      {version && <footer className={styles.footer}>v{version}</footer>}
+      <footer className={styles.footer}>
+        <button
+          type="button"
+          className={styles.link}
+          onClick={() => {
+            runCommand('app.settings')
+          }}
+        >
+          Settings
+        </button>
+        {version && <span> · v{version}</span>}
+      </footer>
     </main>
   )
 }

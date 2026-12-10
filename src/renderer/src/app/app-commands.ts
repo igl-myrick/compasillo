@@ -104,6 +104,9 @@ export const registerAppCommands = (): void => {
       if (ok) useUiStore.getState().openDialog('newArrangement')
     })
   })
+  registerCommand('app.settings', () => {
+    useUiStore.getState().openDialog('settings')
+  })
   registerCommand('file.open', () => {
     void fileActions.openFromDialog()
   })

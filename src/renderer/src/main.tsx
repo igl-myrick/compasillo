@@ -8,6 +8,7 @@ import { fileActions } from './features/files/app-file-actions'
 import { startDocumentSync } from './features/files/document-sync'
 import { applyTheme } from './app/theme'
 import { buildTheme } from './render/tokens'
+import { applySettingsView, startSettingsSync } from './state/settings-store'
 import { useThemeStore } from './state/theme-store'
 import { useUiStore } from './state/ui-store'
 import './app/global.css'
@@ -26,6 +27,9 @@ async function start(): Promise<void> {
   const info = await window.api.getAppInfo()
   const ui = useUiStore.getState()
   ui.setAppInfo(info)
+  // Remembered preferences are in place before the first render, so nothing flickers.
+  applySettingsView(await window.api.getSettings())
+  startSettingsSync(window.api)
 
   registerAppCommands()
   startMenuBridge(runCommand, (labels) => {
