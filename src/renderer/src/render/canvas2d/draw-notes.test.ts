@@ -35,6 +35,7 @@ const frameFor = (
     layout,
     grid: 'eighth',
     newNoteTicks: 240,
+    handBars: false,
     theme: buildTheme(),
     overlay: { ...EMPTY_OVERLAY, ...overlay },
     view: viewParams({ orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0 }, layout),
@@ -231,5 +232,152 @@ describe('drawNotes', () => {
       )
       expect(over.some((c) => c.op === 'stroke')).toBe(false)
     })
+  })
+})
+
+describe('split preview', () => {
+  it('draws selected notes in the hand they would get, and the split line', () => {
+    const colors = buildTheme().colors
+    const project = withNotes([
+      note({ id: 'sel', pitch: 55, hand: 'right' }),
+      note({ id: 'other', pitch: 55, startTick: 960, hand: 'right' }),
+      note({ id: 'high', pitch: 64, hand: 'left' }),
+    ])
+    const frame = frameFor('falling', project, {
+      selection: new Set(['sel', 'high']),
+      split: { pitch: 60 },
+    })
+    const calls = draw(frame)
+    const colorOf = (id: string) => {
+      const n = project.tracks[0]?.notes.find((x) => x.id === id)
+      if (!n) throw new Error(id)
+      const r = noteRect(frame.view, n)
+      return fills(calls).find((f) => f.rect[0] === r.x && f.rect[1] === r.y)?.color
+    }
+    expect(colorOf('sel')).toBe(colors['hand.left'])
+    expect(colorOf('other')).toBe(colors['hand.right'])
+    expect(colorOf('high')).toBe(colors['hand.right'])
+    // The line at the low edge of the split pitch's lane.
+    const x = noteRect(frame.view, { pitch: 60, startTick: 0, durationTicks: 1 }).x
+    const strokes = calls.filter((c) => c.op === 'moveTo').map((c) => c.args)
+    expect(strokes).toContainEqual([x, 0])
+  })
+
+  it('draws nothing extra without a split', () => {
+    const project = withNotes([note({ id: 'a', pitch: 55 })])
+    const calls = draw(frameFor('falling', project, { selection: new Set(['a']) }))
+    expect(calls.filter((c) => c.op === 'moveTo')).toEqual([])
+  })
+})
+
+describe.each(['falling', 'roll'] as const)('hand side bars (%s)', (orientation) => {
+  const colors = buildTheme().colors
+  // A white key, a long note: wide enough in both views.
+  const long = (id: string, hand: Note['hand']) =>
+    note({ id, pitch: 60, durationTicks: 1920, startTick: id === 'b' ? 2400 : 0, hand })
+
+  /** Fills drawn at the bar's alpha: the bars, with their colors and rounded rects. */
+  const bars = (calls: RecordedCall[]) => {
+    const out: { color: unknown; rect: unknown[] }[] = []
+    let color: unknown
+    let alpha: unknown = 1
+    let rect: unknown[] = []
+    for (const c of calls) {
+      if (c.op === 'set:fillStyle') color = c.args[0]
+      else if (c.op === 'set:globalAlpha') alpha = c.args[0]
+      else if (c.op === 'roundRect') rect = c.args
+      else if (c.op === 'fill' && alpha === 0.85) out.push({ color, rect })
+    }
+    return out
+  }
+  // Inside the note, like the mockup: 2px in from the side, 3px in from each end.
+  const leftBar = (r: { x: number; y: number; height: number }) => [
+    r.x + 2,
+    r.y + 3,
+    3,
+    r.height - 6,
+    1.5,
+  ]
+  const rightBar = (r: { x: number; y: number; width: number; height: number }) => [
+    r.x + r.width - 5,
+    r.y + 3,
+    3,
+    r.height - 6,
+    1.5,
+  ]
+
+  it('draws a 3px rounded ink bar inside the left side for left, the right side for right', () => {
+    const project = withNotes([long('a', 'left'), long('b', 'right')])
+    const frame = { ...frameFor(orientation, project), handBars: true }
+    const [a, b] = project.tracks[0]?.notes ?? []
+    if (!a || !b) throw new Error('notes')
+    const ra = noteRect(frame.view, a)
+    const rb = noteRect(frame.view, b)
+    expect(ra.width).toBeGreaterThanOrEqual(10)
+    expect(bars(draw(frame))).toEqual([
+      { color: colors['hand.left.ink'], rect: leftBar(ra) },
+      { color: colors['hand.right.ink'], rect: rightBar(rb) },
+    ])
+  })
+
+  it('no bar for unassigned notes, or with the setting off', () => {
+    const project = withNotes([long('a', null), long('b', 'right')])
+    expect(bars(draw({ ...frameFor(orientation, project), handBars: true }))).toHaveLength(1)
+    expect(bars(draw({ ...frameFor(orientation, project), handBars: false }))).toEqual([])
+  })
+
+  it('no bar on a note narrower than 10px', () => {
+    // Falling: a narrow window makes every key lane narrow.
+    const base = frameFor(orientation, withNotes([]))
+    const layout = layoutCanvas(orientation, { width: 400, height: 800 }, LAYOUT_RANGES[88])
+    const frame =
+      orientation === 'falling'
+        ? {
+            ...base,
+            layout,
+            view: viewParams(
+              { orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0 },
+              layout,
+            ),
+            handBars: true,
+          }
+        : { ...base, handBars: true }
+    // Narrow on screen: a short note in the roll, a zoomed-out lane when falling.
+    const narrow =
+      orientation === 'roll'
+        ? note({ id: 'n', pitch: 60, durationTicks: 80, hand: 'left' })
+        : note({ id: 'n', pitch: 61, hand: 'left' })
+    const r = noteRect(frame.view, narrow)
+    expect(r.width).toBeLessThan(10)
+    const project = withNotes([narrow])
+    expect(bars(draw({ ...frame, project }))).toEqual([])
+  })
+
+  it('drag previews get the bar too', () => {
+    const project = withNotes([long('a', 'left')])
+    const ghost = { id: 'a', pitch: 62, startTick: 0, durationTicks: 1920, hand: 'left' as const }
+    const frame = {
+      ...frameFor(orientation, project, {
+        preview: { notes: [ghost], refused: false, hitIds: new Set<string>() },
+      }),
+      handBars: true,
+    }
+    const r = noteRect(frame.view, ghost)
+    expect(bars(draw(frame))).toContainEqual({
+      color: colors['hand.left.ink'],
+      rect: leftBar(r),
+    })
+  })
+})
+
+describe('hand side bars and hover', () => {
+  it('the hover brighten still covers the whole note', () => {
+    const project = withNotes([note({ id: 'a', pitch: 60, durationTicks: 1920, hand: 'left' })])
+    const frame = { ...frameFor('falling', project, { hoverId: 'a' }), handBars: true }
+    const a = project.tracks[0]?.notes[0]
+    if (!a) throw new Error('note')
+    const r = noteRect(frame.view, a)
+    const hover = fills(draw(frame)).find((f) => f.color === 'rgba(255,255,255,0.14)')
+    expect(hover?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
   })
 })

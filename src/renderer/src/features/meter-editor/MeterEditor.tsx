@@ -23,8 +23,16 @@ type Props = {
   title: string
   onApply: (meter: Meter) => void
   onCancel: () => void
-  /** Only when editing an existing change, never on measure 1. */
-  onRemove?: () => void
+  /**
+   * Only when editing an existing change, never on measure 1. Returns why the change
+   * couldn't be removed (a marker collision, D11), or null.
+   */
+  onRemove?: () => string | null
+  /**
+   * Why a valid meter still can't be applied here (a marker collision, D11), checked
+   * live on every change; null when it can.
+   */
+  refusalFor?: (meter: Meter) => string | null
 }
 
 type Mode = MeterDraft['mode']
@@ -44,13 +52,18 @@ export function MeterEditor({
   onApply,
   onCancel,
   onRemove,
+  refusalFor,
 }: Props): React.JSX.Element {
   const [draft, setDraft] = useState<MeterDraft>(() => draftFromMeter(initial))
   const result = parseMeterDraft(draft)
   const total = draft.mode === 'group' ? groupTotal(draft) : null
+  const reason = result.ok ? (refusalFor?.(result.meter) ?? null) : result.reason
+  // Shown until the draft changes, so a refused Remove is never silent.
+  const [removeReason, setRemoveReason] = useState<string | null>(null)
+  const shown = removeReason ?? reason
 
   const apply = (): void => {
-    if (result.ok) onApply(result.meter)
+    if (result.ok && reason === null) onApply(result.meter)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -60,6 +73,7 @@ export function MeterEditor({
   }
 
   const update = (patch: Partial<MeterDraft>): void => {
+    setRemoveReason(null)
     setDraft((d) => ({ ...d, ...patch }))
   }
 
@@ -69,23 +83,33 @@ export function MeterEditor({
       onClose={onCancel}
       width={360}
       footer={
-        <>
-          {onRemove && (
-            <Button variant="ghost" className={styles.remove} onClick={onRemove}>
-              Remove
+        <div className={styles.footer}>
+          {/* A line of its own: beside the buttons a collision message wrapped into a
+              narrow column that was easy to miss. */}
+          {shown !== null && (
+            <div className={styles.reason} role="status">
+              {shown}
+            </div>
+          )}
+          <div className={styles.buttons}>
+            {onRemove && (
+              <Button
+                variant="ghost"
+                className={styles.remove}
+                onClick={() => {
+                  setRemoveReason(onRemove())
+                }}
+              >
+                Remove
+              </Button>
+            )}
+            <span className={styles.spacer} />
+            <Button onClick={onCancel}>Cancel</Button>
+            <Button variant="primary" disabled={reason !== null} onClick={apply}>
+              Apply
             </Button>
-          )}
-          <span className={styles.spacer} />
-          {!result.ok && (
-            <span className={styles.reason} role="status">
-              {result.reason}
-            </span>
-          )}
-          <Button onClick={onCancel}>Cancel</Button>
-          <Button variant="primary" disabled={!result.ok} onClick={apply}>
-            Apply
-          </Button>
-        </>
+          </div>
+        </div>
       }
     >
       <div className={styles.layout} onKeyDown={onKeyDown}>
@@ -151,6 +175,7 @@ export function MeterEditor({
                 type="button"
                 className={styles.commonButton}
                 onClick={() => {
+                  setRemoveReason(null)
                   setDraft(draftFromMeter(meter))
                 }}
               >

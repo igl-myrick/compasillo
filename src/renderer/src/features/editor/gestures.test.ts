@@ -4,7 +4,8 @@ import { moveNotes } from '../../model/commands/notes'
 import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import type { Note, Project } from '../../model/types'
-import { noteRect, type Orientation, type ViewParams } from '../../render/transform'
+import { labelRect, tabRect } from '../../render/markers'
+import { musicAt, noteRect, type Orientation, type ViewParams } from '../../render/transform'
 import { layoutCanvas, viewParams } from '../../render/viewport'
 import { tryEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
@@ -45,6 +46,7 @@ const setup = (orientation: Orientation, notes: Note[], selection: string[] = []
     grid: 'eighth',
     gridSetting: 'eighth',
     newNoteTicks: 240,
+    labelWidth: () => 60,
   }
   const at = (tick: number, pitch: number, dur = 1): { x: number; y: number } => {
     const r = noteRect(view, { startTick: tick, durationTicks: dur, pitch })
@@ -72,6 +74,21 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
       tick: 240,
       pitch: 60,
       durationTicks: 240,
+      otherHand: false,
+    })
+  })
+
+  it('Alt on the double-click places with the other hand', () => {
+    const { env, at } = setup(orientation, [])
+    const pt = at(250, 60)
+    const gestures = createGestureController()
+    expect(gestures.doubleClick(ptr(pt.x, pt.y, { alt: true }), env)).toMatchObject({
+      kind: 'place',
+      otherHand: true,
+    })
+    expect(gestures.doubleClick(ptr(pt.x, pt.y), env)).toMatchObject({
+      kind: 'place',
+      otherHand: false,
     })
   })
 
@@ -220,7 +237,62 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
   it('hover reports the note under the pointer', () => {
     const { env, at } = setup(orientation, [note('a', 60, 0)])
     const pt = at(0, 60, 480)
-    expect(createGestureController().hover(ptr(pt.x, pt.y), env)).toBe('a')
+    expect(createGestureController().hover(ptr(pt.x, pt.y), env)).toEqual({ kind: 'note', id: 'a' })
+  })
+
+  describe('markers', () => {
+    const tabCenter = (view: ViewParams, tick: number) => {
+      const r = tabRect(view, tick)
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+    }
+
+    it('goes to a tab on press, and reports it on hover', () => {
+      const { env, view } = setup(orientation, [])
+      const c = tabCenter(view, 1920)
+      const target = { kind: 'tab', measure: 2, tick: 1920 }
+      expect(createGestureController().down(ptr(c.x, c.y), env)).toEqual({ kind: 'marker', target })
+      expect(createGestureController().hover(ptr(c.x, c.y), env)).toEqual({
+        kind: 'marker',
+        target,
+      })
+    })
+
+    it('places no note on a double-click on a tab', () => {
+      const { env, view } = setup(orientation, [])
+      const c = tabCenter(view, 1920)
+      expect(createGestureController().doubleClick(ptr(c.x, c.y), env)).toEqual({ kind: 'none' })
+    })
+
+    it('lets a tab win over a note under it', () => {
+      const { env, view } = setup(orientation, [])
+      const c = tabCenter(view, 1920)
+      const pitch = musicAt(view, c.x, c.y).pitch ?? 21
+      const e = { ...env, project: withNotes([note('a', pitch, 1800, 480)]) }
+      expect(createGestureController().down(ptr(c.x, c.y), e)).toMatchObject({ kind: 'marker' })
+    })
+
+    it('lets a note win over a label it crosses', () => {
+      const { env, view } = setup(orientation, [])
+      const project = withNotes([])
+      project.keyChanges.push({ tick: 1920, tonic: 'G', mode: 'major' })
+      const box = labelRect(view, 1920, 60)
+      const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      const pitch = musicAt(view, mid.x, mid.y).pitch ?? 60
+      const bare = { ...env, project }
+      expect(createGestureController().down(ptr(mid.x, mid.y), bare)).toEqual({
+        kind: 'marker',
+        target: { kind: 'label', measure: 2, tick: 1920 },
+      })
+      const crossed = structuredClone(project)
+      crossed.tracks[0]?.notes.push(note('a', pitch, 1800, 480))
+      expect(
+        createGestureController().down(ptr(mid.x, mid.y), { ...env, project: crossed }),
+      ).toEqual({
+        kind: 'select',
+        ids: ['a'],
+        audition: ['a'],
+      })
+    })
   })
 
   describe('move and resize drags', () => {

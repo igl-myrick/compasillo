@@ -14,6 +14,15 @@ const OUTLINE_WIDTH = 2
 /** Middle C is white in every layout, so its span is a white key's size. */
 const REFERENCE_WHITE_KEY = 60
 const REFUSED_ALPHA = 0.6
+// The bar sits inside the note with a margin of the note's own color around it, so it
+// reads as a mark on the note and never as an edge or shadow (mockup: editor-states).
+const HAND_BAR_WIDTH = 3
+const HAND_BAR_SIDE_INSET = 2
+const HAND_BAR_END_INSET = 3
+const HAND_BAR_RADIUS = 1.5
+const HAND_BAR_ALPHA = 0.85
+/** Smaller notes skip the bar: it would cover most of the note. */
+const HAND_BAR_MIN_NOTE = 10
 
 const visibleNotes = (frame: FrameInput): Note[] => {
   const ticks = visibleTickRange(frame.view)
@@ -62,13 +71,46 @@ const drawNote = (
 ): void => {
   const { colors } = frame.theme
   const r = noteRect(frame.view, note)
-  const hand = note.hand ?? 'unassigned'
+  const { split } = overlay
+  const hand =
+    split && overlay.selection.has(note.id)
+      ? note.pitch < split.pitch
+        ? 'left'
+        : 'right'
+      : (note.hand ?? 'unassigned')
   ctx.fillStyle = isBlackKey(note.pitch) ? colors[`hand.${hand}.black`] : colors[`hand.${hand}`]
   ctx.beginPath()
   ctx.roundRect(r.x, r.y, r.width, r.height, radius)
   ctx.fill()
+  // Screen-left for the left hand, screen-right for the right, in both views.
+  if (
+    frame.handBars &&
+    hand !== 'unassigned' &&
+    r.width >= HAND_BAR_MIN_NOTE &&
+    r.height >= HAND_BAR_MIN_NOTE
+  ) {
+    ctx.fillStyle = colors[`hand.${hand}.ink`]
+    ctx.globalAlpha = HAND_BAR_ALPHA
+    const x =
+      hand === 'left'
+        ? r.x + HAND_BAR_SIDE_INSET
+        : r.x + r.width - HAND_BAR_SIDE_INSET - HAND_BAR_WIDTH
+    ctx.beginPath()
+    ctx.roundRect(
+      x,
+      r.y + HAND_BAR_END_INSET,
+      HAND_BAR_WIDTH,
+      r.height - 2 * HAND_BAR_END_INSET,
+      HAND_BAR_RADIUS,
+    )
+    ctx.fill()
+    ctx.globalAlpha = 1
+  }
   if (overlay.hoverId === note.id) {
     ctx.fillStyle = HOVER_FILL
+    // The bar may have replaced the path; the brighten covers the whole note.
+    ctx.beginPath()
+    ctx.roundRect(r.x, r.y, r.width, r.height, radius)
     ctx.fill()
   }
   if (overlay.selection.has(note.id)) outline(ctx, r, radius, colors['select.outline'])
@@ -177,6 +219,26 @@ const drawInsertion = (
   ctx.setLineDash([])
 }
 
+/** A line at the low edge of the split pitch's lane: below it goes to the left hand. */
+const drawSplitLine = (ctx: DrawContext, frame: FrameInput, pitch: number): void => {
+  const { view } = frame
+  if (pitch < view.pitch.low || pitch > view.pitch.high) return
+  const lane = noteRect(view, { pitch, startTick: view.scrollTick, durationTicks: 1 })
+  const area = frame.layout.noteArea
+  ctx.strokeStyle = frame.theme.colors['text.primary']
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  if (view.orientation === 'falling') {
+    ctx.moveTo(lane.x, 0)
+    ctx.lineTo(lane.x, area.height)
+  } else {
+    const y = lane.y + lane.height
+    ctx.moveTo(0, y)
+    ctx.lineTo(area.width, y)
+  }
+  ctx.stroke()
+}
+
 export const drawNotes = (ctx: DrawContext, frame: FrameInput): void => {
   const key = frame.layout.pitch.face(REFERENCE_WHITE_KEY)
   const radius = noteRadius(key.end - key.start)
@@ -186,4 +248,5 @@ export const drawNotes = (ctx: DrawContext, frame: FrameInput): void => {
   if (flash) drawFlash(ctx, frame, flash, radius)
   if (frame.overlay.box) drawBox(ctx, frame.overlay.box)
   if (frame.overlay.insertion) drawInsertion(ctx, frame, frame.overlay.insertion, radius)
+  if (frame.overlay.split) drawSplitLine(ctx, frame, frame.overlay.split.pitch)
 }

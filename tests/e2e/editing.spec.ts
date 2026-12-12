@@ -1,12 +1,9 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { _electron as electron, expect, test, type ElectronApplication } from '@playwright/test'
-
-const mainEntry = resolve(__dirname, '../../out/main/index.js')
-// Launched from the repository root (as `pnpm dev` does), app.getAppPath() is the root,
-// where main finds resources/soundfonts in development; from mainEntry it is out/main.
-const appRoot = resolve(__dirname, '../..')
+import { join } from 'node:path'
+import { expect, test, type ElectronApplication } from '@playwright/test'
+import { answerMessageBoxes, closeApp, pressAccelerator } from './app-helpers'
+import { launchApp } from './launch-app'
 
 const menuItem = (app: ElectronApplication, id: string) =>
   app.evaluate(({ Menu }, itemId) => {
@@ -14,48 +11,8 @@ const menuItem = (app: ElectronApplication, id: string) =>
     return { enabled: item?.enabled }
   }, id)
 
-/**
- * Presses a menu shortcut. Playwright's keyboard dispatches synthetic events that
- * never reach Electron's menu accelerators, so these go through main's input path.
- * On macOS the menu bar matches key equivalents against real keyboard events only,
- * so there the menu item that owns the shortcut is found and clicked instead: that
- * still proves the key is bound to the right command. Real Cmd keys are checked by hand.
- */
-const pressAccelerator = (app: ElectronApplication, keyCode: string, shift = false) =>
-  app.evaluate(
-    ({ BrowserWindow, Menu }, { keyCode, shift }) => {
-      if (process.platform === 'darwin') {
-        const accelerator = ['CmdOrCtrl', ...(shift ? ['Shift'] : []), keyCode].join('+')
-        const owners: Electron.MenuItem[] = []
-        const walk = (menu: Electron.Menu | null | undefined): void => {
-          for (const entry of menu?.items ?? []) {
-            if (entry.accelerator === accelerator) owners.push(entry)
-            walk(entry.submenu)
-          }
-        }
-        walk(Menu.getApplicationMenu())
-        const [owner] = owners
-        if (owners.length !== 1 || !owner) {
-          throw new Error(`${String(owners.length)} menu items own ${accelerator}`)
-        }
-        if (!owner.enabled) return
-        // Electron types MenuItem.click as a bare Function.
-        const click = owner.click as () => void
-        click()
-        return
-      }
-      const contents = BrowserWindow.getAllWindows()[0]?.webContents
-      if (!contents) throw new Error('No window')
-      const modifiers: Array<'shift' | 'control'> = ['control']
-      if (shift) modifiers.push('shift')
-      contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
-      contents.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
-    },
-    { keyCode, shift },
-  )
-
 test('slice smoke: create notes, select, delete and undo in both views', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -129,16 +86,18 @@ test('slice smoke: create notes, select, delete and undo in both views', async (
     // The menu follows.
     // Undo and Redo stay enabled in the menu for text fields, so Delete shows the state.
     await expect.poll(() => menuItem(app, 'edit.delete')).toMatchObject({ enabled: true })
+    // The arrangement was never saved, so leaving asks first.
+    await answerMessageBoxes(app, 1)
     await page.getByRole('button', { name: 'Start' }).click()
     await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
     await expect.poll(() => menuItem(app, 'edit.delete')).toMatchObject({ enabled: false })
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('dragging a note sideways moves it to another key', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -161,12 +120,12 @@ test('dragging a note sideways moves it to another key', async () => {
     await expect(host).toHaveAttribute('data-note-count', '1')
     await expect.poll(() => host.getAttribute('data-note-pitches')).not.toBe(before)
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('arrows nudge the selection, Shift+digits and G drive the grid, overlaps are refused', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -223,12 +182,12 @@ test('arrows nudge the selection, Shift+digits and G drive the grid, overlaps ar
     await expect(host).toHaveAttribute('data-note-count', '2')
     await expect(page.getByText(/Would overlap another/)).toBeVisible()
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('the Grid selector hands focus back to the editor after a mouse choice only', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -263,12 +222,12 @@ test('the Grid selector hands focus back to the editor after a mouse choice only
     await expect(list).toBeHidden()
     await expect(button).toBeFocused()
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('copy and paste at the insertion point, and duplicate', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -298,12 +257,12 @@ test('copy and paste at the insertion point, and duplicate', async () => {
     await pressAccelerator(app, 'D')
     await expect(host).toHaveAttribute('data-note-count', '3')
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('the selection strip shows velocity and length, edits velocity, and says mixed', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -341,12 +300,12 @@ test('the selection strip shows velocity and length, edits velocity, and says mi
     await expect(host).toHaveAttribute('data-selection-count', '2')
     await expect(velocity).toHaveValue('mixed')
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('a typed velocity is applied once when the canvas is clicked instead of Enter', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -373,7 +332,7 @@ test('a typed velocity is applied once when the canvas is clicked instead of Ent
     await pressAccelerator(app, 'Z')
     await expect(velocity).toHaveValue('80')
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
@@ -400,7 +359,7 @@ const audioMenuItem = (app: ElectronApplication) =>
 
 test('the first edit starts audio, and Preview Note Audio toggles', async () => {
   const errors: string[] = []
-  const app = await electron.launch({ args: [appRoot] })
+  const { app, userData } = await launchApp({ root: true })
   try {
     const { page, host, center } = await openEditor(app, 'Audio')
     page.on('console', (m) => {
@@ -432,13 +391,13 @@ test('the first edit starts audio, and Preview Note Audio toggles', async () => 
     // The SF3 decoder (WebAssembly) must not be blocked by the CSP.
     expect(errors.filter((e) => /Vorbis|WebAssembly|Content Security/.test(e))).toEqual([])
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('a missing built-in soundfont leaves auditions silent and editing working', async () => {
   const emptyDir = mkdtempSync(join(tmpdir(), 'soundfont-missing-'))
-  const app = await electron.launch({ args: [appRoot, `--soundfont-dir=${emptyDir}`] })
+  const { app, userData } = await launchApp({ root: true, args: [`--soundfont-dir=${emptyDir}`] })
   try {
     const { page, host, center } = await openEditor(app, 'No sound')
     await page.mouse.dblclick(center.x, center.y)
@@ -449,13 +408,13 @@ test('a missing built-in soundfont leaves auditions silent and editing working',
     await page.mouse.click(center.x, center.y)
     await expect(host).toHaveAttribute('data-selection-count', '1')
   } finally {
-    await app.close()
+    await closeApp(app, userData)
     rmSync(emptyDir, { recursive: true, force: true })
   }
 })
 
 test('the digit keys and a resize set the new-note length, and the grid leaves it alone', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const { page, host, center } = await openEditor(app, 'Sticky')
     const box = await host.boundingBox()
@@ -519,6 +478,110 @@ test('the digit keys and a resize set the new-note length, and the grid leaves i
     await expect(length).toHaveText('quarter')
     await expect(bar).toHaveText('New notes: eighth')
   } finally {
-    await app.close()
+    await closeApp(app, userData)
+  }
+})
+
+test('the active hand, Alt+double-click and Set Hand', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host, center } = await openEditor(app, 'Hands')
+    const hands = page.getByRole('radiogroup', { name: 'Active hand' })
+    await expect(hands.getByRole('radio', { name: 'Right hand' })).toBeChecked()
+
+    // E makes the left hand active; a double-click places a left-hand note.
+    await page.keyboard.press('e')
+    await expect(hands.getByRole('radio', { name: 'Left hand' })).toBeChecked()
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+
+    // Alt+double-click places with the other hand.
+    await page.keyboard.down('Alt')
+    await page.mouse.dblclick(center.x + 120, center.y)
+    await page.keyboard.up('Alt')
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await expect(host).toHaveAttribute('data-selection-hand', 'right')
+
+    // Set Hand on both notes.
+    await pressAccelerator(app, 'A')
+    await expect(host).toHaveAttribute('data-selection-hand', 'mixed')
+    await page.keyboard.press('Shift+R')
+    await expect(host).toHaveAttribute('data-selection-hand', 'right')
+    await page.keyboard.press('Shift+T')
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+    await page.keyboard.press('Shift+Y')
+    await expect(host).toHaveAttribute('data-selection-hand', 'unassigned')
+    await pressAccelerator(app, 'Z')
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+
+    // T flips the active hand; the L | R control sets it too.
+    await page.keyboard.press('t')
+    await expect(hands.getByRole('radio', { name: 'Right hand' })).toBeChecked()
+    await hands.getByRole('radio', { name: 'Left hand' }).click()
+    await expect(hands.getByRole('radio', { name: 'Left hand' })).toBeChecked()
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('hand buttons in the strip, and Split by pitch with Enter, undo and a keyboard key', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host } = await openEditor(app, 'Split')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [ax, ay, aw, ah] = raw.split(',').map(Number) as [number, number, number, number]
+    // A low and a high note, either side of middle C on the 88-key layout.
+    await page.mouse.dblclick(box.x + ax + aw * 0.2, box.y + ay + ah * 0.5)
+    await page.mouse.dblclick(box.x + ax + aw * 0.8, box.y + ay + ah * 0.3)
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    const pitches = ((await host.getAttribute('data-note-pitches')) ?? '').split(',').map(Number)
+    expect(Math.min(...pitches)).toBeLessThan(60)
+    expect(Math.max(...pitches)).toBeGreaterThanOrEqual(60)
+
+    await pressAccelerator(app, 'A')
+    const strip = page.getByTestId('selection-strip')
+    await expect(strip.getByRole('button', { name: 'Right hand' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await strip.getByRole('button', { name: 'Left hand' }).click()
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+
+    // Split at middle C: the low note stays left, the high one goes right.
+    await strip.getByRole('button', { name: 'Split…' }).click()
+    const popover = page.getByRole('dialog', { name: 'Split by pitch' })
+    await expect(popover).toContainText('Split at C4')
+    await page.keyboard.press('ArrowUp')
+    await expect(popover).toContainText('Split at C♯4')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(popover).toBeHidden()
+    await expect(host).toHaveAttribute('data-selection-hand', 'mixed')
+    await pressAccelerator(app, 'Z')
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+
+    // A key on the on-screen keyboard picks the split pitch: G4, a white key.
+    await strip.getByRole('button', { name: 'Split…' }).click()
+    await expect(popover).toContainText('Split at C4')
+    const whiteKeys = Array.from({ length: 88 }, (_, i) => i + 21).filter(
+      (p) => ![1, 3, 6, 8, 10].includes(p % 12),
+    )
+    const keyWidth = aw / whiteKeys.length
+    const g4 = whiteKeys.indexOf(67)
+    const keyboardTop = ay + ah
+    await page.mouse.click(
+      box.x + ax + keyWidth * (g4 + 0.5),
+      box.y + keyboardTop + (box.height - keyboardTop) * 0.85,
+    )
+    await expect(popover).toContainText('Split at G4')
+    await page.keyboard.press('Escape')
+    await expect(popover).toBeHidden()
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+    await expect(host).toHaveAttribute('data-selection-count', '2')
+  } finally {
+    await closeApp(app, userData)
   }
 })

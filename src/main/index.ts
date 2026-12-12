@@ -1,10 +1,47 @@
-import { app, BrowserWindow, ipcMain, Menu, session, type IpcMainEvent } from 'electron'
-import { join } from 'path'
-import { APP_ID, APP_NAME } from '@shared/constants'
-import { IPC_CHANNELS, type AppInfo, type AppPlatform, type MenuState } from '@shared/ipc'
-import { keyLabelsSchema, menuStateSchema, textFocusSchema } from '@shared/ipc-schemas'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  session,
+  type FileFilter,
+  type IpcMainEvent,
+  type IpcMainInvokeEvent,
+  type MessageBoxOptions,
+} from 'electron'
+import { existsSync } from 'fs'
+import { dirname, join } from 'path'
+import { APP_ID, APP_NAME, PROJECT_EXTENSION } from '@shared/constants'
+import {
+  IPC_CHANNELS,
+  type AppInfo,
+  type AppPlatform,
+  type DocumentInfo,
+  type MenuState,
+  type OpenResult,
+  type SaveResult,
+  type UnsavedChoice,
+} from '@shared/ipc'
+import {
+  confirmUnsavedSchema,
+  documentInfoSchema,
+  keyLabelsSchema,
+  menuStateSchema,
+  noPayloadSchema,
+  readFileSchema,
+  removeRecentSchema,
+  saveFileSchema,
+  settingsPatchSchema,
+  showErrorSchema,
+  textFocusSchema,
+} from '@shared/ipc-schemas'
+import { createCloseGuard, type CloseGuard } from './close-guard'
+import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, buildMenuTemplate } from './menu'
+import { projectPathsFromArgv } from './launch-paths'
+import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
 
@@ -29,10 +66,16 @@ function denyAllPermissions(): void {
 }
 
 // What the renderer last reported. The app has one window, so one copy is enough.
-const menuInputs: { state: MenuState; labels: Record<string, string>; textFocus: boolean } = {
+const menuInputs: {
+  state: MenuState
+  labels: Record<string, string>
+  textFocus: boolean
+  recent: readonly { path: string; title: string }[]
+} = {
   state: { enabled: [], checked: [] },
   labels: {},
   textFocus: false,
+  recent: [],
 }
 
 const TEXT_ACTIONS: Partial<
@@ -59,6 +102,39 @@ function dispatchMenuCommand(id: CommandId): void {
   window.webContents.send(IPC_CHANNELS.menuCommand, id)
 }
 
+// Every path the renderer may name. It only ever sends back a path main handed it.
+const paths = createPathRegistry()
+
+// The open arrangement, as the renderer last reported it.
+let documentInfo: DocumentInfo = null
+
+const PROJECT_FILTERS: FileFilter[] = [
+  { name: `${APP_NAME} projects`, extensions: [PROJECT_EXTENSION] },
+  // Files are identified by content, so any file may be opened.
+  { name: 'All files', extensions: ['*'] },
+]
+
+// The window's close guard. The app has one window; macOS may make a new one later.
+let closeGuard: CloseGuard | null = null
+
+// Set when the user asked to quit, so a close confirmed after the unsaved prompt
+// carries on quitting on macOS too, where closing the window alone doesn't quit.
+let quitting = false
+
+function windowTitle(info: DocumentInfo): string {
+  return info ? `${info.title} — ${APP_NAME}` : APP_NAME
+}
+
+type TitledWindow = Pick<BrowserWindow, 'setTitle' | 'setDocumentEdited' | 'setRepresentedFilename'>
+
+function showDocumentState(window: TitledWindow): void {
+  window.setTitle(windowTitle(documentInfo))
+  if (process.platform === 'darwin') {
+    window.setDocumentEdited(documentInfo?.dirty ?? false)
+    window.setRepresentedFilename(documentInfo?.path ?? '')
+  }
+}
+
 function rebuildMenu(): void {
   const template = buildMenuTemplate({
     platform: appPlatform(),
@@ -66,11 +142,15 @@ function rebuildMenu(): void {
     state: menuInputs.state,
     labels: menuInputs.labels,
     dispatch: dispatchMenuCommand,
+    recent: menuInputs.recent,
+    openRecent: openPathInWindow,
   })
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
 function createWindow(): void {
+  // A new page hasn't taken its launch paths yet; anything opened from outside waits.
+  launchPathsTaken = false
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -83,6 +163,28 @@ function createWindow(): void {
       sandbox: true,
       webSecurity: true,
     },
+  })
+
+  // Main owns the window title (the document's title); the page's <title> never replaces it.
+  mainWindow.on('page-title-updated', (event) => {
+    event.preventDefault()
+  })
+  showDocumentState(mainWindow)
+
+  // With unsaved changes the close waits while the renderer asks Save / Don't Save / Cancel.
+  const guard = createCloseGuard({
+    isDirty: () => documentInfo?.dirty ?? false,
+    ask: () => {
+      mainWindow.webContents.send(IPC_CHANNELS.appCloseRequested)
+    },
+  })
+  closeGuard = guard
+  mainWindow.on('close', (event) => {
+    guard.onClose(event)
+  })
+  mainWindow.on('closed', () => {
+    if (closeGuard === guard) closeGuard = null
+    documentInfo = null
   })
 
   mainWindow.on('ready-to-show', () => {
@@ -106,12 +208,155 @@ function createWindow(): void {
 }
 
 // Only the app's own page may talk to main.
-function fromOwnPage(event: IpcMainEvent): boolean {
+function fromOwnPage(event: IpcMainEvent | IpcMainInvokeEvent): boolean {
   const url = event.senderFrame?.url
   return url !== undefined && isOwnAppUrl(url, appLocation)
 }
 
+type Parser<T> = { safeParse(v: unknown): { success: true; data: T } | { success: false } }
+
+/** Parses an invoke payload from the app's own page, or throws so the call rejects. */
+function checked<T>(event: IpcMainInvokeEvent, schema: Parser<T>, payload: unknown): T {
+  const parsed = schema.safeParse(payload)
+  if (!fromOwnPage(event) || !parsed.success) throw new Error('Rejected IPC request')
+  return parsed.data
+}
+
+// The dialog functions are looked up on `dialog` at call time, never destructured,
+// so the end-to-end tests can replace them.
+async function showMessageBox(
+  event: IpcMainInvokeEvent,
+  options: MessageBoxOptions,
+): Promise<number> {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const result = await (window
+    ? dialog.showMessageBox(window, options)
+    : dialog.showMessageBox(options))
+  return result.response
+}
+
+async function openFromDialog(event: IpcMainInvokeEvent): Promise<OpenResult> {
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const options = { properties: ['openFile' as const], filters: PROJECT_FILTERS }
+  const result = await (window
+    ? dialog.showOpenDialog(window, options)
+    : dialog.showOpenDialog(options))
+  const path = result.filePaths[0]
+  if (result.canceled || !path) return { ok: false, reason: 'canceled' }
+  paths.allow(path)
+  return readProjectFile(path)
+}
+
+async function saveDocument(
+  event: IpcMainInvokeEvent,
+  text: string,
+  saveAs: boolean,
+): Promise<SaveResult> {
+  let target = !saveAs && documentInfo?.path ? documentInfo.path : null
+  if (!target) {
+    const folder = documentInfo?.path ? dirname(documentInfo.path) : app.getPath('documents')
+    const options = {
+      defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '')),
+      filters: PROJECT_FILTERS,
+    }
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const result = await (window
+      ? dialog.showSaveDialog(window, options)
+      : dialog.showSaveDialog(options))
+    if (result.canceled || !result.filePath) return { ok: false, reason: 'canceled' }
+    target = result.filePath
+    paths.allow(target)
+  }
+  try {
+    await writeFileAtomic(target, text)
+    return { ok: true, path: target }
+  } catch (e) {
+    return { ok: false, reason: 'io', message: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+const UNSAVED_CHOICES: readonly UnsavedChoice[] = ['save', 'discard', 'cancel']
+
+function registerFileHandlers(): void {
+  ipcMain.handle(IPC_CHANNELS.fileOpenDialog, (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    return openFromDialog(event)
+  })
+  ipcMain.handle(IPC_CHANNELS.fileRead, (event, payload: unknown): Promise<OpenResult> => {
+    const { path } = checked(event, readFileSchema, payload)
+    if (!paths.has(path)) return Promise.resolve({ ok: false, reason: 'not-allowed' })
+    return readProjectFile(path)
+  })
+  ipcMain.handle(IPC_CHANNELS.settingsGet, async (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    return (await settings()).view()
+  })
+  ipcMain.handle(IPC_CHANNELS.settingsUpdate, async (event, payload: unknown) => {
+    const patch = checked(event, settingsPatchSchema, payload)
+    const store = await settings()
+    await store.update(patch)
+    return store.view()
+  })
+  ipcMain.handle(IPC_CHANNELS.settingsRemoveRecent, async (event, payload: unknown) => {
+    const { path } = checked(event, removeRecentSchema, payload)
+    const store = await settings()
+    await store.removeRecent(path)
+    recentChanged(store)
+    return store.view()
+  })
+  ipcMain.handle(IPC_CHANNELS.fileTakeLaunchPaths, (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    const taken = launchPaths
+    launchPaths = []
+    launchPathsTaken = true
+    return taken
+  })
+  ipcMain.handle(IPC_CHANNELS.fileSave, (event, payload: unknown) => {
+    const { text, saveAs } = checked(event, saveFileSchema, payload)
+    return saveDocument(event, text, saveAs)
+  })
+  ipcMain.handle(
+    IPC_CHANNELS.documentConfirmUnsaved,
+    async (event, payload: unknown): Promise<UnsavedChoice> => {
+      const { title } = checked(event, confirmUnsavedSchema, payload)
+      const response = await showMessageBox(event, {
+        type: 'warning',
+        message: `Save changes to “${title}”?`,
+        buttons: ['Save', "Don't Save", 'Cancel'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      })
+      const choice = UNSAVED_CHOICES[response] ?? 'cancel'
+      closeGuard?.settled()
+      if (choice === 'cancel') quitting = false
+      return choice
+    },
+  )
+  ipcMain.handle(IPC_CHANNELS.appShowError, async (event, payload: unknown): Promise<void> => {
+    const { message, detail } = checked(event, showErrorSchema, payload)
+    await showMessageBox(event, { type: 'error', message, ...(detail ? { detail } : {}) })
+  })
+  ipcMain.on(IPC_CHANNELS.documentSetState, (event, payload: unknown) => {
+    const parsed = documentInfoSchema.safeParse(payload)
+    if (!fromOwnPage(event) || !parsed.success) return
+    const info = parsed.data
+    if (info?.path && !paths.has(info.path)) return
+    documentInfo = info
+    // The app has one window.
+    for (const window of BrowserWindow.getAllWindows()) showDocumentState(window)
+    if (info?.path) void rememberRecent(info.path, info.title, info.dirty)
+  })
+  ipcMain.on(IPC_CHANNELS.appCloseConfirmed, (event, payload: unknown) => {
+    if (!fromOwnPage(event) || payload !== undefined) return
+    closeGuard?.confirmed()
+    for (const window of BrowserWindow.getAllWindows()) window.close()
+    if (quitting) app.quit()
+  })
+}
+
 function registerIpcHandlers(): void {
+  registerFileHandlers()
   ipcMain.on(IPC_CHANNELS.menuSetState, (event, payload: unknown) => {
     const parsed = menuStateSchema.safeParse(payload)
     if (!fromOwnPage(event) || !parsed.success) return
@@ -149,16 +394,123 @@ function registerIpcHandlers(): void {
 
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
 
+// Tests give each run its own user-data folder, so settings and recent files never
+// leak between tests or into the developer's own. Ignored in a packaged app.
+if (!app.isPackaged && app.commandLine.hasSwitch('test-user-data')) {
+  app.setPath('userData', app.commandLine.getSwitchValue('test-user-data'))
+}
+
+// The file last put at the top of the recent list, so repeated document updates (every
+// edit sends one) don't rewrite the settings file.
+let lastRecent: { path: string; title: string } | null = null
+
+/**
+ * Puts the open file at the top of the recent list: when a different file is opened or
+ * saved, and when a saved file's title changes. Files that failed to open never get
+ * here, since the renderer reports a path only once the arrangement is open.
+ */
+async function rememberRecent(path: string, title: string, dirty: boolean): Promise<void> {
+  const samePath = lastRecent?.path === path
+  if (samePath && (dirty || lastRecent?.title === title)) return
+  lastRecent = { path, title }
+  const store = await settings()
+  try {
+    await store.addRecent(path, title)
+  } catch {
+    // Not remembered this time; the file itself is fine.
+    return
+  }
+  recentChanged(store)
+}
+
+/** Keeps the menu, the path registry and the start screen in step with the recent list. */
+function recentChanged(store: SettingsStore): void {
+  const recent = store.get().recent
+  // The start screen and Open Recent may open these without a dialog.
+  for (const entry of recent) paths.allow(entry.path)
+  menuInputs.recent = recent.map(({ path, title }) => ({ path, title }))
+  rebuildMenu()
+  const view = store.view()
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(IPC_CHANNELS.settingsChanged, view)
+  }
+}
+
+// Files to open that arrived before the page could take them: at launch, or on macOS
+// while no window was open. The page takes them once, after its first render.
+let launchPaths: string[] = []
+let launchPathsTaken = false
+
+/**
+ * Opens a file from outside the page: Open Recent, a double-click, a second instance.
+ * The renderer asks about unsaved changes first. With no page ready yet the path waits.
+ */
+function openPathInWindow(path: string): void {
+  paths.allow(path)
+  const window = BrowserWindow.getAllWindows()[0]
+  if (window && launchPathsTaken) {
+    if (window.isMinimized()) window.restore()
+    window.focus()
+    window.webContents.send(IPC_CHANNELS.fileOpenPath, path)
+    return
+  }
+  launchPaths.push(path)
+  // macOS keeps running with no window; open one for the file.
+  if (!window && app.isReady()) createWindow()
+}
+
+// One app at a time per user-data folder: a second launch (double-clicking another
+// file) hands its files to this one and quits.
+const firstInstance = app.requestSingleInstanceLock()
+if (!firstInstance) app.quit()
+
+for (const path of projectPathsFromArgv(process.argv, app.isPackaged)) openPathInWindow(path)
+
+app.on('second-instance', (_event, argv, workingDirectory) => {
+  const files = projectPathsFromArgv(argv, app.isPackaged, workingDirectory)
+  const window = BrowserWindow.getAllWindows()[0]
+  if (files.length === 0 && window) {
+    if (window.isMinimized()) window.restore()
+    window.focus()
+  }
+  for (const path of files) openPathInWindow(path)
+  if (files.length === 0 && !window && app.isReady()) createWindow()
+})
+
+// macOS hands files over with open-file, at launch (before ready) and while running.
+app.on('open-file', (event, path) => {
+  event.preventDefault()
+  openPathInWindow(path)
+})
+
+// Read once, when first needed after startup. Main is the settings file's only writer.
+let settingsStore: Promise<SettingsStore> | null = null
+function settings(): Promise<SettingsStore> {
+  settingsStore ??= createSettingsStore(join(app.getPath('userData'), 'settings.json'), {
+    now: () => new Date(),
+    exists: (path) => existsSync(path),
+    home: app.getPath('home'),
+  })
+  return settingsStore
+}
+
 void app.whenReady().then(() => {
+  // A second instance has handed its files over and is quitting; it shows nothing.
+  if (!firstInstance) return
   denyAllPermissions()
   registerIpcHandlers()
   rebuildMenu()
   createWindow()
+  void settings().then(recentChanged)
 
   // macOS convention: clicking the dock icon with no windows open makes a new one.
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('before-quit', () => {
+  quitting = true
 })
 
 // macOS convention: closing the last window doesn't quit the app.

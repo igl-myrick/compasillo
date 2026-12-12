@@ -68,12 +68,15 @@ export interface MenuInput {
   state: MenuState
   labels: Record<string, string>
   dispatch: (id: CommandId) => void
+  /** File › Open Recent, newest first. */
+  recent: readonly { path: string; title: string }[]
+  openRecent: (path: string) => void
 }
 
 const SEPARATOR: Item = { type: 'separator' }
 
 export const buildMenuTemplate = (input: MenuInput): Item[] => {
-  const { platform, appName, state, labels, dispatch } = input
+  const { platform, appName, state, labels, dispatch, recent, openRecent } = input
   const enabled = new Set(state.enabled)
   const checked = new Set(state.checked)
   const mac = platform === 'darwin'
@@ -125,7 +128,17 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
     submenu: [
       item('file.new', 'New'),
       item('file.open', 'Open…'),
-      { label: 'Open Recent', submenu: [], enabled: false },
+      {
+        label: 'Open Recent',
+        enabled: recent.length > 0,
+        submenu: recent.map((entry): Item => ({
+          // Windows and Linux read a single & as a mnemonic marker.
+          label: mac ? entry.title : entry.title.replaceAll('&', '&&'),
+          click: () => {
+            openRecent(entry.path)
+          },
+        })),
+      },
       item('file.import', 'Import MIDI…'),
       item('file.export', 'Export MIDI…'),
       SEPARATOR,

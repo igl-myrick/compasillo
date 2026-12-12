@@ -1,0 +1,237 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { APP_NAME } from '@shared/constants'
+import type { OpenResult, SaveRequest, SaveResult, UnsavedChoice } from '@shared/ipc'
+import { createProject } from '../../model/factory'
+import { sequentialIds } from '../../model/ids'
+import { loadProject } from '../../model/persistence'
+import { isDirty, startArrangement, useDocumentStore } from '../../state/document-store'
+import { useProjectStore } from '../../state/project-store'
+import { useUiStore } from '../../state/ui-store'
+import { createFileActions, type FileApi } from './file-actions'
+
+// Read as text by Vite, so the test needs no Node APIs in the renderer's type project.
+import basicV1 from '../../../../../tests/fixtures/projects/basic-v1.cmps?raw'
+import newerVersion from '../../../../../tests/fixtures/projects/newer-version.cmps?raw'
+import overlappingV1 from '../../../../../tests/fixtures/projects/overlapping-v1.cmps?raw'
+import wrongFormat from '../../../../../tests/fixtures/projects/wrong-format.json?raw'
+
+const FIXTURES: Record<string, string> = {
+  'basic-v1.cmps': basicV1,
+  'newer-version.cmps': newerVersion,
+  'overlapping-v1.cmps': overlappingV1,
+  'wrong-format.json': wrongFormat,
+}
+
+const fixture = (name: string): string => {
+  const text = FIXTURES[name]
+  if (text === undefined) throw new Error(`No fixture ${name}`)
+  return text
+}
+
+type Calls = {
+  saveFile: SaveRequest[]
+  readFile: string[]
+  confirmUnsaved: string[]
+  showError: { message: string; detail: string | undefined }[]
+}
+
+/** A fake preload API: records every call and answers from a script. */
+const fakeApi = (script: {
+  save?: SaveResult
+  choice?: UnsavedChoice
+  open?: OpenResult
+}): { api: FileApi; calls: Calls } => {
+  const calls: Calls = { saveFile: [], readFile: [], confirmUnsaved: [], showError: [] }
+  const api: FileApi = {
+    openFileDialog: () => Promise.resolve(script.open ?? { ok: false, reason: 'canceled' }),
+    readFile: (path) => {
+      calls.readFile.push(path)
+      return Promise.resolve(script.open ?? { ok: false, reason: 'not-allowed' })
+    },
+    saveFile: (request) => {
+      calls.saveFile.push(request)
+      return Promise.resolve(script.save ?? { ok: false, reason: 'canceled' })
+    },
+    confirmUnsaved: (title) => {
+      calls.confirmUnsaved.push(title)
+      return Promise.resolve(script.choice ?? 'cancel')
+    },
+    showError: (message, detail) => {
+      calls.showError.push({ message, detail })
+      return Promise.resolve()
+    },
+    setDocumentState: () => undefined,
+  }
+  return { api, calls }
+}
+
+const newArrangement = (title = 'Song'): void => {
+  startArrangement(createProject({ title }, sequentialIds('f')))
+}
+
+beforeEach(() => {
+  useProjectStore.getState().closeProject()
+  useDocumentStore.getState().reset()
+  useUiStore.getState().setScreen('start')
+})
+
+describe('save', () => {
+  it('saves a never-saved arrangement and marks it clean', async () => {
+    newArrangement()
+    const { api, calls } = fakeApi({ save: { ok: true, path: '/x/Song.cmps' } })
+    expect(await createFileActions(api).save(false)).toBe(true)
+    expect(calls.saveFile).toHaveLength(1)
+    const request = calls.saveFile[0]
+    if (!request) throw new Error('no save')
+    expect(request.saveAs).toBe(false)
+    const loaded = loadProject(request.text)
+    expect(loaded.ok && loaded.project).toEqual(useProjectStore.getState().project)
+    expect(isDirty()).toBe(false)
+    expect(useDocumentStore.getState().path).toBe('/x/Song.cmps')
+  })
+
+  it('passes Save As through', async () => {
+    newArrangement()
+    const { api, calls } = fakeApi({ save: { ok: true, path: '/y.cmps' } })
+    await createFileActions(api).save(true)
+    expect(calls.saveFile[0]?.saveAs).toBe(true)
+  })
+
+  // Review Focus 1
+  it('a failed save shows the reason and stays unsaved', async () => {
+    newArrangement()
+    const { api, calls } = fakeApi({ save: { ok: false, reason: 'io', message: 'Disk full' } })
+    expect(await createFileActions(api).save(false)).toBe(false)
+    expect(calls.showError).toEqual([
+      { message: "This file couldn't be saved.", detail: 'Disk full' },
+    ])
+    expect(isDirty()).toBe(true)
+  })
+
+  it('a canceled save changes nothing and shows nothing', async () => {
+    newArrangement()
+    const { api, calls } = fakeApi({ save: { ok: false, reason: 'canceled' } })
+    expect(await createFileActions(api).save(false)).toBe(false)
+    expect(calls.showError).toEqual([])
+    expect(isDirty()).toBe(true)
+  })
+})
+
+describe('confirmLeave', () => {
+  it('clean: leaves without asking', async () => {
+    newArrangement()
+    useDocumentStore.getState().markSaved('/a.cmps')
+    const { api, calls } = fakeApi({})
+    expect(await createFileActions(api).confirmLeave()).toBe(true)
+    expect(calls.confirmUnsaved).toEqual([])
+  })
+
+  it('no arrangement: leaves without asking', async () => {
+    const { api, calls } = fakeApi({})
+    expect(await createFileActions(api).confirmLeave()).toBe(true)
+    expect(calls.confirmUnsaved).toEqual([])
+  })
+
+  it.each([
+    ['cancel', undefined, false],
+    ['discard', undefined, true],
+    ['save', { ok: true, path: '/s.cmps' }, true],
+    ['save', { ok: false, reason: 'canceled' }, false],
+    ['save', { ok: false, reason: 'io', message: 'No' }, false],
+  ] as const)('unsaved + %s (save → %j) → %s', async (choice, save, expected) => {
+    newArrangement('Tune')
+    const { api, calls } = fakeApi({ choice, ...(save ? { save } : {}) })
+    expect(await createFileActions(api).confirmLeave()).toBe(expected)
+    expect(calls.confirmUnsaved).toEqual(['Tune'])
+  })
+})
+
+describe('openText (Review Focus 3)', () => {
+  it('a file that is not a project shows the message and keeps the arrangement', async () => {
+    newArrangement()
+    const before = useProjectStore.getState().project
+    const { api, calls } = fakeApi({})
+    const opened = await createFileActions(api).openText({
+      path: '/w.json',
+      text: fixture('wrong-format.json'),
+    })
+    expect(opened).toBe(false)
+    expect(calls.showError).toEqual([
+      { message: `This file isn't a ${APP_NAME} project.`, detail: undefined },
+    ])
+    expect(useProjectStore.getState().project).toBe(before)
+  })
+
+  it('a newer file shows the newer-version message', async () => {
+    const { api, calls } = fakeApi({})
+    await createFileActions(api).openText({ path: '/n.cmps', text: fixture('newer-version.cmps') })
+    expect(calls.showError[0]?.message).toBe(
+      `This project was made with a newer version of ${APP_NAME}.`,
+    )
+    expect(useUiStore.getState().screen).toBe('start')
+  })
+
+  it('a repaired file opens unsaved with the banner', async () => {
+    const { api } = fakeApi({})
+    const opened = await createFileActions(api).openText({
+      path: '/o.cmps',
+      text: fixture('overlapping-v1.cmps'),
+    })
+    expect(opened).toBe(true)
+    expect(useUiStore.getState().screen).toBe('editor')
+    expect(useUiStore.getState().banner).toBe(
+      'There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite.',
+    )
+    expect(useDocumentStore.getState().path).toBe('/o.cmps')
+    expect(isDirty()).toBe(true)
+  })
+
+  it('a clean file opens clean with no banner', async () => {
+    const { api } = fakeApi({})
+    await createFileActions(api).openText({ path: '/b.cmps', text: fixture('basic-v1.cmps') })
+    expect(isDirty()).toBe(false)
+    expect(useUiStore.getState().banner).toBeNull()
+  })
+})
+
+describe('openPath and close', () => {
+  it('does not read when leaving is canceled', async () => {
+    newArrangement()
+    const { api, calls } = fakeApi({ choice: 'cancel' })
+    await createFileActions(api).openPath('/b.cmps')
+    expect(calls.readFile).toEqual([])
+  })
+
+  it('reads and opens after leaving', async () => {
+    const { api, calls } = fakeApi({
+      open: { ok: true, file: { path: '/b.cmps', text: fixture('basic-v1.cmps') } },
+    })
+    await createFileActions(api).openPath('/b.cmps')
+    expect(calls.readFile).toEqual(['/b.cmps'])
+    expect(useDocumentStore.getState().path).toBe('/b.cmps')
+  })
+
+  it('an unreadable file shows the I/O message with the system reason', async () => {
+    const { api, calls } = fakeApi({ open: { ok: false, reason: 'io', message: 'ENOENT' } })
+    await createFileActions(api).openPath('/gone.cmps')
+    expect(calls.showError).toEqual([
+      { message: "This file couldn't be opened.", detail: 'ENOENT' },
+    ])
+  })
+
+  it('close goes to the start screen after leaving', async () => {
+    newArrangement()
+    const { api } = fakeApi({ choice: 'discard' })
+    await createFileActions(api).close()
+    expect(useProjectStore.getState().project).toBeNull()
+    expect(useDocumentStore.getState().path).toBeNull()
+    expect(useUiStore.getState().screen).toBe('start')
+  })
+
+  it('close stays when canceled', async () => {
+    newArrangement()
+    const { api } = fakeApi({ choice: 'cancel' })
+    await createFileActions(api).close()
+    expect(useUiStore.getState().screen).toBe('editor')
+  })
+})

@@ -154,6 +154,7 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
 - Missing files (D21) are dimmed and show **Remove** instead of Showcase.
 - Footer: Settings · Credits · version.
 - The thumbnail is a small render of the arrangement's opening in falling-notes style **(call: generated on save and stored in the app's cache folder, not in the project file)**.
+- Until slice 6, rows show a plain placeholder icon instead of the thumbnail, and Showcase ▶ is disabled.
 
 ### 5.1 New-arrangement dialog
 
@@ -232,8 +233,8 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 
 - No marker lane in either view. Measure numbers are small and `text.faint` at the start of each downbeat line.
-- **Add tab:** a small `accent` tab hangs at the left end of every downbeat line (the top end in piano roll), at about 45% opacity until hovered. Hovering opens the tab popup (§7.1). The popup may cover notes while open.
-- **Change labels:** on downbeat lines that carry a change, the text is set into a gap in the line, centered in the visible width. Format, in this order, comma-separated: tempo, meter, key, e.g. "♩=88, 3/4, C♯m" (minor as "m"). Labels and all grid lines are drawn **behind notes** at reduced opacity, so notes crossing them stay fully visible and the label still reads around them. A click on a note goes to the note; otherwise a click on the label opens the tab popup.
+- **Add tab:** an `accent` tab sits on the left end of every downbeat line (the top end in piano roll), at about 45% opacity until hovered. It is 28×4px, centered across the line, with a 3px step under its far end on the earlier-time side (below in falling notes, left in piano roll) whose inner side is a 45° diagonal. On a line at the note area's edge (measure 1 at the start) the body rests just inside the edge and only the step is hidden behind the keyboard, and the tab can still be hovered 8px into the area. Hovering opens the tab popup (§7.1). The popup may cover notes while open.
+- **Change labels:** on downbeat lines that carry a change, the text is set into a gap in the line, starting 6px past the add tab (near the line's start, where notes cross it less often than mid-line). Format, in this order, comma-separated: tempo, meter, key, e.g. "♩=88, 3/4, C♯m" (minor as "m"). Labels and all grid lines are drawn **behind notes** at reduced opacity, so notes crossing them stay fully visible and the label still reads around them. A click on a note goes to the note; otherwise a click on the label opens the tab popup.
 - **Mid-measure tempo (imported, D6):** a hollow notch at the exact tick, at the left edge (top in roll). Hover shows "♩=92, mid-measure". Click opens the tempo editor.
 - Measure 1's tempo, meter and key can be edited but not removed.
 - Keyboard path: Edit › Add Tempo / Meter / Key Change… opens the tab popup at the playhead's measure.
@@ -441,7 +442,7 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 **Import banner** (slim, top of Editor, after a MIDI import; only lines that apply; **Details** expands, ✕ dismisses):
 "Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · 5/4 converted to … · hands split at middle C"
 
-**Repaired on open** (same banner style): "Some overlapping notes were trimmed."
+**Repaired on open** (same banner style): "There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite."
 
 **Missing soundfont** (banner at startup): "Your soundfont wasn't found. Using the built-in piano. [Choose…]"
 

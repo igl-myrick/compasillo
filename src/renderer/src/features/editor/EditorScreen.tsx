@@ -1,6 +1,11 @@
 import { useEffect } from 'react'
 import { useUiStore } from '../../state/ui-store'
+import { KeyEditor } from '../markers/KeyEditor'
+import { MeterChangeDialog } from '../markers/MeterChangeDialog'
+import { TabPopup } from '../markers/TabPopup'
+import { TempoEditor } from '../markers/TempoEditor'
 import { ShortcutsDrawer } from '../shortcuts/ShortcutsDrawer'
+import { Banner } from './Banner'
 import { BottomBar } from './BottomBar'
 import { EditorCanvas } from './EditorCanvas'
 import { registerEditCommands } from './edit-commands'
@@ -12,6 +17,7 @@ import styles from './EditorScreen.module.css'
 
 export function EditorScreen(): React.JSX.Element {
   const drawer = useUiStore((s) => s.drawer)
+  const markerPopover = useUiStore((s) => s.markerPopover)
   useEffect(() => registerEditCommands(), [])
   return (
     <main className={styles.screen}>
@@ -20,8 +26,21 @@ export function EditorScreen(): React.JSX.Element {
         <div className={styles.stage}>
           <EditorCanvas />
           <EmptyHint />
+          <Banner />
           <SelectionStrip />
           {drawer === 'shortcuts' && <ShortcutsDrawer />}
+          {markerPopover?.kind === 'tab' && (
+            <TabPopup key={markerPopover.measure} popover={markerPopover} />
+          )}
+          {markerPopover?.kind === 'tempo' && (
+            <TempoEditor key={markerPopover.tick} popover={markerPopover} />
+          )}
+          {markerPopover?.kind === 'meter' && (
+            <MeterChangeDialog key={markerPopover.tick} popover={markerPopover} />
+          )}
+          {markerPopover?.kind === 'key' && (
+            <KeyEditor key={markerPopover.tick} popover={markerPopover} />
+          )}
         </div>
         <Rail />
       </div>

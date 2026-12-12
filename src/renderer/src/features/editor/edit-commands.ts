@@ -1,7 +1,8 @@
 // The Edit menu's commands, registered while the Editor is mounted.
-import { refreshMenuState, registerCommand } from '../../app/app-commands'
+import { registerCommand } from '../../app/app-commands'
 import type { CommandContext, CommandPayload } from '../../app/commands'
 
+import { assignHand, flipHands } from '../../model/commands/hands'
 import { deleteNotes, moveNotes } from '../../model/commands/notes'
 import {
   canRedoEdit,
@@ -21,8 +22,10 @@ import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import { baseOf, gridForCommand, isTriplet } from './grid-choice'
 import { lengthForCommand, lengthGrid } from './length-choice'
+import { DEFAULT_SPLIT_PITCH, clampSplitPitch } from './split'
 import { arrowDelta } from './nudge'
 import { flashRefusal } from './refusal-flash'
+import { openAddChange } from '../markers/marker-actions'
 
 const whenOpen = (ctx: CommandContext): boolean => ctx.hasArrangement
 
@@ -129,6 +132,75 @@ const registerLengthCommands = (): Array<() => void> => {
   ]
 }
 
+const registerHandCommands = (): Array<() => void> => {
+  const view = (): ReturnType<typeof useViewStore.getState> => useViewStore.getState()
+  const selected = (): readonly string[] => useSelectionStore.getState().selection
+  return [
+    registerCommand(
+      'hand.active.left',
+      () => {
+        view().setActiveHand('left')
+      },
+      { isEnabled: whenOpen, isChecked: () => view().activeHand === 'left' },
+    ),
+    registerCommand(
+      'hand.active.right',
+      () => {
+        view().setActiveHand('right')
+      },
+      { isEnabled: whenOpen, isChecked: () => view().activeHand === 'right' },
+    ),
+    registerCommand(
+      'hand.active.flip',
+      () => {
+        view().setActiveHand(view().activeHand === 'left' ? 'right' : 'left')
+      },
+      { isEnabled: whenOpen },
+    ),
+    registerCommand(
+      'hand.set.left',
+      () => {
+        performEdit(assignHand, { noteIds: selected(), hand: 'left' })
+      },
+      { isEnabled: hasSelection },
+    ),
+    registerCommand(
+      'hand.set.right',
+      () => {
+        performEdit(assignHand, { noteIds: selected(), hand: 'right' })
+      },
+      { isEnabled: hasSelection },
+    ),
+    registerCommand(
+      'hand.set.unassigned',
+      () => {
+        performEdit(assignHand, { noteIds: selected(), hand: null })
+      },
+      { isEnabled: hasSelection },
+    ),
+    registerCommand(
+      'notes.split',
+      () => {
+        const layout = useProjectStore.getState().project?.layout
+        if (!layout) return
+        useUiStore.getState().openSplit(clampSplitPitch(DEFAULT_SPLIT_PITCH, layout))
+      },
+      { isEnabled: hasSelection },
+    ),
+    // Split previews the current selection; any other selection closes it.
+    useSelectionStore.subscribe((s, prev) => {
+      if (s.selection !== prev.selection) useUiStore.getState().closeSplit()
+    }),
+    registerCommand(
+      'hand.set.flip',
+      () => {
+        performEdit(flipHands, { noteIds: selected() })
+      },
+      { isEnabled: hasSelection },
+    ),
+  ]
+}
+
 export const registerEditCommands = (): (() => void) => {
   const offs = [
     registerCommand('edit.undo', undoEdit, {
@@ -175,16 +247,16 @@ export const registerEditCommands = (): (() => void) => {
       },
       { isEnabled: hasSelection },
     ),
+    registerCommand('edit.addChange', openAddChange, { isEnabled: whenOpen }),
     registerCommand('edit.nudge', nudge(false), { isEnabled: hasSelection }),
     registerCommand('edit.nudgeFar', nudge(true), { isEnabled: hasSelection }),
     ...registerLengthCommands(),
     ...registerGridCommands(),
+    ...registerHandCommands(),
     registerCommand(
       'playback.audition',
       () => {
         useAudioStore.getState().togglePreview()
-        // The command sync doesn't watch the audio store.
-        refreshMenuState()
       },
       { isEnabled: whenOpen, isChecked: () => useAudioStore.getState().previewNotes },
     ),

@@ -54,3 +54,20 @@ export const MAX_TICK = 2 ** 28 - 1
 
 /** The bundled default soundfont, in `resources/soundfonts/`. Read by main only. */
 export const DEFAULT_SOUNDFONT_FILE = 'YDP-GrandPiano-20160804.sf3'
+
+/** The grid values (D7), coarsest first. The grid model and the settings file share them. */
+export const GRID_IDS = [
+  'whole',
+  'half',
+  'half-triplet',
+  'quarter',
+  'quarter-triplet',
+  'eighth',
+  'eighth-triplet',
+  '16th',
+  '16th-triplet',
+  '32nd',
+  '32nd-triplet',
+  '64th',
+  '64th-triplet',
+] as const

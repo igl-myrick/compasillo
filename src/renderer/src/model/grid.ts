@@ -1,20 +1,8 @@
 // Grid values (D7). Every value is a whole number of ticks at 480 PPQ. The grid is
 // app-wide UI state, never saved in the project.
+import type { GRID_IDS } from '@shared/constants'
 
-export type GridId =
-  | 'whole'
-  | 'half'
-  | 'half-triplet'
-  | 'quarter'
-  | 'quarter-triplet'
-  | 'eighth'
-  | 'eighth-triplet'
-  | '16th'
-  | '16th-triplet'
-  | '32nd'
-  | '32nd-triplet'
-  | '64th'
-  | '64th-triplet'
+export type GridId = (typeof GRID_IDS)[number]
 
 export const GRID_TICKS: Record<GridId, number> = {
   whole: 1920,

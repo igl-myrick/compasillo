@@ -24,6 +24,25 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on.
 - [ ] Audio in the packaged app (`pnpm package`, then open the DMG's app): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the app bundle.
 
+### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
+- [ ] Cmd+S, Cmd+Shift+S and Cmd+O pressed as keys save, save as and open. (CI clicks the menu items instead of pressing the keys.)
+- [ ] The native Open and Save dialogs: the "All files" choice lets you pick a project with another extension, and the Save dialog suggests the title as the file name.
+- [ ] With unsaved changes, Cmd+Q asks Save / Don't Save / Cancel. Cancel keeps the app open with the arrangement; Don't Save quits.
+- [ ] With unsaved changes, closing the window with its red button asks the same (Cmd+W closes the arrangement instead, and asks too). Don't Save closes the window and the app keeps running in the dock; clicking the dock icon opens a new window on the start screen.
+- [ ] The title bar reads "{title} — Compasillo". With unsaved changes the close button shows the edited dot; it clears after saving.
+- [ ] After saving or opening a file, the title bar shows the file's icon, and Cmd-clicking the title shows its folder path.
+- [ ] After installing from the DMG (`pnpm package`), `.cmps` files show the app's document icon and the app is in Finder's Open With menu.
+- [ ] Double-clicking a `.cmps` file in Finder opens it: with the app not running, with it running, and with it running but its window closed (the app is still in the dock).
+- [ ] Double-clicking a file while an arrangement has unsaved changes asks Save / Don't Save / Cancel first, and Cancel keeps the arrangement.
+- [ ] File › Open Recent lists recent files by title and opens the one picked, also with the window closed. A title with an ampersand, such as "Salt & Pepper", shows one "&".
+- [ ] Settings… in the app menu (Cmd+,) opens the Settings dialog. Changing the grid, snap or Preview note audio is still in effect after quitting and starting the app again.
+- [ ] Option+double-click places a note in the hand that isn't active. E, R and T change the active hand, and Shift+E, Shift+R, Shift+T and Shift+Y set the hand of the selected notes.
+- [ ] Change labels ("♩=120, 4/4, C"), the tab popup and the tempo and key editors draw ♩, ♩. (6/8), ♯ and ♭ as clear music symbols, never as boxes or a fallback font, in both views on a Retina display.
+- [ ] Hovering a measure's add tab with the trackpad opens the tab popup, and it stays open while you move onto it. Esc closes it, and so does a click outside.
+- [ ] Edit › Add Tempo / Meter / Key Change… opens the tab popup at the measure with the insertion point (click empty space first), or at the first measure on screen.
+- [ ] In the tempo editor, typing a number and pressing Enter applies it; ↑/↓ step by 1 and Shift+↑/↓ by 10, and the selected notes don't move.
+- [ ] + Meter change opens the meter dialog over the editor; Esc closes it and keeps the arrangement unchanged.
+
 ## Linux
 
 Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (GNOME, KDE, …), and note which.
@@ -41,6 +60,28 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] The selection strip sits next to the selected notes without covering them, in both views.
 - [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on. Note the sound system (PipeWire, PulseAudio).
 - [ ] Audio in the packaged app (AppImage, .deb and .rpm from `pnpm package`): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the packaged app.
+
+### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
+- [ ] The native Open and Save dialogs appear (GTK or the KDE portal, depending on the desktop). The "All files" choice lets you pick a project with another extension.
+- [ ] Saving with a name typed without `.cmps` still saves a file that Open… reads back. Note whether your dialog added the extension.
+- [ ] With unsaved changes, closing the window and File › Exit ask Save / Don't Save / Cancel. Cancel keeps the arrangement open; Don't Save closes the app.
+- [ ] The window title reads "{title} — Compasillo" in the title bar and the taskbar or dock.
+- [ ] After installing the .deb or .rpm (`pnpm package`), `.cmps` files open with the app from the file manager (double-click and "Open With"), with the app not running and with it running. The AppImage doesn't register file types, so skip it here.
+- [ ] Double-clicking a file while an arrangement has unsaved changes asks Save / Don't Save / Cancel first, and Cancel keeps the arrangement.
+- [ ] File › Open Recent shows a title with an ampersand, such as "Salt & Pepper", with one "&" and no underlined letter.
+- [ ] Alt+double-click places a note in the hand that isn't active. Note whether your desktop takes Alt+click for moving windows, and whether the app still gets the double-click.
+- [ ] Change labels ("♩=120, 4/4, C"), the tab popup and the tempo and key editors draw ♩, ♩. (6/8), ♯ and ♭ as clear music symbols, never as boxes or a fallback font, in both views.
+- [ ] Hovering a measure's add tab with the touchpad or mouse opens the tab popup, and it stays open while you move onto it. Esc closes it, and so does a click outside.
+- [ ] Edit › Add Tempo / Meter / Key Change… opens the tab popup at the measure with the insertion point (click empty space first), or at the first measure on screen.
+- [ ] In the tempo editor, typing a number and pressing Enter applies it; ↑/↓ step by 1 and Shift+↑/↓ by 10, and the selected notes don't move.
+- [ ] + Meter change opens the meter dialog over the editor; Esc closes it and keeps the arrangement unchanged.
+
+## Windows
+
+CI covers Windows, but not an installed app.
+
+### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
+- [ ] After installing with the NSIS installer (`pnpm package`), `.cmps` files show the app's icon, and double-clicking one opens it, with the app not running and with it running (the running window comes to the front).
 
 ## Any OS: other keyboard layouts
 

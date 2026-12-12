@@ -1,10 +1,9 @@
-import { resolve } from 'node:path'
-import { _electron as electron, expect, test } from '@playwright/test'
-
-const mainEntry = resolve(__dirname, '../../out/main/index.js')
+import { expect, test } from '@playwright/test'
+import { closeApp } from './app-helpers'
+import { launchApp } from './launch-app'
 
 test('new-arrangement dialog: typing stays in the text field, and Create opens the Editor', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -78,12 +77,12 @@ test('new-arrangement dialog: typing stays in the text field, and Create opens t
     await expect(dialog).toBeHidden()
     await expect(page.getByRole('heading', { name: 'Smoke' })).toBeVisible()
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('Esc closes the dialog and Space presses the focused button', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     const open = page.getByRole('button', { name: 'New arrangement' })
@@ -94,12 +93,12 @@ test('Esc closes the dialog and Space presses the focused button', async () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })
 
 test('meter editor: a beat-group entry wider than the field keeps its end in view', async () => {
-  const app = await electron.launch({ args: [mainEntry] })
+  const { app, userData } = await launchApp()
   try {
     const page = await app.firstWindow()
     await page.getByRole('button', { name: 'New arrangement' }).click()
@@ -128,6 +127,6 @@ test('meter editor: a beat-group entry wider than the field keeps its end in vie
     await expect(field).toHaveValue('12+12+12+12+12+12+1')
     await expect.poll(async () => (await metrics()).hiddenAfterEnd).toBeLessThanOrEqual(1)
   } finally {
-    await app.close()
+    await closeApp(app, userData)
   }
 })

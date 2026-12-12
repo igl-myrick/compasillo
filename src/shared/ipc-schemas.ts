@@ -18,3 +18,48 @@ export const keyLabelsSchema = z
   .transform((labels) =>
     Object.fromEntries(Object.entries(labels).filter(([code]) => code in US_LABELS)),
   )
+
+const MAX_PATH = 4096
+const MAX_MESSAGE = 2000
+/** Generous: a long arrangement is a few megabytes of JSON. */
+const MAX_PROJECT_TEXT = 64 * 1024 * 1024
+/** Window titles and dialogs show far less than this; the OS clips the rest. */
+const MAX_DISPLAY_TITLE = 500
+
+/**
+ * Project titles have no length limit, so a long one is shortened for the window title
+ * and dialogs rather than rejected.
+ */
+const displayTitle = z
+  .string()
+  .max(MAX_PROJECT_TEXT)
+  .transform((t) => (t.length > MAX_DISPLAY_TITLE ? `${t.slice(0, MAX_DISPLAY_TITLE)}…` : t))
+
+export const readFileSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH) })
+
+export const removeRecentSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH) })
+
+export const saveFileSchema = z.strictObject({
+  text: z.string().max(MAX_PROJECT_TEXT),
+  saveAs: z.boolean(),
+})
+
+export const documentInfoSchema = z
+  .strictObject({
+    path: z.string().min(1).max(MAX_PATH).nullable(),
+    title: displayTitle,
+    dirty: z.boolean(),
+  })
+  .nullable()
+
+export const confirmUnsavedSchema = z.strictObject({ title: displayTitle })
+
+export const showErrorSchema = z.strictObject({
+  message: z.string().max(MAX_MESSAGE),
+  detail: z.string().max(MAX_MESSAGE).optional(),
+})
+
+export { settingsPatchSchema } from './settings-schema'
+
+/** Channels that take no request. */
+export const noPayloadSchema = z.undefined()

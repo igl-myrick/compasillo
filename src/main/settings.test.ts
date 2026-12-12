@@ -1,0 +1,118 @@
+import { mkdtemp, readFile, rm, writeFile } from 'fs/promises'
+import { tmpdir } from 'os'
+import { join, sep } from 'path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '@shared/settings-schema'
+import { createSettingsStore } from './settings'
+
+let dir = ''
+let file = ''
+let clock = 0
+const home = join(tmpdir(), 'home-of-test')
+const existing = new Set<string>()
+const deps = {
+  now: () => new Date(Date.UTC(2026, 0, 1) + clock++ * 1000),
+  exists: (path: string) => existing.has(path),
+  home,
+}
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'settings-test-'))
+  file = join(dir, 'settings.json')
+  clock = 0
+  existing.clear()
+})
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true })
+})
+
+const onDisk = async (): Promise<unknown> => JSON.parse(await readFile(file, 'utf8')) as unknown
+
+describe('createSettingsStore', () => {
+  it('a missing file gives the defaults', async () => {
+    const store = await createSettingsStore(file, deps)
+    expect(store.get()).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('invalid JSON gives the defaults, and the next update writes valid JSON', async () => {
+    await writeFile(file, '{not json', 'utf8')
+    const store = await createSettingsStore(file, deps)
+    expect(store.get()).toEqual(DEFAULT_SETTINGS)
+    await store.update({ snap: false })
+    expect(await onDisk()).toMatchObject({ snap: false, grid: 'eighth' })
+  })
+
+  it('an update is written to the file', async () => {
+    const store = await createSettingsStore(file, deps)
+    await store.update({ grid: 'quarter' })
+    expect(await onDisk()).toMatchObject({ grid: 'quarter' })
+    const reopened = await createSettingsStore(file, deps)
+    expect(reopened.get().grid).toBe('quarter')
+  })
+
+  it('quick updates are written in order and none is lost', async () => {
+    const store = await createSettingsStore(file, deps)
+    await Promise.all([
+      store.update({ grid: 'half' }),
+      store.update({ snap: false }),
+      store.update({ handSideBars: true }),
+    ])
+    expect(await onDisk()).toMatchObject({ grid: 'half', snap: false, handSideBars: true })
+  })
+
+  it('adding the same path again moves it to the top with the new title and time', async () => {
+    const store = await createSettingsStore(file, deps)
+    await store.addRecent('/a.cmps', 'A')
+    await store.addRecent('/b.cmps', 'B')
+    await store.addRecent('/a.cmps', 'A again')
+    const recent = store.get().recent
+    expect(recent.map((r) => r.path)).toEqual(['/a.cmps', '/b.cmps'])
+    expect(recent[0]?.title).toBe('A again')
+    expect(recent[0]?.openedAt).toBe(new Date(Date.UTC(2026, 0, 1) + 2000).toISOString())
+  })
+
+  it('keeps the ten newest paths', async () => {
+    const store = await createSettingsStore(file, deps)
+    for (let i = 0; i < 11; i++) await store.addRecent(`/song-${i}.cmps`, `Song ${i}`)
+    const paths = store.get().recent.map((r) => r.path)
+    expect(paths).toHaveLength(10)
+    expect(paths[0]).toBe('/song-10.cmps')
+    expect(paths).not.toContain('/song-0.cmps')
+  })
+
+  it('a very long title is shortened so the entry survives the next read', async () => {
+    const store = await createSettingsStore(file, deps)
+    await store.addRecent('/long.cmps', 'a'.repeat(5000))
+    const reopened = await createSettingsStore(file, deps)
+    expect(reopened.get().recent[0]?.title).toBe(`${'a'.repeat(499)}…`)
+  })
+
+  it('removeRecent drops the path', async () => {
+    const store = await createSettingsStore(file, deps)
+    await store.addRecent('/a.cmps', 'A')
+    await store.addRecent('/b.cmps', 'B')
+    await store.removeRecent('/a.cmps')
+    expect(store.get().recent.map((r) => r.path)).toEqual(['/b.cmps'])
+    expect(await onDisk()).toMatchObject({ recent: [{ path: '/b.cmps' }] })
+  })
+
+  it('view marks missing files and shows the home folder as ~', async () => {
+    const inHome = join(home, 'Music', 'a.cmps')
+    existing.add(inHome)
+    const store = await createSettingsStore(file, deps)
+    await store.addRecent('/gone.cmps', 'Gone')
+    await store.addRecent(inHome, 'A')
+    const [first, second] = store.view().recent
+    expect(first).toMatchObject({ path: inHome, exists: true })
+    expect(first?.displayPath).toBe(['~', 'Music', 'a.cmps'].join(sep))
+    expect(second).toMatchObject({ path: '/gone.cmps', exists: false, displayPath: '/gone.cmps' })
+  })
+
+  it('a folder that only starts with the home path is not shown as ~', async () => {
+    const store = await createSettingsStore(file, deps)
+    const lookalike = `${home}-other${sep}a.cmps`
+    await store.addRecent(lookalike, 'A')
+    expect(store.view().recent[0]?.displayPath).toBe(lookalike)
+  })
+})

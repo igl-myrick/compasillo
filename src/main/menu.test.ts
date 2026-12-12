@@ -18,6 +18,8 @@ const build = (
     state: { enabled, checked },
     labels: {},
     dispatch,
+    recent: [],
+    openRecent: () => undefined,
   })
 
 const children = (item: Item | undefined): Item[] =>
@@ -33,6 +35,62 @@ const find = (items: Item[], id: string): Item => {
 
 const menuNamed = (items: Item[], label: string): Item[] =>
   children(items.find((i) => i.label === label))
+
+const openRecentMenu = (items: Item[]): Item => {
+  const item = menuNamed(items, 'File').find((i) => i.label === 'Open Recent')
+  if (!item) throw new Error('no Open Recent')
+  return item
+}
+
+describe('File › Open Recent', () => {
+  const recent = [
+    { path: '/music/one.cmps', title: 'One' },
+    { path: '/music/two.cmps', title: 'Two' },
+  ]
+  const buildWith = (entries: typeof recent, openRecent: (path: string) => void) =>
+    buildMenuTemplate({
+      platform: 'win32',
+      appName: 'Test',
+      state: { enabled: [], checked: [] },
+      labels: {},
+      dispatch: () => undefined,
+      recent: entries,
+      openRecent,
+    })
+
+  it('lists the recent files by title and opens the clicked one', () => {
+    const openRecent = vi.fn()
+    const menu = openRecentMenu(buildWith(recent, openRecent))
+    expect(menu.enabled).toBe(true)
+    const items = children(menu)
+    expect(items.map((i) => i.label)).toEqual(['One', 'Two'])
+    ;(items[1]?.click as () => void)()
+    expect(openRecent).toHaveBeenCalledWith('/music/two.cmps')
+  })
+
+  it('is disabled with no recent files', () => {
+    const menu = openRecentMenu(buildWith([], vi.fn()))
+    expect(menu.enabled).toBe(false)
+  })
+
+  it('an ampersand in a title is shown, not taken as a mnemonic', () => {
+    const menu = openRecentMenu(buildWith([{ path: '/a.cmps', title: 'Salt & Pepper' }], vi.fn()))
+    expect(children(menu)[0]?.label).toBe('Salt && Pepper')
+  })
+
+  it('keeps the title as is on macOS, which has no mnemonics', () => {
+    const t = buildMenuTemplate({
+      platform: 'darwin',
+      appName: 'Test',
+      state: { enabled: [], checked: [] },
+      labels: {},
+      dispatch: () => undefined,
+      recent: [{ path: '/a.cmps', title: 'Salt & Pepper' }],
+      openRecent: vi.fn(),
+    })
+    expect(children(openRecentMenu(t))[0]?.label).toBe('Salt & Pepper')
+  })
+})
 
 describe('buildMenuTemplate', () => {
   it('has the macOS app menu, and no Settings in File', () => {

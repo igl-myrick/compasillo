@@ -1,11 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LAYOUT_RANGES } from '@shared/constants'
 import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import { EMPTY_OVERLAY } from '../overlay'
 import { planKeyboard } from '../keyboard-keys'
+import { tabOutline, tabRect } from '../markers'
 import type { FrameInput } from '../renderer'
-import { createRecordingContext, type RecordingContext } from '../testing/recording-context'
+import {
+  createRecordingContext,
+  FakePath2D,
+  type RecordingContext,
+} from '../testing/recording-context'
 import { buildTheme } from '../tokens'
 import { layoutCanvas, viewParams, type ViewState } from '../viewport'
 import { createCanvas2DRenderer } from './canvas2d-renderer'
@@ -21,6 +26,7 @@ const setup = (orientation: 'falling' | 'roll', size: { width: number; height: n
     layout,
     grid: 'eighth',
     newNoteTicks: 240,
+    handBars: false,
     theme: buildTheme(),
     overlay: EMPTY_OVERLAY,
     view: viewParams(
@@ -32,6 +38,24 @@ const setup = (orientation: 'falling' | 'roll', size: { width: number; height: n
 }
 
 const ops = (ctx: RecordingContext, op: string) => ctx.calls.filter((c) => c.op === op)
+/** Text drawn in the faint measure-number color (change labels use their own). */
+const measureNumbers = (ctx: RecordingContext): unknown[] => {
+  const faint = buildTheme().colors['text.faint']
+  let fill: unknown
+  const numbers: unknown[] = []
+  for (const c of ctx.calls) {
+    if (c.op === 'set:fillStyle') fill = c.args[0]
+    if (c.op === 'fillText' && fill === faint) numbers.push(c.args[0])
+  }
+  return numbers
+}
+
+beforeEach(() => {
+  vi.stubGlobal('Path2D', FakePath2D)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('Canvas 2D renderer', () => {
   it('sizes the backing store for the device pixel ratio', () => {
@@ -78,21 +102,46 @@ describe('Canvas 2D renderer', () => {
     const { ctx, renderer, frame } = setup('falling', { width: 1040, height: 800 })
     renderer.resize({ width: 1040, height: 800 }, 1)
     renderer.draw(frame())
-    expect(ops(ctx, 'fillText').map((c) => c.args[0])).toEqual(['1', '2', '3', '4'])
+    expect(measureNumbers(ctx)).toEqual(['1', '2', '3', '4'])
   })
 
   it('numbers from where the view is scrolled to', () => {
     const { ctx, renderer, frame } = setup('falling', { width: 1040, height: 800 })
     renderer.resize({ width: 1040, height: 800 }, 1)
     renderer.draw(frame({ scrollTick: 19200 }))
-    expect(ops(ctx, 'fillText')[0]?.args[0]).toBe('11')
+    expect(measureNumbers(ctx)[0]).toBe('11')
+  })
+
+  it('keeps every measure number clear of its add tab, measure 1 included', () => {
+    for (const orientation of ['falling', 'roll'] as const) {
+      const { ctx, renderer, frame } = setup(orientation, { width: 1000, height: 600 })
+      renderer.resize({ width: 1000, height: 600 }, 1)
+      const f = frame()
+      renderer.draw(f)
+      for (const [text, tick] of [
+        ['1', 0],
+        ['2', 1920],
+      ] as const) {
+        const call = ctx.calls.find((c) => c.op === 'fillText' && c.args[0] === text)
+        const tab = tabRect(f.view, tick)
+        // Text is drawn after translating to the note area; tabs are in its coordinates.
+        const [, x, y] = call?.args as [string, number, number]
+        if (orientation === 'roll') expect(x).toBeGreaterThanOrEqual(tab.x + tab.width)
+        else expect(y).toBeLessThanOrEqual(tab.y)
+      }
+    }
   })
 
   it('draws grid lines only inside the note area', () => {
     const { ctx, renderer, frame } = setup('falling', { width: 1040, height: 800 })
     renderer.resize({ width: 1040, height: 800 }, 1)
-    renderer.draw(frame())
-    const points = [...ops(ctx, 'moveTo'), ...ops(ctx, 'lineTo')]
+    const f = frame()
+    renderer.draw(f)
+    // Measure 1's tab runs past the edge on purpose and is clipped there.
+    const tab = new Set(tabOutline(f.view, 0).map((q) => `${String(q.x)},${String(q.y)}`))
+    const points = [...ops(ctx, 'moveTo'), ...ops(ctx, 'lineTo')].filter(
+      (c) => !tab.has(`${String(c.args[0])},${String(c.args[1])}`),
+    )
     expect(points.length).toBeGreaterThan(0)
     for (const p of points) {
       expect(p.args[1]).toBeGreaterThanOrEqual(0)
@@ -108,9 +157,10 @@ describe('Canvas 2D renderer', () => {
     const firstLine = ctx.calls.findIndex((c) => c.op === 'moveTo')
     expect(ctx.calls[translate]?.args).toEqual([72, 0])
     expect(translate).toBeLessThan(firstLine)
+    // Measure 1 carries a change label, so the first plain line is measure 2 at 192px.
     const x = ctx.calls[firstLine]?.args[0] as number
-    expect(x).toBeGreaterThanOrEqual(0)
-    expect(x).toBeLessThan(1)
+    expect(x).toBeGreaterThanOrEqual(192)
+    expect(x).toBeLessThan(193)
   })
 
   it('extends the white keys behind the black keys in the piano roll', () => {
