@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useUiStore } from '../../state/ui-store'
+import { TabPopup } from '../markers/TabPopup'
 import { ShortcutsDrawer } from '../shortcuts/ShortcutsDrawer'
 import { Banner } from './Banner'
 import { BottomBar } from './BottomBar'
@@ -13,6 +14,7 @@ import styles from './EditorScreen.module.css'
 
 export function EditorScreen(): React.JSX.Element {
   const drawer = useUiStore((s) => s.drawer)
+  const markerPopover = useUiStore((s) => s.markerPopover)
   useEffect(() => registerEditCommands(), [])
   return (
     <main className={styles.screen}>
@@ -24,6 +26,9 @@ export function EditorScreen(): React.JSX.Element {
           <Banner />
           <SelectionStrip />
           {drawer === 'shortcuts' && <ShortcutsDrawer />}
+          {markerPopover?.kind === 'tab' && (
+            <TabPopup key={markerPopover.measure} popover={markerPopover} />
+          )}
         </div>
         <Rail />
       </div>

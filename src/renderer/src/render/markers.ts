@@ -43,19 +43,32 @@ const meterAt = (meters: readonly MeterChange[], tick: number): Meter => {
   return m
 }
 
-export const labelParts = (project: Project, tick: number): LabelPart[] => {
-  const groups: LabelPart[][] = []
-  const tempo = project.tempoChanges.find((t) => t.tick === tick)
-  if (tempo) {
+/** One change's part of a label: '♩=88', '3/4' or 'C♯m'; empty when there is none. */
+export const changeParts = (
+  project: Project,
+  tick: number,
+  kind: 'tempo' | 'meter' | 'key',
+): LabelPart[] => {
+  if (kind === 'tempo') {
+    const tempo = project.tempoChanges.find((t) => t.tick === tick)
+    if (!tempo) return []
     const shown = displayTempo(tempo.bpm, meterAt(project.meterChanges, tick))
-    groups.push([{ noteValue: shown.unit }, { text: `=${String(shown.value)}` }])
+    return [{ noteValue: shown.unit }, { text: `=${String(shown.value)}` }]
   }
-  const meter = project.meterChanges.find((m) => m.tick === tick)
-  if (meter) groups.push([{ text: formatMeter(meter) }])
+  if (kind === 'meter') {
+    const meter = project.meterChanges.find((m) => m.tick === tick)
+    return meter ? [{ text: formatMeter(meter) }] : []
+  }
   const key = project.keyChanges.find((k) => k.tick === tick)
-  if (key) groups.push(splitAccidentals(formatKeyShort(key)))
-  return groups.flatMap((g, i) => (i === 0 ? g : [{ text: ', ' }, ...g]))
+  return key ? splitAccidentals(formatKeyShort(key)) : []
 }
+
+/** Tempo, meter and key, comma-separated (UI_SPEC §6.4). */
+export const labelParts = (project: Project, tick: number): LabelPart[] =>
+  (['tempo', 'meter', 'key'] as const)
+    .map((kind) => changeParts(project, tick, kind))
+    .filter((g) => g.length > 0)
+    .flatMap((g, i) => (i === 0 ? g : [{ text: ', ' }, ...g]))
 
 const NOTE_SYMBOLS: Record<NoteValue['glyph'], string> = {
   whole: '𝅝',

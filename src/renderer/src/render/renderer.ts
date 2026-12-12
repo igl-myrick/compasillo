@@ -2,6 +2,7 @@
 // API, so a WebGL implementation can replace Canvas 2D later.
 import type { GridId } from '../model/grid'
 import type { Project } from '../model/types'
+import type { MarkerLabel } from './markers'
 import type { EditorOverlay } from './overlay'
 import type { Theme } from './tokens'
 import type { ViewParams } from './transform'
@@ -24,6 +25,8 @@ export interface Renderer {
   /** `cssSize` is the canvas's size in CSS pixels. */
   resize(cssSize: { width: number; height: number }, dpr: number): void
   draw(frame: FrameInput): void
+  /** A change label's drawn width in CSS px, for hit-testing what's on screen. */
+  measureLabel(label: MarkerLabel): number
   dispose(): void
 }
 

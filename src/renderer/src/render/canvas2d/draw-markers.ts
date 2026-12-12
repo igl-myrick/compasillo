@@ -46,12 +46,14 @@ const partWidth = (ctx: DrawContext, part: LabelPart): number => {
   return (GLYPH_ADVANCE[part.noteValue.glyph] + dot) * GLYPH_SCALE
 }
 
-/** The label's drawn box, so hit-testing matches what's on screen. */
-export const labelBox = (ctx: DrawContext, frame: FrameInput, label: MarkerLabel): Rect => {
+export const labelWidth = (ctx: DrawContext, parts: readonly LabelPart[]): number => {
   ctx.font = LABEL_FONT
-  const width = label.parts.reduce((sum, p) => sum + partWidth(ctx, p), 0)
-  return labelRect(frame.view, label.tick, width)
+  return parts.reduce((sum, p) => sum + partWidth(ctx, p), 0)
 }
+
+/** The label's drawn box, so hit-testing matches what's on screen. */
+export const labelBox = (ctx: DrawContext, frame: FrameInput, label: MarkerLabel): Rect =>
+  labelRect(frame.view, label.tick, labelWidth(ctx, label.parts))
 
 const fillGlyph = (ctx: DrawContext, d: string, x: number, baseline: number): void => {
   ctx.save()

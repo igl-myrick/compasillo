@@ -22,6 +22,9 @@ import { useProjectStore } from './project-store'
 
 type Size = { width: number; height: number }
 
+/** How far in from the edge revealTick leaves a tick, so its tab and popup fit. */
+const REVEAL_MARGIN_PX = 48
+
 interface ViewStore extends ViewState {
   grid: GridId
   snap: boolean
@@ -41,6 +44,8 @@ interface ViewStore extends ViewState {
   zoomBy(factor: number, anchorPx?: number): void
   zoomFit(): void
   scrollTime(px: number): void
+  /** Scrolls only if `tick` is off screen or at its very edge, leaving it near the start. */
+  revealTick(tick: number): void
   scrollPitch(px: number): void
   setOrientation(orientation: Orientation): void
 }
@@ -125,6 +130,16 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
     const p = project()
     if (!p) return
     set(scrollTimeBy(viewState(get()), px, p))
+  },
+
+  revealTick: (tick) => {
+    const p = project()
+    const s = get()
+    if (!p || !s.canvasLayout) return
+    const at = (tick - s.scrollTick) * s.pxPerTick
+    const extent = timeExtentPx(s.orientation, s.canvasLayout)
+    if (at >= REVEAL_MARGIN_PX && at <= extent - REVEAL_MARGIN_PX) return
+    set(scrollTimeBy(viewState(s), at - REVEAL_MARGIN_PX, p))
   },
 
   scrollPitch: (px) => {

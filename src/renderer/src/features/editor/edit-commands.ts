@@ -25,6 +25,7 @@ import { lengthForCommand, lengthGrid } from './length-choice'
 import { DEFAULT_SPLIT_PITCH, clampSplitPitch } from './split'
 import { arrowDelta } from './nudge'
 import { flashRefusal } from './refusal-flash'
+import { openAddChange } from '../markers/marker-actions'
 
 const whenOpen = (ctx: CommandContext): boolean => ctx.hasArrangement
 
@@ -246,6 +247,7 @@ export const registerEditCommands = (): (() => void) => {
       },
       { isEnabled: hasSelection },
     ),
+    registerCommand('edit.addChange', openAddChange, { isEnabled: whenOpen }),
     registerCommand('edit.nudge', nudge(false), { isEnabled: hasSelection }),
     registerCommand('edit.nudgeFar', nudge(true), { isEnabled: hasSelection }),
     ...registerLengthCommands(),

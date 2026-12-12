@@ -5,6 +5,7 @@
 import { GRID_TICKS, type GridId, type GridSetting } from '../../model/grid'
 import type { Project } from '../../model/types'
 import { endEdgeAt, noteAt, notesInRect } from '../../render/hit-test'
+import { markerAt, type MarkerLabel, type MarkerTarget } from '../../render/markers'
 import { gridCellStart, snapStartTick } from '../../render/snapping'
 import { musicAt, type Rect, type ViewParams } from '../../render/transform'
 
@@ -26,7 +27,13 @@ export type GestureEnv = {
   gridSetting: GridSetting
   /** How long a placed note is (UI_SPEC §6.3). */
   newNoteTicks: number
+  /** A change label's drawn width in px, so hit-testing matches the canvas. */
+  labelWidth: (label: MarkerLabel) => number
 }
+
+/** A tab or notch wins over a note; a note wins over a label it crosses. */
+export type HoverTarget =
+  { kind: 'note'; id: string } | { kind: 'marker'; target: MarkerTarget } | null
 
 export type Intent =
   | { kind: 'none' }
@@ -40,6 +47,8 @@ export type Intent =
     }
   | { kind: 'select'; ids: readonly string[]; audition: readonly string[] }
   | { kind: 'insertion'; tick: number; pitch: number }
+  /** A press on a tab, a notch, or a label with no note under it. */
+  | { kind: 'marker'; target: MarkerTarget }
   /** `ids` are the notes the rect touches; the caller unions them with the selection at drag start when additive. */
   | { kind: 'box'; rect: Rect; ids: readonly string[]; additive: boolean; done: boolean }
   /** The caller previews with the command on every intent and commits on `done`. */
@@ -66,7 +75,7 @@ export interface GestureController {
   move(p: PointerInput, env: GestureEnv): Intent
   up(p: PointerInput, env: GestureEnv): Intent
   doubleClick(p: PointerInput, env: GestureEnv): Intent
-  hover(p: PointerInput, env: GestureEnv): string | null
+  hover(p: PointerInput, env: GestureEnv): HoverTarget
   /** Drops any gesture in progress without emitting anything (pointercancel). */
   cancel(): void
 }
@@ -165,10 +174,17 @@ export const createGestureController = (): GestureController => {
   const noteUnder = (p: PointerInput, env: GestureEnv): string | null =>
     inNoteArea(env.view, p.x, p.y) ? noteAt(env.view, allNotes(env.project), p.x, p.y) : null
 
+  const markerUnder = (p: PointerInput, env: GestureEnv): MarkerTarget | null =>
+    inNoteArea(env.view, p.x, p.y)
+      ? markerAt(env.view, env.project, p.x, p.y, env.labelWidth)
+      : null
+
   return {
     down(p, env) {
       state = IDLE
       if (p.button !== 0 || !inNoteArea(env.view, p.x, p.y)) return NONE
+      const marker = markerUnder(p, env)
+      if (marker && marker.kind !== 'label') return { kind: 'marker', target: marker }
       const edgeId = p.shift ? null : endEdgeAt(env.view, allNotes(env.project), p.x, p.y)
       const id = edgeId ?? noteUnder(p, env)
       const selected = id !== null && env.selection.includes(id)
@@ -198,6 +214,7 @@ export const createGestureController = (): GestureController => {
         }
         return selected ? NONE : { kind: 'select', ids: [id], audition: [id] }
       }
+      if (marker) return { kind: 'marker', target: marker }
       // Off the keys there is nothing to point at, so no gesture starts.
       if (musicAt(env.view, p.x, p.y).pitch === null) return NONE
       state = { mode: 'empty', x: p.x, y: p.y, shift: p.shift }
@@ -247,6 +264,9 @@ export const createGestureController = (): GestureController => {
       // The edge zone reaches past the note, so it is checked before the note-area test.
       if (endEdgeAt(env.view, allNotes(env.project), p.x, p.y) !== null) return NONE
       if (!inNoteArea(env.view, p.x, p.y)) return NONE
+      // The press already opened the tab's popup; a note doesn't go under a tab.
+      const marker = markerUnder(p, env)
+      if (marker && marker.kind !== 'label') return NONE
       const id = noteUnder(p, env)
       if (id !== null) {
         return {
@@ -267,7 +287,11 @@ export const createGestureController = (): GestureController => {
     },
 
     hover(p, env) {
-      return noteUnder(p, env)
+      const marker = markerUnder(p, env)
+      if (marker && marker.kind !== 'label') return { kind: 'marker', target: marker }
+      const id = noteUnder(p, env)
+      if (id !== null) return { kind: 'note', id }
+      return marker ? { kind: 'marker', target: marker } : null
     },
 
     cancel() {

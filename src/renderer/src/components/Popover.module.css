@@ -1,0 +1,27 @@
+.popover {
+  position: absolute;
+  z-index: 20;
+  min-width: 180px;
+  border-radius: var(--radius-popover);
+  border: 1px solid var(--border-2);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--type-body);
+}
+
+.popover:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .popover {
+    animation: appear var(--motion-hover) ease-out;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

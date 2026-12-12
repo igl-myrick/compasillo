@@ -9,6 +9,8 @@ import { createCanvas2DRenderer } from '../../render/canvas2d/canvas2d-renderer'
 import { createDrawLoop } from '../../render/draw-loop'
 import { endEdgeAt } from '../../render/hit-test'
 import { keyAt, planKeyboard } from '../../render/keyboard-keys'
+import { positionAt } from '../../model/time/meter'
+import { labelParts, labelRect, notchRect, tabRect, type MarkerTarget } from '../../render/markers'
 import type { EditorOverlay } from '../../render/overlay'
 import { noteRect, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
@@ -28,6 +30,8 @@ import {
   type Intent,
   type PointerInput,
 } from './gestures'
+import { tabHover } from '../markers/hover-close'
+import { inStage } from '../markers/marker-actions'
 import { PointerMessage } from './PointerMessage'
 import { clampSplitPitch } from './split'
 import { refusalMessage } from './refusal'
@@ -107,6 +111,8 @@ export function EditorCanvas(): React.JSX.Element {
 
     // Pointer state that only the draw loop reads, kept out of the stores on purpose.
     let hoverId: string | null = null
+    // The measure whose add tab is under the pointer.
+    let hoverTab: number | null = null
     let box: Rect | null = null
     // The selection when a box drag began, for shift-drag to add to.
     let boxBase: readonly string[] | null = null
@@ -120,6 +126,11 @@ export function EditorCanvas(): React.JSX.Element {
     let selectionSet: { source: readonly string[]; set: ReadonlySet<string> } = {
       source: [],
       set: new Set(),
+    }
+    // The tab whose popup is open stays lit, like a hovered one.
+    const openTabMeasure = (): number | null => {
+      const popover = useUiStore.getState().markerPopover
+      return popover?.kind === 'tab' ? popover.measure : null
     }
     let flashSource: ReturnType<typeof getRefusalFlash> = null
     let flashOverlay: EditorOverlay['flash'] = null
@@ -141,7 +152,7 @@ export function EditorCanvas(): React.JSX.Element {
         preview,
         flash: flashOverlay,
         split: useUiStore.getState().split,
-        hoverTab: null,
+        hoverTab: openTabMeasure() ?? hoverTab,
       }
     }
 
@@ -178,6 +189,7 @@ export function EditorCanvas(): React.JSX.Element {
         grid: view.grid,
         gridSetting: view.gridSetting(),
         newNoteTicks: view.newNoteTicks,
+        labelWidth: (label) => renderer.measureLabel(label),
       }
     }
     // Coordinates are relative to the note area's corner, as the controller expects.
@@ -208,8 +220,53 @@ export function EditorCanvas(): React.JSX.Element {
       if (p.x < 0 || p.y < 0 || p.x >= viewport.width || p.y >= viewport.height) return ''
       const notes = env.project.tracks.flatMap((t) => t.notes)
       // Shift on an edge grabs the note body instead, as on press.
+      const target = controller.hover(p, env)
+      if (target?.kind === 'marker') return 'pointer'
       if (!p.shift && endEdgeAt(env.view, notes, p.x, p.y) !== null) return resizeCursor(env.view)
-      return controller.hover(p, env) !== null ? 'move' : ''
+      return target !== null ? 'move' : ''
+    }
+
+    /** Where a marker sits in the stage, for anchoring its popover. */
+    const markerAnchor = (target: MarkerTarget, env: GestureEnv): Rect | null => {
+      const layout = useViewStore.getState().canvasLayout
+      if (!layout) return null
+      if (target.kind === 'tab') return inStage(layout, tabRect(env.view, target.tick))
+      if (target.kind === 'notch') return inStage(layout, notchRect(env.view, target.tick))
+      const label = { ...target, parts: labelParts(env.project, target.tick) }
+      return inStage(layout, labelRect(env.view, target.tick, renderer.measureLabel(label)))
+    }
+
+    const openMarker = (target: MarkerTarget, env: GestureEnv): void => {
+      const anchor = markerAnchor(target, env)
+      if (!anchor) return
+      const ui = useUiStore.getState()
+      if (target.kind === 'notch') {
+        const { measure } = positionAt(env.project.meterChanges, target.tick)
+        ui.openMarkerPopover({ kind: 'tempo', tick: target.tick, measure, existing: true, anchor })
+        return
+      }
+      ui.openMarkerPopover({ kind: 'tab', measure: target.measure, tick: target.tick, anchor })
+    }
+
+    // Hovering a tab opens its popup, unless an editor is open (hovering must not
+    // throw away a half-typed tempo). It closes again once the pointer has left
+    // both the tab and the popup.
+    const setHoverTab = (target: MarkerTarget | null, env: GestureEnv): void => {
+      const tab = target?.kind === 'tab' ? target : null
+      const measure = tab?.measure ?? null
+      if (measure === hoverTab) return
+      if (hoverTab !== null) tabHover.leave('tab')
+      hoverTab = measure
+      loop.invalidate()
+      if (!tab) return
+      const popover = useUiStore.getState().markerPopover
+      if (popover?.kind === 'tab' && popover.measure === tab.measure) {
+        tabHover.enter('tab')
+        return
+      }
+      if (popover && popover.kind !== 'tab') return
+      openMarker(tab, env)
+      tabHover.arm()
     }
 
     // The message's position is in the host's CSS px, and it is set only when its text
@@ -302,10 +359,15 @@ export function EditorCanvas(): React.JSX.Element {
       loop.invalidate()
     }
 
-    const apply = (intent: Intent, p: PointerInput): void => {
+    const apply = (intent: Intent, p: PointerInput, env: GestureEnv): void => {
       const selection = useSelectionStore.getState()
       switch (intent.kind) {
         case 'none':
+          return
+        case 'marker':
+          // A clicked popup stays until Esc or a click outside.
+          tabHover.disarm()
+          openMarker(intent.target, env)
           return
         case 'drag':
           applyDrag(intent, p)
@@ -391,17 +453,19 @@ export function EditorCanvas(): React.JSX.Element {
       canvas.setPointerCapture(e.pointerId)
       dragging = true
       useUiStore.getState().setGestureActive(true)
-      apply(controller.down(p, env), p)
+      apply(controller.down(p, env), p, env)
     }
     const onPointerMove = (e: PointerEvent): void => {
       const p = pointerInput(e)
       const env = gestureEnv()
       if (!p || !env) return
       if (dragging) {
-        apply(controller.move(p, env), p)
+        apply(controller.move(p, env), p, env)
         return
       }
-      setHover(controller.hover(p, env))
+      const target = controller.hover(p, env)
+      setHover(target?.kind === 'note' ? target.id : null)
+      setHoverTab(target?.kind === 'marker' ? target.target : null, env)
       hoverCursor = cursorAt(p, env)
       applyCursor()
     }
@@ -428,7 +492,7 @@ export function EditorCanvas(): React.JSX.Element {
         return
       }
       endGesture(e)
-      apply(controller.up(p, env), p)
+      apply(controller.up(p, env), p, env)
     }
     const onPointerCancel = (e: PointerEvent): void => {
       if (dragging) abandonGesture(e)
@@ -436,6 +500,11 @@ export function EditorCanvas(): React.JSX.Element {
     const onPointerLeave = (): void => {
       if (dragging) return
       setHover(null)
+      if (hoverTab !== null) {
+        hoverTab = null
+        tabHover.leave('tab')
+        loop.invalidate()
+      }
       hoverCursor = ''
       applyCursor()
     }
@@ -443,7 +512,7 @@ export function EditorCanvas(): React.JSX.Element {
       const p = pointerInput(e)
       const env = gestureEnv()
       if (!p || !env) return
-      apply(controller.doubleClick(p, env), p)
+      apply(controller.doubleClick(p, env), p, env)
     }
 
     // For e2e tests, which can't see inside the canvas.
@@ -556,11 +625,22 @@ export function EditorCanvas(): React.JSX.Element {
     const offFlash = subscribeRefusalFlash(showFlash)
     const offAudio = useAudioStore.subscribe(syncAttributes)
     // The split preview follows the popover's pitch.
-    let lastSplit = useUiStore.getState().split
-    const offSplit = useUiStore.subscribe((ui) => {
-      if (ui.split === lastSplit) return
-      lastSplit = ui.split
-      loop.invalidate()
+    // So does the lit tab of an open tab popup.
+    const offSplit = useUiStore.subscribe((ui, prev) => {
+      if (ui.split !== prev.split || ui.markerPopover !== prev.markerPopover) loop.invalidate()
+    })
+    // A marker popover is placed once, at open; it doesn't follow the canvas (call),
+    // so anything that moves the canvas closes it.
+    const offViewMoves = useViewStore.subscribe((s, prev) => {
+      const moved =
+        s.scrollTick !== prev.scrollTick ||
+        s.pxPerTick !== prev.pxPerTick ||
+        s.pitchScrollPx !== prev.pitchScrollPx ||
+        s.orientation !== prev.orientation ||
+        s.canvasSize !== prev.canvasSize
+      if (moved && useUiStore.getState().markerPopover) {
+        useUiStore.getState().closeMarkerPopover()
+      }
     })
     // A key press is a user gesture too, and may come before any click.
     const onKeyDown = (): void => {
@@ -585,6 +665,7 @@ export function EditorCanvas(): React.JSX.Element {
       canvas.removeEventListener('pointerleave', onPointerLeave)
       canvas.removeEventListener('dblclick', onDoubleClick)
       offSplit()
+      offViewMoves()
       offSettings()
       offProject()
       offSelection()

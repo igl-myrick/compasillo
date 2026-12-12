@@ -1,6 +1,6 @@
 // Canvas 2D implementation of the Renderer. Everything it needs arrives in the
 // FrameInput; it never reads CSS or the DOM, so it runs against a recording context.
-import { drawMarkers } from './draw-markers'
+import { drawMarkers, labelWidth } from './draw-markers'
 import { drawNotes } from './draw-notes'
 import { planGridLines, type GridLine } from '../grid-lines'
 import { planKeyboard } from '../keyboard-keys'
@@ -221,6 +221,7 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
 
       drawKeyboard(ctx, frame)
     },
+    measureLabel: (label) => labelWidth(ctx, label.parts),
     dispose: () => {
       // Nothing is held beyond the canvas, which its owner removes.
     },
