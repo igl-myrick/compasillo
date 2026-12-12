@@ -4,7 +4,7 @@ import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import { EMPTY_OVERLAY } from '../overlay'
 import { planKeyboard } from '../keyboard-keys'
-import { tabRect } from '../markers'
+import { tabOutline, tabRect } from '../markers'
 import type { FrameInput } from '../renderer'
 import {
   createRecordingContext,
@@ -135,8 +135,13 @@ describe('Canvas 2D renderer', () => {
   it('draws grid lines only inside the note area', () => {
     const { ctx, renderer, frame } = setup('falling', { width: 1040, height: 800 })
     renderer.resize({ width: 1040, height: 800 }, 1)
-    renderer.draw(frame())
-    const points = [...ops(ctx, 'moveTo'), ...ops(ctx, 'lineTo')]
+    const f = frame()
+    renderer.draw(f)
+    // Measure 1's tab runs past the edge on purpose and is clipped there.
+    const tab = new Set(tabOutline(f.view, 0).map((q) => `${String(q.x)},${String(q.y)}`))
+    const points = [...ops(ctx, 'moveTo'), ...ops(ctx, 'lineTo')].filter(
+      (c) => !tab.has(`${String(c.args[0])},${String(c.args[1])}`),
+    )
     expect(points.length).toBeGreaterThan(0)
     for (const p of points) {
       expect(p.args[1]).toBeGreaterThanOrEqual(0)

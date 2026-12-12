@@ -35,6 +35,8 @@ export const TAB_ACROSS = 4
  */
 const TAB_STEP = 3
 const TAB_FOOT = 8
+/** A tab cut by the area's edge (measure 1's) is still this easy to hit. */
+const TAB_MIN_HIT = 8
 /** From the tab's end to its label. */
 const LABEL_GAP = 6
 const NOTCH_SIZE = 8
@@ -178,6 +180,8 @@ const boundsOf = (points: readonly Point[]): Rect => {
 /**
  * The add tab's outline, clockwise from the line's top-left end: a body centered on
  * the line, then a step past its far end on the earlier side, with a diagonal inner side.
+ * On a line at the edge (measure 1) only the body is shifted into the area; the step
+ * stays past the edge, clipped, so the tab still meets its line (maintainer's call).
  */
 export const tabOutline = (view: ViewParams, tick: number): Point[] => {
   const line = markerLine(view, tick)
@@ -196,9 +200,17 @@ export const tabOutline = (view: ViewParams, tick: number): Point[] => {
     x: line.from.x + d.x * u + e.x * v,
     y: line.from.y + d.y * u + e.y * v,
   }))
-  const box = boundsOf(points)
-  const moved = inside(view, box)
-  return points.map((p) => ({ x: p.x + moved.x - box.x, y: p.y + moved.y - box.y }))
+  const body = boundsOf([points[0], points[1], points[5]].filter((p) => p !== undefined))
+  const moved = inside(view, body)
+  return points.map((p) => ({ x: p.x + moved.x - body.x, y: p.y + moved.y - body.y }))
+}
+
+/** Grows a span cut by [0, extent] to at least `min`, away from the edge that cut it. */
+const visibleSpan = (start: number, size: number, extent: number): [number, number] => {
+  const a = Math.max(0, start)
+  const b = Math.min(extent, start + size)
+  if (b - a >= TAB_MIN_HIT || (a > 0 && b < extent)) return [a, b - a]
+  return b >= extent ? [b - TAB_MIN_HIT, TAB_MIN_HIT] : [a, TAB_MIN_HIT]
 }
 
 /** A rect starting at the line's top-left end, `along` long, centered across it. */
@@ -215,8 +227,16 @@ const rectAtStart = (view: ViewParams, tick: number, along: number, across: numb
   })
 }
 
-/** The tab's bounding box: for hit-testing, the popup's anchor and the measure number. */
-export const tabRect = (view: ViewParams, tick: number): Rect => boundsOf(tabOutline(view, tick))
+/**
+ * The tab's area on screen, for hit-testing, the popup's anchor and the measure number:
+ * its outline's box inside the area, and at least TAB_MIN_HIT across where the edge cuts it.
+ */
+export const tabRect = (view: ViewParams, tick: number): Rect => {
+  const box = boundsOf(tabOutline(view, tick))
+  const [x, width] = visibleSpan(box.x, box.width, view.viewport.width)
+  const [y, height] = visibleSpan(box.y, box.height, view.viewport.height)
+  return { x, y, width, height }
+}
 
 export const notchRect = (view: ViewParams, tick: number): Rect =>
   rectAtStart(view, tick, NOTCH_SIZE, NOTCH_SIZE)

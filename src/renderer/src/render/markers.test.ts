@@ -159,6 +159,45 @@ describe('labelRect', () => {
   }
 })
 
+describe('measure 1\'s tab', () => {
+  for (const orientation of ['falling', 'roll'] as const) {
+    it(`keeps its body inside the area and only its step past the edge (${orientation})`, () => {
+      const v = view(orientation)
+      // The body is the first two corners and the last; the step is the rest.
+      const outline = tabOutline(v, 0)
+      const body = [outline[0], outline[1], outline.at(-1)].filter((p) => p !== undefined)
+      const step = outline.slice(2, -1)
+      if (orientation === 'falling') {
+        const h = v.viewport.height
+        expect(Math.max(...body.map((p) => p.y))).toBe(h)
+        expect(Math.min(...body.map((p) => p.y))).toBe(h - 4)
+        expect(Math.max(...step.map((p) => p.y))).toBe(h + 3)
+      } else {
+        expect(Math.min(...body.map((p) => p.x))).toBe(0)
+        expect(Math.max(...body.map((p) => p.x))).toBe(4)
+        expect(Math.min(...step.map((p) => p.x))).toBe(-3)
+      }
+    })
+
+    it(`can still be hit 8px into the area (${orientation})`, () => {
+      const v = view(orientation)
+      const r = tabRect(v, 0)
+      if (orientation === 'falling') {
+        expect(r.height).toBe(8)
+        expect(r.y + r.height).toBe(v.viewport.height)
+        expect(markerAt(v, project(), 10, v.viewport.height - 7, () => 0)).toMatchObject({
+          kind: 'tab',
+          measure: 1,
+        })
+      } else {
+        expect(r.width).toBe(8)
+        expect(r.x).toBe(0)
+        expect(markerAt(v, project(), 7, 10, () => 0)).toMatchObject({ kind: 'tab', measure: 1 })
+      }
+    })
+  }
+})
+
 describe('markers at the edge', () => {
   for (const orientation of ['falling', 'roll'] as const) {
     it(`keeps measure 1's tab and label inside the area (${orientation})`, () => {
