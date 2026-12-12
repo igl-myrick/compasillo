@@ -111,13 +111,13 @@ describe('tabRect', () => {
       const earlier = center(noteRect(v, { startTick: tick - 480, durationTicks: 0, pitch: 60 }))
       const horizontal = orientation === 'falling'
       expect(horizontal ? r.width : r.height).toBe(28)
-      // The body reaches 3px each side of the line, the step 5px more on the earlier side.
+      // The body reaches 2px each side of the line, the step 3px more on the earlier side.
       const across = horizontal ? [r.y, r.y + r.height] : [r.x, r.x + r.width]
       const lineAt = horizontal ? line.y : line.x
       const earlierSide = horizontal ? Math.sign(earlier.y - line.y) : Math.sign(earlier.x - line.x)
       const [near, far] = earlierSide > 0 ? across : [...across].reverse()
-      expect(Math.abs((near ?? 0) - lineAt)).toBeCloseTo(3)
-      expect(Math.abs((far ?? 0) - lineAt)).toBeCloseTo(8)
+      expect(Math.abs((near ?? 0) - lineAt)).toBeCloseTo(2)
+      expect(Math.abs((far ?? 0) - lineAt)).toBeCloseTo(5)
       // Six corners: the step's inner side is a 45° diagonal, not a right angle.
       const outline = tabOutline(v, tick)
       expect(outline).toHaveLength(6)
@@ -125,8 +125,8 @@ describe('tabRect', () => {
       if (!foot || !slope) throw new Error('no step')
       const dAlong = horizontal ? foot.x - slope.x : foot.y - slope.y
       const dAcross = horizontal ? foot.y - slope.y : foot.x - slope.x
-      expect(Math.abs(dAlong)).toBeCloseTo(5)
-      expect(Math.abs(dAcross)).toBeCloseTo(5)
+      expect(Math.abs(dAlong)).toBeCloseTo(3)
+      expect(Math.abs(dAcross)).toBeCloseTo(3)
     })
   }
 

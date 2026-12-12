@@ -28,12 +28,12 @@ export type MarkerTarget =
 
 /** The tab's size along and across its line (call). */
 export const TAB_ALONG = 28
-export const TAB_ACROSS = 6
+export const TAB_ACROSS = 4
 /**
  * The step under the tab's far end (maintainer's design): how far it reaches past the
  * body, and the length of its flat foot. Its inner side is a 45° diagonal.
  */
-const TAB_STEP = 5
+const TAB_STEP = 3
 const TAB_FOOT = 8
 /** From the tab's end to its label. */
 const LABEL_GAP = 6
