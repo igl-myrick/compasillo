@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { closeApp } from './app-helpers'
+import { closeApp, pressAccelerator } from './app-helpers'
 import { launchApp } from './launch-app'
 
 const newArrangement = async (page: Page): Promise<void> => {
@@ -39,6 +39,38 @@ test('hovering a tab opens the tab popup; Esc closes it', async () => {
     }
     await page.keyboard.press('Escape')
     await expect(popup).toBeHidden()
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+/** Opens measure N's tab popup by hovering its tab. */
+const openTab = async (page: Page, tick: number, measure: number) => {
+  const p = await tabPoint(page, tick)
+  await page.mouse.move(p.x + 40, p.y - 40)
+  await page.mouse.move(p.x, p.y)
+  const popup = page.getByRole('dialog', { name: `Measure ${String(measure)}` })
+  await expect(popup).toBeVisible()
+  return popup
+}
+
+test('adds a tempo change from the tab popup, and undo takes it away', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    const host = page.getByTestId('editor-canvas')
+    const popup = await openTab(page, 3840, 3)
+    await popup.getByRole('button', { name: '+ Tempo change' }).click()
+    const editor = page.getByRole('dialog', { name: 'Tempo · measure 3' })
+    await expect(editor).toBeVisible()
+    // The number is selected on open: typing replaces it.
+    await page.keyboard.type('90')
+    await page.keyboard.press('Enter')
+    await expect(editor).toBeHidden()
+    await expect(host).toHaveAttribute('data-marker-labels', /♩=90/)
+    await pressAccelerator(app, 'Z')
+    await expect(host).not.toHaveAttribute('data-marker-labels', /♩=90/)
   } finally {
     await closeApp(app, userData)
   }

@@ -11,6 +11,8 @@ type Props = {
   /** The accessible name, usually the popover's title. */
   label: string
   onClose: () => void
+  /** A title bar with a close button, as the marker editors have. */
+  title?: string
   children: ReactNode
   /** Focus the panel on open, so its keys reach it before the editor's. */
   autoFocus?: boolean
@@ -28,6 +30,7 @@ export function Popover({
   anchor,
   label,
   onClose,
+  title,
   children,
   autoFocus = false,
   className,
@@ -93,6 +96,24 @@ export function Popover({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
+      {title !== undefined && (
+        <header className={styles.header}>
+          <h2 className={styles.title}>{title}</h2>
+          <button
+            type="button"
+            className={styles.close}
+            aria-label="Close"
+            title="Close"
+            onClick={() => {
+              onCloseRef.current()
+            }}
+          >
+            <svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12">
+              <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+          </button>
+        </header>
+      )}
       {children}
     </div>
   )

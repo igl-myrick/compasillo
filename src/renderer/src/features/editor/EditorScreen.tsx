@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useUiStore } from '../../state/ui-store'
 import { TabPopup } from '../markers/TabPopup'
+import { TempoEditor } from '../markers/TempoEditor'
 import { ShortcutsDrawer } from '../shortcuts/ShortcutsDrawer'
 import { Banner } from './Banner'
 import { BottomBar } from './BottomBar'
@@ -28,6 +29,9 @@ export function EditorScreen(): React.JSX.Element {
           {drawer === 'shortcuts' && <ShortcutsDrawer />}
           {markerPopover?.kind === 'tab' && (
             <TabPopup key={markerPopover.measure} popover={markerPopover} />
+          )}
+          {markerPopover?.kind === 'tempo' && (
+            <TempoEditor key={markerPopover.tick} popover={markerPopover} />
           )}
         </div>
         <Rail />

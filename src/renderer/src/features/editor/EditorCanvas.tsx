@@ -10,9 +10,17 @@ import { createDrawLoop } from '../../render/draw-loop'
 import { endEdgeAt } from '../../render/hit-test'
 import { keyAt, planKeyboard } from '../../render/keyboard-keys'
 import { positionAt } from '../../model/time/meter'
-import { labelParts, labelRect, notchRect, tabRect, type MarkerTarget } from '../../render/markers'
+import {
+  labelParts,
+  labelRect,
+  labelText,
+  notchRect,
+  planMarkers,
+  tabRect,
+  type MarkerTarget,
+} from '../../render/markers'
 import type { EditorOverlay } from '../../render/overlay'
-import { noteRect, type Rect, type ViewParams } from '../../render/transform'
+import { noteRect, visibleTickRange, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
 import { audition, startAudio, useAudioStore } from '../../state/audio'
@@ -521,6 +529,15 @@ export function EditorCanvas(): React.JSX.Element {
       host.dataset['orientation'] = view.orientation
       host.dataset['audioStatus'] = useAudioStore.getState().status
       host.dataset['zoom'] = String(view.pxPerTick)
+      // The visible change labels as text, joined with " | ".
+      const shownProject = useProjectStore.getState().project
+      const layout = view.canvasLayout
+      host.dataset['markerLabels'] =
+        shownProject && layout
+          ? planMarkers(shownProject, visibleTickRange(viewParams(view, layout)))
+              .labels.map((l) => labelText(l.parts))
+              .join(' | ')
+          : ''
       host.dataset['scroll'] = String(view.scrollTick)
       const area = view.canvasLayout?.noteArea
       if (area) host.dataset['noteArea'] = [area.x, area.y, area.width, area.height].join(',')

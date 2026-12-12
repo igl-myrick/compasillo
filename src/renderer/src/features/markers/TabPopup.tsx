@@ -8,6 +8,7 @@ import { changesAt, MARKER_KINDS, removeMarker, type MarkerKind } from './marker
 import styles from './TabPopup.module.css'
 
 const NAMES: Record<MarkerKind, string> = { tempo: 'tempo', meter: 'meter', key: 'key' }
+const KIND_LABELS: Record<MarkerKind, string> = { tempo: 'Tempo', meter: 'Meter', key: 'Key' }
 const ADD_LABELS: Record<MarkerKind, string> = {
   tempo: '+ Tempo change',
   meter: '+ Meter change',
@@ -50,7 +51,10 @@ export function TabPopup({ popover }: { popover: TabPopover }): React.JSX.Elemen
       <ul className={styles.list}>
         {present.map((kind) => (
           <li key={kind} className={styles.change}>
-            <LabelText parts={changeParts(project, tick, kind)} />
+            <span className={styles.kind}>{KIND_LABELS[kind]}</span>
+            <span className={styles.value}>
+              <LabelText parts={changeParts(project, tick, kind)} />
+            </span>
             <span className={styles.actions}>
               <button
                 type="button"

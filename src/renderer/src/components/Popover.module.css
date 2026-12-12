@@ -25,3 +25,33 @@
     opacity: 0;
   }
 }
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-1);
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  font-size: var(--type-popover-title);
+  font-weight: 700;
+}
+
+.close {
+  display: inline-flex;
+  padding: var(--space-0);
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--text-primary);
+  background: var(--surface-2);
+}
