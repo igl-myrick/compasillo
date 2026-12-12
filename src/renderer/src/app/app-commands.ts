@@ -2,6 +2,7 @@
 // no single screen.
 import { ZOOM_STEP } from '../render/viewport'
 import { fileActions } from '../features/files/app-file-actions'
+import { useAudioStore } from '../state/audio'
 import { useProjectStore } from '../state/project-store'
 import { useSelectionStore } from '../state/selection-store'
 import { useUiStore } from '../state/ui-store'
@@ -33,18 +34,16 @@ export const startCommandSync = (): (() => void) => {
   const offProject = useProjectStore.subscribe(push)
   const offView = useViewStore.subscribe(push)
   const offSelection = useSelectionStore.subscribe(push)
+  // Preview Note Audio's check mark; the Settings dialog changes it too.
+  const offAudio = useAudioStore.subscribe(push)
   push()
   return () => {
     offUi()
     offProject()
     offView()
     offSelection()
+    offAudio()
   }
-}
-
-/** Forces a menu refresh, for state that lives outside the stores the sync watches. */
-export const refreshMenuState = (): void => {
-  window.api.setMenuState(registry.menuState())
 }
 
 const hasArrangement = (ctx: CommandContext): boolean => ctx.hasArrangement

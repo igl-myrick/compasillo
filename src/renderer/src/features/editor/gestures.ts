@@ -30,7 +30,14 @@ export type GestureEnv = {
 
 export type Intent =
   | { kind: 'none' }
-  | { kind: 'place'; tick: number; pitch: number; durationTicks: number }
+  | {
+      kind: 'place'
+      tick: number
+      pitch: number
+      durationTicks: number
+      /** Alt held: the note goes to the hand that isn't active. */
+      otherHand: boolean
+    }
   | { kind: 'select'; ids: readonly string[]; audition: readonly string[] }
   | { kind: 'insertion'; tick: number; pitch: number }
   /** `ids` are the notes the rect touches; the caller unions them with the selection at drag start when additive. */
@@ -255,6 +262,7 @@ export const createGestureController = (): GestureController => {
         tick: gridCellStart(env.project.meterChanges, tick, env.gridSetting),
         pitch,
         durationTicks: env.newNoteTicks,
+        otherHand: p.alt,
       }
     },
 

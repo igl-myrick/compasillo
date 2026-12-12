@@ -72,6 +72,21 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
       tick: 240,
       pitch: 60,
       durationTicks: 240,
+      otherHand: false,
+    })
+  })
+
+  it('Alt on the double-click places with the other hand', () => {
+    const { env, at } = setup(orientation, [])
+    const pt = at(250, 60)
+    const gestures = createGestureController()
+    expect(gestures.doubleClick(ptr(pt.x, pt.y, { alt: true }), env)).toMatchObject({
+      kind: 'place',
+      otherHand: true,
+    })
+    expect(gestures.doubleClick(ptr(pt.x, pt.y), env)).toMatchObject({
+      kind: 'place',
+      otherHand: false,
     })
   })
 

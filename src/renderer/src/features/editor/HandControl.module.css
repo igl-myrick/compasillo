@@ -1,0 +1,31 @@
+.left,
+.right {
+  font-weight: 700;
+}
+
+.left {
+  color: var(--hand-left);
+}
+
+.right {
+  color: var(--hand-right);
+}
+
+/* The chosen hand fills with its own color, so the accent never clashes with it. */
+.hands [aria-checked='true']:has(.left) {
+  background: var(--hand-left);
+  border-color: var(--hand-left);
+}
+
+.hands [aria-checked='true']:has(.right) {
+  background: var(--hand-right);
+  border-color: var(--hand-right);
+}
+
+.hands [aria-checked='true'] .left {
+  color: var(--hand-left-ink);
+}
+
+.hands [aria-checked='true'] .right {
+  color: var(--hand-right-ink);
+}

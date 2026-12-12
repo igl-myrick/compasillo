@@ -481,3 +481,46 @@ test('the digit keys and a resize set the new-note length, and the grid leaves i
     await closeApp(app, userData)
   }
 })
+
+test('the active hand, Alt+double-click and Set Hand', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host, center } = await openEditor(app, 'Hands')
+    const hands = page.getByRole('radiogroup', { name: 'Active hand' })
+    await expect(hands.getByRole('radio', { name: 'Right hand' })).toBeChecked()
+
+    // E makes the left hand active; a double-click places a left-hand note.
+    await page.keyboard.press('e')
+    await expect(hands.getByRole('radio', { name: 'Left hand' })).toBeChecked()
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+
+    // Alt+double-click places with the other hand.
+    await page.keyboard.down('Alt')
+    await page.mouse.dblclick(center.x + 120, center.y)
+    await page.keyboard.up('Alt')
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    await expect(host).toHaveAttribute('data-selection-hand', 'right')
+
+    // Set Hand on both notes.
+    await pressAccelerator(app, 'A')
+    await expect(host).toHaveAttribute('data-selection-hand', 'mixed')
+    await page.keyboard.press('Shift+R')
+    await expect(host).toHaveAttribute('data-selection-hand', 'right')
+    await page.keyboard.press('Shift+T')
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+    await page.keyboard.press('Shift+Y')
+    await expect(host).toHaveAttribute('data-selection-hand', 'unassigned')
+    await pressAccelerator(app, 'Z')
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+
+    // T flips the active hand; the L | R control sets it too.
+    await page.keyboard.press('t')
+    await expect(hands.getByRole('radio', { name: 'Right hand' })).toBeChecked()
+    await hands.getByRole('radio', { name: 'Left hand' }).click()
+    await expect(hands.getByRole('radio', { name: 'Left hand' })).toBeChecked()
+  } finally {
+    await closeApp(app, userData)
+  }
+})

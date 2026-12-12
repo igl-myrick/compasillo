@@ -1,7 +1,8 @@
 // The Edit menu's commands, registered while the Editor is mounted.
-import { refreshMenuState, registerCommand } from '../../app/app-commands'
+import { registerCommand } from '../../app/app-commands'
 import type { CommandContext, CommandPayload } from '../../app/commands'
 
+import { assignHand, flipHands } from '../../model/commands/hands'
 import { deleteNotes, moveNotes } from '../../model/commands/notes'
 import {
   canRedoEdit,
@@ -129,6 +130,62 @@ const registerLengthCommands = (): Array<() => void> => {
   ]
 }
 
+const registerHandCommands = (): Array<() => void> => {
+  const view = (): ReturnType<typeof useViewStore.getState> => useViewStore.getState()
+  const selected = (): readonly string[] => useSelectionStore.getState().selection
+  return [
+    registerCommand(
+      'hand.active.left',
+      () => {
+        view().setActiveHand('left')
+      },
+      { isEnabled: whenOpen, isChecked: () => view().activeHand === 'left' },
+    ),
+    registerCommand(
+      'hand.active.right',
+      () => {
+        view().setActiveHand('right')
+      },
+      { isEnabled: whenOpen, isChecked: () => view().activeHand === 'right' },
+    ),
+    registerCommand(
+      'hand.active.flip',
+      () => {
+        view().setActiveHand(view().activeHand === 'left' ? 'right' : 'left')
+      },
+      { isEnabled: whenOpen },
+    ),
+    registerCommand(
+      'hand.set.left',
+      () => {
+        performEdit(assignHand, { noteIds: selected(), hand: 'left' })
+      },
+      { isEnabled: hasSelection },
+    ),
+    registerCommand(
+      'hand.set.right',
+      () => {
+        performEdit(assignHand, { noteIds: selected(), hand: 'right' })
+      },
+      { isEnabled: hasSelection },
+    ),
+    registerCommand(
+      'hand.set.unassigned',
+      () => {
+        performEdit(assignHand, { noteIds: selected(), hand: null })
+      },
+      { isEnabled: hasSelection },
+    ),
+    registerCommand(
+      'hand.set.flip',
+      () => {
+        performEdit(flipHands, { noteIds: selected() })
+      },
+      { isEnabled: hasSelection },
+    ),
+  ]
+}
+
 export const registerEditCommands = (): (() => void) => {
   const offs = [
     registerCommand('edit.undo', undoEdit, {
@@ -179,12 +236,11 @@ export const registerEditCommands = (): (() => void) => {
     registerCommand('edit.nudgeFar', nudge(true), { isEnabled: hasSelection }),
     ...registerLengthCommands(),
     ...registerGridCommands(),
+    ...registerHandCommands(),
     registerCommand(
       'playback.audition',
       () => {
         useAudioStore.getState().togglePreview()
-        // The command sync doesn't watch the audio store.
-        refreshMenuState()
       },
       { isEnabled: whenOpen, isChecked: () => useAudioStore.getState().previewNotes },
     ),

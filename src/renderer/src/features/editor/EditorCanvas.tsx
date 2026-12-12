@@ -13,7 +13,7 @@ import { noteRect, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
 import { audition, startAudio, useAudioStore } from '../../state/audio'
-import { ACTIVE_HAND, performEdit, tryEdit } from '../../state/editing'
+import { performEdit, tryEdit } from '../../state/editing'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
@@ -300,6 +300,8 @@ export function EditorCanvas(): React.JSX.Element {
         case 'place': {
           const track = useProjectStore.getState().project?.tracks[0]
           if (!track) return
+          const { activeHand } = useViewStore.getState()
+          const otherHand = activeHand === 'left' ? 'right' : 'left'
           const result = performEdit(
             addNotes,
             {
@@ -310,7 +312,7 @@ export function EditorCanvas(): React.JSX.Element {
                   startTick: intent.tick,
                   durationTicks: intent.durationTicks,
                   velocity: DEFAULT_VELOCITY,
-                  hand: ACTIVE_HAND,
+                  hand: intent.otherHand ? otherHand : activeHand,
                 },
               ],
             },
@@ -430,6 +432,12 @@ export function EditorCanvas(): React.JSX.Element {
       host.dataset['notePitches'] = notes.map((n) => n.pitch).join(',')
       // The earliest selected note's start and pitch.
       const chosen = new Set(useSelectionStore.getState().selection)
+      // The selection's shared hand, for tests: left, right, unassigned, mixed or none.
+      const hands = new Set(
+        notes.filter((n) => chosen.has(n.id)).map((n) => n.hand ?? 'unassigned'),
+      )
+      host.dataset['selectionHand'] =
+        hands.size === 0 ? 'none' : hands.size > 1 ? 'mixed' : ([...hands][0] ?? 'none')
       const earliest = notes
         .filter((n) => chosen.has(n.id))
         .reduce<(typeof notes)[number] | undefined>(

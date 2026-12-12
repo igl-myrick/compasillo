@@ -31,6 +31,9 @@ interface ViewStore extends ViewState {
   /** Set by the note-length keys or a resize, apart from the grid (UI_SPEC §6.3). */
   newNoteTicks: number
   setNewNoteTicks(ticks: number): void
+  /** The hand new notes get (UI_SPEC §6.5). An app-wide choice, like the grid. */
+  activeHand: 'left' | 'right'
+  setActiveHand(hand: 'left' | 'right'): void
   canvasSize: Size
   canvasLayout: CanvasLayout | null
   setCanvasSize(size: Size): void
@@ -62,6 +65,7 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
   grid: DEFAULT_GRID,
   snap: true,
   newNoteTicks: GRID_TICKS.quarter,
+  activeHand: 'right',
   canvasSize: { width: 0, height: 0 },
   canvasLayout: null,
 
@@ -74,6 +78,9 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
   gridSetting: () => (get().snap ? get().grid : 'none'),
   setNewNoteTicks: (newNoteTicks) => {
     set({ newNoteTicks })
+  },
+  setActiveHand: (activeHand) => {
+    set({ activeHand })
   },
 
   setCanvasSize: (canvasSize) => {
@@ -92,7 +99,7 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
       pxPerTick: DEFAULT_PX_PER_TICK,
       scrollTick: 0,
       pitchScrollPx: 0,
-      // grid, snap and the new-note length are app-wide choices, so they survive opening
+      // grid, snap, the new-note length and the active hand are app-wide choices, so they survive opening
       // another project
       canvasLayout: layoutFor('falling', get().canvasSize, p),
     })

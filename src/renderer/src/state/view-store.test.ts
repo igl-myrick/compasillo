@@ -32,3 +32,16 @@ describe('new-note length', () => {
     expect(view().newNoteTicks).toBe(720)
   })
 })
+
+describe('active hand', () => {
+  it('is the right hand to start', () => {
+    expect(useViewStore.getInitialState().activeHand).toBe('right')
+  })
+
+  it('survives opening another project', () => {
+    view().setActiveHand('left')
+    view().resetForProject(createProject({}, sequentialIds('h')))
+    expect(view().activeHand).toBe('left')
+    view().setActiveHand('right')
+  })
+})

@@ -8,9 +8,6 @@ import { randomId } from './ids'
 import { useProjectStore } from './project-store'
 import { useSelectionStore } from './selection-store'
 
-/** Replaced by a store in slice 5. */
-export const ACTIVE_HAND = 'right'
-
 const NO_PROJECT: CommandResult = { ok: false, reason: 'invalid', detail: 'No project is open' }
 
 const NOTHING_SELECTED: CommandResult = { ok: false, reason: 'invalid', detail: 'Nothing to copy' }
