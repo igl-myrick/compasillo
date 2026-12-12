@@ -18,6 +18,7 @@ import { performEdit, tryEdit } from '../../state/editing'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
+import { useSettingsStore } from '../../state/settings-store'
 import { useThemeStore } from '../../state/theme-store'
 import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
@@ -156,6 +157,7 @@ export function EditorCanvas(): React.JSX.Element {
         theme: useThemeStore.getState().theme,
         overlay: overlay(),
         view: viewParams(view, layout),
+        handBars: useSettingsStore.getState().handSideBars,
       })
       // A flash ends by the clock, not by any store change, so keep drawing until then.
       const flash = getRefusalFlash()
@@ -548,6 +550,7 @@ export function EditorCanvas(): React.JSX.Element {
     const offProject = useProjectStore.subscribe(redraw)
     const offSelection = useSelectionStore.subscribe(redraw)
     const offTheme = useThemeStore.subscribe(loop.invalidate)
+    const offSettings = useSettingsStore.subscribe(loop.invalidate)
     const offView = useViewStore.subscribe(redraw)
     const offFlash = subscribeRefusalFlash(showFlash)
     const offAudio = useAudioStore.subscribe(syncAttributes)
@@ -581,6 +584,7 @@ export function EditorCanvas(): React.JSX.Element {
       canvas.removeEventListener('pointerleave', onPointerLeave)
       canvas.removeEventListener('dblclick', onDoubleClick)
       offSplit()
+      offSettings()
       offProject()
       offSelection()
       offTheme()

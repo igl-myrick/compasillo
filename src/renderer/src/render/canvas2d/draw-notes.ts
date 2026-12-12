@@ -14,6 +14,9 @@ const OUTLINE_WIDTH = 2
 /** Middle C is white in every layout, so its span is a white key's size. */
 const REFERENCE_WHITE_KEY = 60
 const REFUSED_ALPHA = 0.6
+const HAND_BAR_WIDTH = 3
+/** Narrower notes skip the bar: it would cover most of the note. */
+const HAND_BAR_MIN_NOTE = 10
 
 const visibleNotes = (frame: FrameInput): Note[] => {
   const ticks = visibleTickRange(frame.view)
@@ -73,6 +76,12 @@ const drawNote = (
   ctx.beginPath()
   ctx.roundRect(r.x, r.y, r.width, r.height, radius)
   ctx.fill()
+  // Screen-left for the left hand, screen-right for the right, in both views.
+  if (frame.handBars && hand !== 'unassigned' && r.width >= HAND_BAR_MIN_NOTE) {
+    ctx.fillStyle = colors[`hand.${hand}.ink`]
+    const x = hand === 'left' ? r.x : r.x + r.width - HAND_BAR_WIDTH
+    ctx.fillRect(x, r.y, HAND_BAR_WIDTH, r.height)
+  }
   if (overlay.hoverId === note.id) {
     ctx.fillStyle = HOVER_FILL
     ctx.fill()

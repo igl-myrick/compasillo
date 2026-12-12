@@ -16,6 +16,8 @@ export type FrameInput = {
   newNoteTicks: number
   theme: Theme
   overlay: EditorOverlay
+  /** The accessibility hand cue: a dark bar on each note's hand side (UI_SPEC §6.5). */
+  handBars: boolean
 }
 
 export interface Renderer {
