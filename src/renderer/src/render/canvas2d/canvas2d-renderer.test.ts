@@ -4,6 +4,7 @@ import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import { EMPTY_OVERLAY } from '../overlay'
 import { planKeyboard } from '../keyboard-keys'
+import { tabRect } from '../markers'
 import type { FrameInput } from '../renderer'
 import {
   createRecordingContext,
@@ -109,6 +110,26 @@ describe('Canvas 2D renderer', () => {
     renderer.resize({ width: 1040, height: 800 }, 1)
     renderer.draw(frame({ scrollTick: 19200 }))
     expect(measureNumbers(ctx)[0]).toBe('11')
+  })
+
+  it('keeps every measure number clear of its add tab, measure 1 included', () => {
+    for (const orientation of ['falling', 'roll'] as const) {
+      const { ctx, renderer, frame } = setup(orientation, { width: 1000, height: 600 })
+      renderer.resize({ width: 1000, height: 600 }, 1)
+      const f = frame()
+      renderer.draw(f)
+      for (const [text, tick] of [
+        ['1', 0],
+        ['2', 1920],
+      ] as const) {
+        const call = ctx.calls.find((c) => c.op === 'fillText' && c.args[0] === text)
+        const tab = tabRect(f.view, tick)
+        // Text is drawn after translating to the note area; tabs are in its coordinates.
+        const [, x, y] = call?.args as [string, number, number]
+        if (orientation === 'roll') expect(x).toBeGreaterThanOrEqual(tab.x + tab.width)
+        else expect(y).toBeLessThanOrEqual(tab.y)
+      }
+    }
   })
 
   it('draws grid lines only inside the note area', () => {

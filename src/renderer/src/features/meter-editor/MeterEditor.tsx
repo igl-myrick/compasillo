@@ -25,6 +25,11 @@ type Props = {
   onCancel: () => void
   /** Only when editing an existing change, never on measure 1. */
   onRemove?: () => void
+  /**
+   * Why a valid meter still can't be applied here (a marker collision, D11), checked
+   * live on every change; null when it can.
+   */
+  refusalFor?: (meter: Meter) => string | null
 }
 
 type Mode = MeterDraft['mode']
@@ -44,13 +49,15 @@ export function MeterEditor({
   onApply,
   onCancel,
   onRemove,
+  refusalFor,
 }: Props): React.JSX.Element {
   const [draft, setDraft] = useState<MeterDraft>(() => draftFromMeter(initial))
   const result = parseMeterDraft(draft)
   const total = draft.mode === 'group' ? groupTotal(draft) : null
+  const reason = result.ok ? (refusalFor?.(result.meter) ?? null) : result.reason
 
   const apply = (): void => {
-    if (result.ok) onApply(result.meter)
+    if (result.ok && reason === null) onApply(result.meter)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -76,13 +83,13 @@ export function MeterEditor({
             </Button>
           )}
           <span className={styles.spacer} />
-          {!result.ok && (
+          {reason !== null && (
             <span className={styles.reason} role="status">
-              {result.reason}
+              {reason}
             </span>
           )}
           <Button onClick={onCancel}>Cancel</Button>
-          <Button variant="primary" disabled={!result.ok} onClick={apply}>
+          <Button variant="primary" disabled={reason !== null} onClick={apply}>
             Apply
           </Button>
         </>

@@ -4,7 +4,7 @@ import { drawMarkers, labelWidth } from './draw-markers'
 import { drawNotes } from './draw-notes'
 import { planGridLines, type GridLine } from '../grid-lines'
 import { planKeyboard } from '../keyboard-keys'
-import { planMarkers, TAB_ACROSS, type MarkerPlan } from '../markers'
+import { planMarkers, tabRect, type MarkerPlan } from '../markers'
 import { isBlackKey } from '../pitch-axis'
 import type { CanvasLike, DrawContext, FrameInput, Renderer } from '../renderer'
 import { FONT_FAMILY, TYPE_SCALE } from '../tokens'
@@ -12,8 +12,8 @@ import { visibleTickRange, type ViewParams } from '../transform'
 
 const LABEL_INSET = 4
 const ROLL_LABEL_TOP = 12
-/** Measure numbers sit beside the add tab, across the line from it. */
-const NUMBER_OFFSET = TAB_ACROSS / 2 + 3
+/** Measure numbers sit just past the add tab, across the line from it. */
+const NUMBER_GAP = 3
 
 type Size = { width: number; height: number }
 
@@ -140,11 +140,13 @@ const drawMeasureNumbers = (
   ctx.textBaseline = falling ? 'bottom' : 'middle'
   for (const line of downbeats) {
     if (line.measure === undefined) continue
-    const along = timePx(frame.view, line.tick)
+    // Placed from the tab's rect, which is kept inside the area, so measure 1's
+    // number clears its tab too.
+    const tab = tabRect(frame.view, line.tick)
     if (falling) {
-      ctx.fillText(String(line.measure), LABEL_INSET, size.height - along - NUMBER_OFFSET)
+      ctx.fillText(String(line.measure), LABEL_INSET, tab.y - NUMBER_GAP)
     } else {
-      ctx.fillText(String(line.measure), along + NUMBER_OFFSET, ROLL_LABEL_TOP)
+      ctx.fillText(String(line.measure), tab.x + tab.width + NUMBER_GAP, ROLL_LABEL_TOP)
     }
   }
 }

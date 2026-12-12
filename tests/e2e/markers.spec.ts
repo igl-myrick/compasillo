@@ -75,3 +75,74 @@ test('adds a tempo change from the tab popup, and undo takes it away', async () 
     await closeApp(app, userData)
   }
 })
+
+test('a meter change re-bars the measures after it', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    const host = page.getByTestId('editor-canvas')
+    const popup = await openTab(page, 1920, 2)
+    await popup.getByRole('button', { name: '+ Meter change' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Meter · measure 2' })
+    await dialog.getByRole('button', { name: '3/4' }).click()
+    await dialog.getByRole('button', { name: 'Apply' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(host).toHaveAttribute('data-marker-labels', /3\/4/)
+    // Measure 3 now starts a 3/4 measure after measure 2, at 1920 + 1440.
+    await openTab(page, 3360, 3)
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('adds a minor key change', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    const host = page.getByTestId('editor-canvas')
+    const popup = await openTab(page, 3840, 3)
+    await popup.getByRole('button', { name: '+ Key change' }).click()
+    const editor = page.getByRole('dialog', { name: 'Key · measure 3' })
+    await editor.getByRole('radio', { name: 'Minor' }).click()
+    await editor.getByRole('button', { name: 'D 1♭' }).click()
+    await editor.getByRole('button', { name: 'Apply' }).click()
+    await expect(editor).toBeHidden()
+    await expect(host).toHaveAttribute('data-marker-labels', /(^|\| )Dm($| \|)/)
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('Edit › Add Change opens the tab popup at the insertion point’s measure', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    // Scroll later music into view, so measure 4 (ticks 5760–7680) is on screen.
+    await page.mouse.move(box.x + x + w / 2, box.y + y + h / 2)
+    await page.mouse.wheel(0, -300)
+    await expect.poll(async () => Number(await host.getAttribute('data-scroll'))).toBeGreaterThan(0)
+    const zoom = Number(await host.getAttribute('data-zoom'))
+    const scroll = Number(await host.getAttribute('data-scroll'))
+    const at = h - (6000 - scroll) * zoom
+    expect(at).toBeGreaterThan(0)
+    expect(at).toBeLessThan(h)
+    // A click on empty space sets the insertion point.
+    await page.mouse.click(box.x + x + w / 2, box.y + y + at)
+    await app.evaluate(({ Menu }) => {
+      Menu.getApplicationMenu()
+        ?.getMenuItemById('edit.addChange')
+        ?.click({ triggeredByAccelerator: false })
+    })
+    await expect(page.getByRole('dialog', { name: 'Measure 4' })).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+  }
+})

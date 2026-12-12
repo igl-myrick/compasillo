@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { useUiStore } from '../../state/ui-store'
+import { KeyEditor } from '../markers/KeyEditor'
+import { MeterChangeDialog } from '../markers/MeterChangeDialog'
 import { TabPopup } from '../markers/TabPopup'
 import { TempoEditor } from '../markers/TempoEditor'
 import { ShortcutsDrawer } from '../shortcuts/ShortcutsDrawer'
@@ -32,6 +34,12 @@ export function EditorScreen(): React.JSX.Element {
           )}
           {markerPopover?.kind === 'tempo' && (
             <TempoEditor key={markerPopover.tick} popover={markerPopover} />
+          )}
+          {markerPopover?.kind === 'meter' && (
+            <MeterChangeDialog key={markerPopover.tick} popover={markerPopover} />
+          )}
+          {markerPopover?.kind === 'key' && (
+            <KeyEditor key={markerPopover.tick} popover={markerPopover} />
           )}
         </div>
         <Rail />
