@@ -3,7 +3,7 @@ import { LAYOUT_RANGES } from '@shared/constants'
 import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import type { Project } from '../../model/types'
-import { tabRect } from '../markers'
+import { tabOutline } from '../markers'
 import { EMPTY_OVERLAY, type EditorOverlay } from '../overlay'
 import type { FrameInput } from '../renderer'
 import {
@@ -48,11 +48,11 @@ const withKeyChange = () => {
 
 const ops = (ctx: RecordingContext, op: string) => ctx.calls.filter((c) => c.op === op)
 
-/** The globalAlpha in force at each fillRect / roundRect fill that draws a tab. */
+/** The globalAlpha in force where a tab's outline starts. */
 const alphaAtTab = (ctx: RecordingContext, frame: FrameInput, tick: number): unknown => {
-  const r = tabRect(frame.view, tick)
+  const start = tabOutline(frame.view, tick)[0]
   const i = ctx.calls.findIndex(
-    (c) => c.op === 'roundRect' && c.args[0] === r.x && c.args[1] === r.y,
+    (c) => c.op === 'moveTo' && c.args[0] === start?.x && c.args[1] === start?.y,
   )
   expect(i).toBeGreaterThanOrEqual(0)
   return ctx.calls.slice(0, i).findLast((c) => c.op === 'set:globalAlpha')?.args[0]

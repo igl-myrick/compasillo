@@ -7,7 +7,7 @@ import {
   markerLine,
   notchRect,
   planMarkers,
-  tabRect,
+  tabOutline,
   type LabelPart,
   type MarkerLabel,
   type MarkerPlan,
@@ -17,7 +17,6 @@ import { FONT_FAMILY, TYPE_SCALE } from '../tokens'
 import { visibleTickRange, type Rect } from '../transform'
 
 const TAB_ALPHA = 0.45
-const TAB_RADIUS = 2
 const NOTCH_WIDTH = 2
 /** Room left in the line on each side of a label. */
 const GAP_PAD = 6
@@ -138,10 +137,12 @@ export const drawMarkers = (
 
   ctx.fillStyle = colors.accent
   for (const tab of plan.tabs) {
-    const r = tabRect(frame.view, tab.tick)
+    const [first, ...rest] = tabOutline(frame.view, tab.tick)
+    if (!first) continue
     ctx.globalAlpha = frame.overlay.hoverTab === tab.measure ? 1 : TAB_ALPHA
     ctx.beginPath()
-    ctx.roundRect(r.x, r.y, r.width, r.height, TAB_RADIUS)
+    ctx.moveTo(first.x, first.y)
+    for (const p of rest) ctx.lineTo(p.x, p.y)
     ctx.fill()
   }
   ctx.globalAlpha = 1

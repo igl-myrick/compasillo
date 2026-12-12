@@ -27,8 +27,16 @@ export type MarkerTarget =
   { kind: 'tab' | 'label'; measure: number; tick: number } | { kind: 'notch'; tick: number }
 
 /** The tab's size along and across its line (call). */
-export const TAB_ALONG = 14
-export const TAB_ACROSS = 10
+export const TAB_ALONG = 28
+export const TAB_ACROSS = 6
+/**
+ * The step under the tab's far end (maintainer's design): how far it reaches past the
+ * body, and the length of its flat foot. Its inner side is a 45° diagonal.
+ */
+const TAB_STEP = 5
+const TAB_FOOT = 8
+/** From the tab's end to its label. */
+const LABEL_GAP = 6
 const NOTCH_SIZE = 8
 /** A label's box across the line; its width is the drawn text's. */
 export const LABEL_HEIGHT = 14
@@ -148,6 +156,51 @@ const inside = (view: ViewParams, r: Rect): Rect => {
   }
 }
 
+/** Unit vector across the line toward earlier ticks: down in falling, left in the roll. */
+const towardEarlier = (view: ViewParams, tick: number, along: Point): Point => {
+  const at = (t: number) =>
+    center(noteRect(view, { startTick: t, durationTicks: 0, pitch: view.pitch.low }))
+  const now = at(tick)
+  const later = at(tick + 480)
+  const normal = { x: -along.y, y: along.x }
+  const toLater = (later.x - now.x) * normal.x + (later.y - now.y) * normal.y
+  return toLater > 0 ? { x: -normal.x, y: -normal.y } : normal
+}
+
+const boundsOf = (points: readonly Point[]): Rect => {
+  const xs = points.map((p) => p.x)
+  const ys = points.map((p) => p.y)
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+}
+
+/**
+ * The add tab's outline, clockwise from the line's top-left end: a body centered on
+ * the line, then a step past its far end on the earlier side, with a diagonal inner side.
+ */
+export const tabOutline = (view: ViewParams, tick: number): Point[] => {
+  const line = markerLine(view, tick)
+  const d = lineDirection(line)
+  const e = towardEarlier(view, tick, d)
+  const h = TAB_ACROSS / 2
+  const local: [number, number][] = [
+    [0, -h],
+    [TAB_ALONG, -h],
+    [TAB_ALONG, h + TAB_STEP],
+    [TAB_ALONG - TAB_FOOT, h + TAB_STEP],
+    [TAB_ALONG - TAB_FOOT - TAB_STEP, h],
+    [0, h],
+  ]
+  const points = local.map(([u, v]) => ({
+    x: line.from.x + d.x * u + e.x * v,
+    y: line.from.y + d.y * u + e.y * v,
+  }))
+  const box = boundsOf(points)
+  const moved = inside(view, box)
+  return points.map((p) => ({ x: p.x + moved.x - box.x, y: p.y + moved.y - box.y }))
+}
+
 /** A rect starting at the line's top-left end, `along` long, centered across it. */
 const rectAtStart = (view: ViewParams, tick: number, along: number, across: number): Rect => {
   const line = markerLine(view, tick)
@@ -162,19 +215,25 @@ const rectAtStart = (view: ViewParams, tick: number, along: number, across: numb
   })
 }
 
-export const tabRect = (view: ViewParams, tick: number): Rect =>
-  rectAtStart(view, tick, TAB_ALONG, TAB_ACROSS)
+/** The tab's bounding box: for hit-testing, the popup's anchor and the measure number. */
+export const tabRect = (view: ViewParams, tick: number): Rect => boundsOf(tabOutline(view, tick))
 
 export const notchRect = (view: ViewParams, tick: number): Rect =>
   rectAtStart(view, tick, NOTCH_SIZE, NOTCH_SIZE)
 
-/** A label of `width` px, centered on the visible part of its line. */
+/**
+ * A label of `width` px, just past the tab and centered across the line: near the
+ * line's start, notes cross it less often than mid-line (maintainer's call).
+ */
 export const labelRect = (view: ViewParams, tick: number, width: number): Rect => {
-  const { from, to } = markerLine(view, tick)
-  const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+  const line = markerLine(view, tick)
+  const d = lineDirection(line)
+  const start = { x: line.from.x, y: line.from.y }
+  const s = TAB_ALONG + LABEL_GAP
+  const horizontal = d.y === 0
   return inside(view, {
-    x: mid.x - width / 2,
-    y: mid.y - LABEL_HEIGHT / 2,
+    x: horizontal ? start.x + s : start.x - width / 2,
+    y: horizontal ? start.y - LABEL_HEIGHT / 2 : start.y + s,
     width,
     height: LABEL_HEIGHT,
   })

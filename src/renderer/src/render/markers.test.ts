@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { createProject } from '../model/factory'
 import { sequentialIds } from '../model/ids'
 import type { Project } from '../model/types'
-import { labelRect, labelText, markerAt, planMarkers, tabRect, type MarkerLabel } from './markers'
+import {
+  labelRect,
+  labelText,
+  markerAt,
+  planMarkers,
+  tabOutline,
+  tabRect,
+  type MarkerLabel,
+} from './markers'
 import { uniformPitchAxis } from './pitch-axis'
 import { noteRect, type Orientation, type Rect, type ViewParams } from './transform'
 
@@ -80,15 +88,45 @@ describe('tabRect', () => {
       const v = view(orientation)
       const tick = 1920
       const { lo, hi } = lineEnds(v, tick)
-      const c = center(tabRect(v, tick))
+      // The body: its first two corners are one side of the line, its last is the other.
+      const outline = tabOutline(v, tick)
+      const [a] = outline
+      const z = outline.at(-1)
+      if (!a || !z) throw new Error('no outline')
       const horizontal = lo.y === hi.y
       if (horizontal) {
-        expect(c.y).toBeCloseTo(lo.y)
-        expect(c.x).toBeLessThan(Math.min(lo.x, hi.x))
+        expect((a.y + z.y) / 2).toBeCloseTo(lo.y)
+        expect(a.x).toBeLessThan(Math.min(lo.x, hi.x))
       } else {
-        expect(c.x).toBeCloseTo(lo.x)
-        expect(c.y).toBeLessThan(Math.min(lo.y, hi.y))
+        expect((a.x + z.x) / 2).toBeCloseTo(lo.x)
+        expect(a.y).toBeLessThan(Math.min(lo.y, hi.y))
       }
+    })
+
+    it(`is about twice as long as it is wide, with a step toward earlier time (${orientation})`, () => {
+      const v = view(orientation)
+      const tick = 1920
+      const r = tabRect(v, tick)
+      const line = center(noteRect(v, { startTick: tick, durationTicks: 0, pitch: 60 }))
+      const earlier = center(noteRect(v, { startTick: tick - 480, durationTicks: 0, pitch: 60 }))
+      const horizontal = orientation === 'falling'
+      expect(horizontal ? r.width : r.height).toBe(28)
+      // The body reaches 3px each side of the line, the step 5px more on the earlier side.
+      const across = horizontal ? [r.y, r.y + r.height] : [r.x, r.x + r.width]
+      const lineAt = horizontal ? line.y : line.x
+      const earlierSide = horizontal ? Math.sign(earlier.y - line.y) : Math.sign(earlier.x - line.x)
+      const [near, far] = earlierSide > 0 ? across : [...across].reverse()
+      expect(Math.abs((near ?? 0) - lineAt)).toBeCloseTo(3)
+      expect(Math.abs((far ?? 0) - lineAt)).toBeCloseTo(8)
+      // Six corners: the step's inner side is a 45° diagonal, not a right angle.
+      const outline = tabOutline(v, tick)
+      expect(outline).toHaveLength(6)
+      const [, , , foot, slope] = outline
+      if (!foot || !slope) throw new Error('no step')
+      const dAlong = horizontal ? foot.x - slope.x : foot.y - slope.y
+      const dAcross = horizontal ? foot.y - slope.y : foot.x - slope.x
+      expect(Math.abs(dAlong)).toBeCloseTo(5)
+      expect(Math.abs(dAcross)).toBeCloseTo(5)
     })
   }
 
@@ -101,6 +139,24 @@ describe('tabRect', () => {
     expect(falling.width).toBeGreaterThan(falling.height)
     expect(roll.height).toBeGreaterThan(roll.width)
   })
+})
+
+describe('labelRect', () => {
+  for (const orientation of ['falling', 'roll'] as const) {
+    it(`starts just past the tab, centered on the line (${orientation})`, () => {
+      const v = view(orientation)
+      const tab = tabRect(v, 1920)
+      const label = labelRect(v, 1920, 60)
+      const line = center(noteRect(v, { startTick: 1920, durationTicks: 0, pitch: 60 }))
+      if (orientation === 'falling') {
+        expect(label.x).toBe(tab.x + tab.width + 6)
+        expect(label.y + label.height / 2).toBeCloseTo(line.y)
+      } else {
+        expect(label.y).toBe(tab.y + tab.height + 6)
+        expect(label.x + label.width / 2).toBeCloseTo(line.x)
+      }
+    })
+  }
 })
 
 describe('markers at the edge', () => {
@@ -138,8 +194,8 @@ describe('markerAt', () => {
       q.tempoChanges.push({ tick: 960, bpm: 92 })
     })
     const v = view('falling')
-    // The line at tick 1920 is 192px up from the bottom; its label is centered.
-    expect(markerAt(v, p, 200, 300 - 192, width)).toEqual({ kind: 'label', measure: 2, tick: 1920 })
+    // The line at tick 1920 is 192px up from the bottom; its label starts past the tab.
+    expect(markerAt(v, p, 60, 300 - 192, width)).toEqual({ kind: 'label', measure: 2, tick: 1920 })
     const notch = markerAt(v, p, 4, 300 - 96, width)
     expect(notch).toEqual({ kind: 'notch', tick: 960 })
   })
