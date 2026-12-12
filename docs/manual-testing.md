@@ -36,6 +36,7 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Double-clicking a file while an arrangement has unsaved changes asks Save / Don't Save / Cancel first, and Cancel keeps the arrangement.
 - [ ] File › Open Recent lists recent files by title and opens the one picked, also with the window closed. A title with an ampersand, such as "Salt & Pepper", shows one "&".
 - [ ] Settings… in the app menu (Cmd+,) opens the Settings dialog. Changing the grid, snap or Preview note audio is still in effect after quitting and starting the app again.
+- [ ] Option+double-click places a note in the hand that isn't active. E, R and T change the active hand, and Shift+E, Shift+R, Shift+T and Shift+Y set the hand of the selected notes.
 
 ## Linux
 
@@ -63,6 +64,7 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] After installing the .deb or .rpm (`pnpm package`), `.cmps` files open with the app from the file manager (double-click and "Open With"), with the app not running and with it running. The AppImage doesn't register file types, so skip it here.
 - [ ] Double-clicking a file while an arrangement has unsaved changes asks Save / Don't Save / Cancel first, and Cancel keeps the arrangement.
 - [ ] File › Open Recent shows a title with an ampersand, such as "Salt & Pepper", with one "&" and no underlined letter.
+- [ ] Alt+double-click places a note in the hand that isn't active. Note whether your desktop takes Alt+click for moving windows, and whether the app still gets the double-click.
 
 ## Windows
 
