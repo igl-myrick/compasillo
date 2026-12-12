@@ -159,7 +159,7 @@ describe('labelRect', () => {
   }
 })
 
-describe('measure 1\'s tab', () => {
+describe("measure 1's tab", () => {
   for (const orientation of ['falling', 'roll'] as const) {
     it(`keeps its body inside the area and only its step past the edge (${orientation})`, () => {
       const v = view(orientation)
