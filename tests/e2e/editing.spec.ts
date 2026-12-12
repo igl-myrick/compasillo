@@ -524,3 +524,64 @@ test('the active hand, Alt+double-click and Set Hand', async () => {
     await closeApp(app, userData)
   }
 })
+
+test('hand buttons in the strip, and Split by pitch with Enter, undo and a keyboard key', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host } = await openEditor(app, 'Split')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [ax, ay, aw, ah] = raw.split(',').map(Number) as [number, number, number, number]
+    // A low and a high note, either side of middle C on the 88-key layout.
+    await page.mouse.dblclick(box.x + ax + aw * 0.2, box.y + ay + ah * 0.5)
+    await page.mouse.dblclick(box.x + ax + aw * 0.8, box.y + ay + ah * 0.3)
+    await expect(host).toHaveAttribute('data-note-count', '2')
+    const pitches = ((await host.getAttribute('data-note-pitches')) ?? '').split(',').map(Number)
+    expect(Math.min(...pitches)).toBeLessThan(60)
+    expect(Math.max(...pitches)).toBeGreaterThanOrEqual(60)
+
+    await pressAccelerator(app, 'A')
+    const strip = page.getByTestId('selection-strip')
+    await expect(strip.getByRole('button', { name: 'Right hand' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await strip.getByRole('button', { name: 'Left hand' }).click()
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+
+    // Split at middle C: the low note stays left, the high one goes right.
+    await strip.getByRole('button', { name: 'Split…' }).click()
+    const popover = page.getByRole('dialog', { name: 'Split by pitch' })
+    await expect(popover).toContainText('Split at C4')
+    await page.keyboard.press('ArrowUp')
+    await expect(popover).toContainText('Split at C♯4')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(popover).toBeHidden()
+    await expect(host).toHaveAttribute('data-selection-hand', 'mixed')
+    await pressAccelerator(app, 'Z')
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+
+    // A key on the on-screen keyboard picks the split pitch: G4, a white key.
+    await strip.getByRole('button', { name: 'Split…' }).click()
+    await expect(popover).toContainText('Split at C4')
+    const whiteKeys = Array.from({ length: 88 }, (_, i) => i + 21).filter(
+      (p) => ![1, 3, 6, 8, 10].includes(p % 12),
+    )
+    const keyWidth = aw / whiteKeys.length
+    const g4 = whiteKeys.indexOf(67)
+    const keyboardTop = ay + ah
+    await page.mouse.click(
+      box.x + ax + keyWidth * (g4 + 0.5),
+      box.y + keyboardTop + (box.height - keyboardTop) * 0.85,
+    )
+    await expect(popover).toContainText('Split at G4')
+    await page.keyboard.press('Escape')
+    await expect(popover).toBeHidden()
+    await expect(host).toHaveAttribute('data-selection-hand', 'left')
+    await expect(host).toHaveAttribute('data-selection-count', '2')
+  } finally {
+    await closeApp(app, userData)
+  }
+})

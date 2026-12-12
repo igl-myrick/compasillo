@@ -62,7 +62,13 @@ const drawNote = (
 ): void => {
   const { colors } = frame.theme
   const r = noteRect(frame.view, note)
-  const hand = note.hand ?? 'unassigned'
+  const { split } = overlay
+  const hand =
+    split && overlay.selection.has(note.id)
+      ? note.pitch < split.pitch
+        ? 'left'
+        : 'right'
+      : (note.hand ?? 'unassigned')
   ctx.fillStyle = isBlackKey(note.pitch) ? colors[`hand.${hand}.black`] : colors[`hand.${hand}`]
   ctx.beginPath()
   ctx.roundRect(r.x, r.y, r.width, r.height, radius)
@@ -177,6 +183,26 @@ const drawInsertion = (
   ctx.setLineDash([])
 }
 
+/** A line at the low edge of the split pitch's lane: below it goes to the left hand. */
+const drawSplitLine = (ctx: DrawContext, frame: FrameInput, pitch: number): void => {
+  const { view } = frame
+  if (pitch < view.pitch.low || pitch > view.pitch.high) return
+  const lane = noteRect(view, { pitch, startTick: view.scrollTick, durationTicks: 1 })
+  const area = frame.layout.noteArea
+  ctx.strokeStyle = frame.theme.colors['text.primary']
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  if (view.orientation === 'falling') {
+    ctx.moveTo(lane.x, 0)
+    ctx.lineTo(lane.x, area.height)
+  } else {
+    const y = lane.y + lane.height
+    ctx.moveTo(0, y)
+    ctx.lineTo(area.width, y)
+  }
+  ctx.stroke()
+}
+
 export const drawNotes = (ctx: DrawContext, frame: FrameInput): void => {
   const key = frame.layout.pitch.face(REFERENCE_WHITE_KEY)
   const radius = noteRadius(key.end - key.start)
@@ -186,4 +212,5 @@ export const drawNotes = (ctx: DrawContext, frame: FrameInput): void => {
   if (flash) drawFlash(ctx, frame, flash, radius)
   if (frame.overlay.box) drawBox(ctx, frame.overlay.box)
   if (frame.overlay.insertion) drawInsertion(ctx, frame, frame.overlay.insertion, radius)
+  if (frame.overlay.split) drawSplitLine(ctx, frame, frame.overlay.split.pitch)
 }

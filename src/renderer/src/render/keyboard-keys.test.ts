@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LAYOUT_RANGES } from '@shared/constants'
-import { planKeyboard } from './keyboard-keys'
+import { keyAt, planKeyboard } from './keyboard-keys'
 import { layoutCanvas, viewParams } from './viewport'
 
 const R88 = LAYOUT_RANGES[88]
@@ -54,5 +54,55 @@ describe('planKeyboard', () => {
     const black = keys.find((k) => k.black)
     expect(black?.rect.width).toBeCloseTo(43.2)
     expect((black?.rect.x ?? 0) + (black?.rect.width ?? 0)).toBeCloseTo(72)
+  })
+})
+
+describe('keyAt', () => {
+  const plan = (orientation: 'falling' | 'roll') => {
+    const layout = layoutCanvas(orientation, { width: 1040, height: 800 }, R88)
+    const view = viewParams(
+      { orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0 },
+      layout,
+    )
+    return planKeyboard(view, layout)
+  }
+
+  it.each(['falling', 'roll'] as const)('maps the centre of each key back to it (%s)', (o) => {
+    const keys = plan(o)
+    for (const k of keys) {
+      // A white key's centre can sit under a black key; test the uncovered part instead.
+      const covered = (x: number, y: number) =>
+        !k.black &&
+        keys.some(
+          (b) =>
+            b.black &&
+            x >= b.rect.x &&
+            x < b.rect.x + b.rect.width &&
+            y >= b.rect.y &&
+            y < b.rect.y + b.rect.height,
+        )
+      let x = k.rect.x + k.rect.width / 2
+      let y = k.rect.y + k.rect.height / 2
+      if (covered(x, y)) {
+        // Falling: the bottom of a white key is clear. Roll: the far left is clear.
+        if (o === 'falling') y = k.rect.y + k.rect.height - 2
+        else x = k.rect.x + 2
+      }
+      expect(keyAt(keys, x, y)).toBe(k.pitch)
+    }
+  })
+
+  it('a point on a black key that overlaps a white key gives the black key', () => {
+    const keys = plan('falling')
+    const black = keys.find((k) => k.pitch === 61)
+    if (!black) throw new Error('no C#4')
+    const x = black.rect.x + 1
+    const y = black.rect.y + 1
+    expect(keys.some((k) => !k.black && x >= k.rect.x && x < k.rect.x + k.rect.width)).toBe(true)
+    expect(keyAt(keys, x, y)).toBe(61)
+  })
+
+  it('outside the keyboard is null', () => {
+    expect(keyAt(plan('falling'), 500, 10)).toBeNull()
   })
 })

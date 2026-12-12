@@ -12,11 +12,55 @@ import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
 import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
+import { runCommand } from '../../app/app-commands'
+import { useTooltip } from '../../components/Button'
+import type { CommandId } from '@shared/shortcuts'
+import type { Hand } from '../../model/types'
 import { farTimeStep } from './nudge'
+import { SplitPopover } from './SplitPopover'
 import { stripAnchor } from './strip-position'
 import styles from './SelectionStrip.module.css'
 
 const [MIN_VELOCITY, MAX_VELOCITY] = LIMITS.velocity
+
+const HAND_BUTTONS: ReadonlyArray<{
+  hand: Hand
+  text: string
+  label: string
+  command: CommandId
+  className: string
+}> = [
+  { hand: 'left', text: 'L', label: 'Left hand', command: 'hand.set.left', className: 'left' },
+  { hand: 'right', text: 'R', label: 'Right hand', command: 'hand.set.right', className: 'right' },
+  { hand: null, text: '–', label: 'Unassigned', command: 'hand.set.unassigned', className: 'none' },
+]
+
+/** One of the strip's hand buttons, pressed when every selected note has that hand. */
+function HandButton({
+  button,
+  pressed,
+}: {
+  button: (typeof HAND_BUTTONS)[number]
+  pressed: boolean
+}): React.JSX.Element {
+  const tooltip = useTooltip(button.label, button.command)
+  return (
+    <button
+      type="button"
+      className={[styles.hand, styles[button.className], pressed ? styles.pressed : '']
+        .filter(Boolean)
+        .join(' ')}
+      aria-label={button.label}
+      aria-pressed={pressed}
+      title={tooltip}
+      onClick={() => {
+        runCommand(button.command)
+      }}
+    >
+      {button.text}
+    </button>
+  )
+}
 
 const sharedVelocity = (notes: readonly Note[]): number | null => {
   const first = notes[0]
@@ -65,6 +109,7 @@ function SelectionStripBody(): React.JSX.Element | null {
   const scrollTick = useViewStore((s) => s.scrollTick)
   const pitchScrollPx = useViewStore((s) => s.pitchScrollPx)
   const layout = useViewStore((s) => s.canvasLayout)
+  const split = useUiStore((s) => s.split)
 
   const ref = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -204,6 +249,26 @@ function SelectionStripBody(): React.JSX.Element | null {
       <span className={styles.length} data-testid="selection-length">
         {lengthText}
       </span>
+      <span className={styles.hands} role="group" aria-label="Hand">
+        {HAND_BUTTONS.map((b) => (
+          <HandButton
+            key={b.className}
+            button={b}
+            pressed={notes.every((n) => n.hand === b.hand)}
+          />
+        ))}
+      </span>
+      <button
+        type="button"
+        className={styles.split}
+        aria-expanded={split !== null}
+        onClick={() => {
+          runCommand('notes.split')
+        }}
+      >
+        Split…
+      </button>
+      {split && <SplitPopover pitch={split.pitch} />}
     </div>
   )
 }

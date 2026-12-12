@@ -8,6 +8,7 @@ import type { Project } from '../../model/types'
 import { createCanvas2DRenderer } from '../../render/canvas2d/canvas2d-renderer'
 import { createDrawLoop } from '../../render/draw-loop'
 import { endEdgeAt } from '../../render/hit-test'
+import { keyAt, planKeyboard } from '../../render/keyboard-keys'
 import type { EditorOverlay } from '../../render/overlay'
 import { noteRect, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
@@ -27,6 +28,7 @@ import {
   type PointerInput,
 } from './gestures'
 import { PointerMessage } from './PointerMessage'
+import { clampSplitPitch } from './split'
 import { refusalMessage } from './refusal'
 import {
   clearRefusalFlash,
@@ -130,7 +132,15 @@ export function EditorCanvas(): React.JSX.Element {
         flashSource = flash
         flashOverlay = flash ? { ids: flash.ids, until: flash.until } : null
       }
-      return { selection: selectionSet.set, hoverId, box, insertion, preview, flash: flashOverlay }
+      return {
+        selection: selectionSet.set,
+        hoverId,
+        box,
+        insertion,
+        preview,
+        flash: flashOverlay,
+        split: useUiStore.getState().split,
+      }
     }
 
     const draw = (): void => {
@@ -348,6 +358,23 @@ export function EditorCanvas(): React.JSX.Element {
       }
     }
 
+    /** While Split is open, a key on the on-screen keyboard picks the split pitch. */
+    const pickSplitKey = (e: PointerEvent): boolean => {
+      const ui = useUiStore.getState()
+      const view = useViewStore.getState()
+      const project = useProjectStore.getState().project
+      const layout = view.canvasLayout
+      if (!ui.split || !layout || !project) return false
+      const rect = canvas.getBoundingClientRect()
+      const keys = planKeyboard(viewParams(view, layout), layout)
+      const pitch = keyAt(keys, e.clientX - rect.left, e.clientY - rect.top)
+      if (pitch === null) return false
+      // Keeps focus in the popover, so Enter still applies.
+      e.preventDefault()
+      ui.setSplitPitch(clampSplitPitch(pitch, project.layout))
+      return true
+    }
+
     const onPointerDown = (e: PointerEvent): void => {
       // Chromium lets audio start only from a user gesture; this is the first one.
       void startAudio()
@@ -356,6 +383,7 @@ export function EditorCanvas(): React.JSX.Element {
       const p = pointerInput(e)
       const env = gestureEnv()
       if (!p || !env) return
+      if (pickSplitKey(e)) return
       // Captured so a drag that leaves the canvas still delivers its moves and release.
       canvas.setPointerCapture(e.pointerId)
       dragging = true
@@ -523,6 +551,13 @@ export function EditorCanvas(): React.JSX.Element {
     const offView = useViewStore.subscribe(redraw)
     const offFlash = subscribeRefusalFlash(showFlash)
     const offAudio = useAudioStore.subscribe(syncAttributes)
+    // The split preview follows the popover's pitch.
+    let lastSplit = useUiStore.getState().split
+    const offSplit = useUiStore.subscribe((ui) => {
+      if (ui.split === lastSplit) return
+      lastSplit = ui.split
+      loop.invalidate()
+    })
     // A key press is a user gesture too, and may come before any click.
     const onKeyDown = (): void => {
       void startAudio()
@@ -545,6 +580,7 @@ export function EditorCanvas(): React.JSX.Element {
       canvas.removeEventListener('pointercancel', onPointerCancel)
       canvas.removeEventListener('pointerleave', onPointerLeave)
       canvas.removeEventListener('dblclick', onDoubleClick)
+      offSplit()
       offProject()
       offSelection()
       offTheme()

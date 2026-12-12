@@ -22,6 +22,7 @@ import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import { baseOf, gridForCommand, isTriplet } from './grid-choice'
 import { lengthForCommand, lengthGrid } from './length-choice'
+import { DEFAULT_SPLIT_PITCH, clampSplitPitch } from './split'
 import { arrowDelta } from './nudge'
 import { flashRefusal } from './refusal-flash'
 
@@ -176,6 +177,19 @@ const registerHandCommands = (): Array<() => void> => {
       },
       { isEnabled: hasSelection },
     ),
+    registerCommand(
+      'notes.split',
+      () => {
+        const layout = useProjectStore.getState().project?.layout
+        if (!layout) return
+        useUiStore.getState().openSplit(clampSplitPitch(DEFAULT_SPLIT_PITCH, layout))
+      },
+      { isEnabled: hasSelection },
+    ),
+    // Split previews the current selection; any other selection closes it.
+    useSelectionStore.subscribe((s, prev) => {
+      if (s.selection !== prev.selection) useUiStore.getState().closeSplit()
+    }),
     registerCommand(
       'hand.set.flip',
       () => {

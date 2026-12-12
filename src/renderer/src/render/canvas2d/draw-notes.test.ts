@@ -233,3 +233,38 @@ describe('drawNotes', () => {
     })
   })
 })
+
+describe('split preview', () => {
+  it('draws selected notes in the hand they would get, and the split line', () => {
+    const colors = buildTheme().colors
+    const project = withNotes([
+      note({ id: 'sel', pitch: 55, hand: 'right' }),
+      note({ id: 'other', pitch: 55, startTick: 960, hand: 'right' }),
+      note({ id: 'high', pitch: 64, hand: 'left' }),
+    ])
+    const frame = frameFor('falling', project, {
+      selection: new Set(['sel', 'high']),
+      split: { pitch: 60 },
+    })
+    const calls = draw(frame)
+    const colorOf = (id: string) => {
+      const n = project.tracks[0]?.notes.find((x) => x.id === id)
+      if (!n) throw new Error(id)
+      const r = noteRect(frame.view, n)
+      return fills(calls).find((f) => f.rect[0] === r.x && f.rect[1] === r.y)?.color
+    }
+    expect(colorOf('sel')).toBe(colors['hand.left'])
+    expect(colorOf('other')).toBe(colors['hand.right'])
+    expect(colorOf('high')).toBe(colors['hand.right'])
+    // The line at the low edge of the split pitch's lane.
+    const x = noteRect(frame.view, { pitch: 60, startTick: 0, durationTicks: 1 }).x
+    const strokes = calls.filter((c) => c.op === 'moveTo').map((c) => c.args)
+    expect(strokes).toContainEqual([x, 0])
+  })
+
+  it('draws nothing extra without a split', () => {
+    const project = withNotes([note({ id: 'a', pitch: 55 })])
+    const calls = draw(frameFor('falling', project, { selection: new Set(['a']) }))
+    expect(calls.filter((c) => c.op === 'moveTo')).toEqual([])
+  })
+})
