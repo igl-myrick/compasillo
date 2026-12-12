@@ -21,6 +21,12 @@ describe('tap tempo', () => {
     expect(tapsAt([0, 1000, 1500, 2000, 2500]).at(-1)).toBe(120)
   })
 
+  it('rounds to a whole tempo', () => {
+    // 700 ms apart is 85.714… per minute.
+    expect(tapsAt([0, 700]).at(-1)).toBe(86)
+    expect(tapsAt([0, 499]).at(-1)).toBe(120)
+  })
+
   it('starts over after 2 s without a tap', () => {
     expect(tapsAt([0, 500, 3000]).at(-1)).toBeNull()
   })

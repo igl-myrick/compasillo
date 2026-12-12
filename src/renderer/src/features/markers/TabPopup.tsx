@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Popover } from '../../components/Popover'
 import { changeParts } from '../../render/markers'
 import { useProjectStore } from '../../state/project-store'
@@ -5,6 +6,7 @@ import { useUiStore, type MarkerPopover } from '../../state/ui-store'
 import { tabHover } from './hover-close'
 import { LabelText } from './LabelText'
 import { changesAt, MARKER_KINDS, removeMarker, type MarkerKind } from './marker-actions'
+import { markerRefusalMessage } from './marker-refusal'
 import styles from './TabPopup.module.css'
 
 const NAMES: Record<MarkerKind, string> = { tempo: 'tempo', meter: 'meter', key: 'key' }
@@ -24,6 +26,8 @@ const close = (): void => {
 /** The tab popup (UI_SPEC §7.1): this measure's changes first, then the ones it could add. */
 export function TabPopup({ popover }: { popover: TabPopover }): React.JSX.Element | null {
   const project = useProjectStore((s) => s.project)
+  // Why the last ✕ changed nothing (D11): a removal can re-bar markers onto each other.
+  const [refusal, setRefusal] = useState<string | null>(null)
   if (!project) return null
   const { tick, measure, anchor } = popover
   const changes = changesAt(project, tick)
@@ -74,7 +78,7 @@ export function TabPopup({ popover }: { popover: TabPopover }): React.JSX.Elemen
                   aria-label={`Remove ${NAMES[kind]} change`}
                   title={`Remove ${NAMES[kind]} change`}
                   onClick={() => {
-                    removeMarker(kind, tick)
+                    setRefusal(markerRefusalMessage(project, removeMarker(kind, tick)))
                   }}
                 >
                   ✕
@@ -97,6 +101,11 @@ export function TabPopup({ popover }: { popover: TabPopover }): React.JSX.Elemen
           </li>
         ))}
       </ul>
+      {refusal !== null && (
+        <div className={styles.refusal} role="status">
+          {refusal}
+        </div>
+      )}
     </Popover>
   )
 }

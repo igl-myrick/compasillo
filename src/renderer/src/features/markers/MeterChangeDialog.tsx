@@ -44,7 +44,9 @@ export function MeterChangeDialog({
       {...(existing &&
         tick !== 0 && {
           onRemove: () => {
-            if (removeMarker('meter', tick).ok) close()
+            const result = removeMarker('meter', tick)
+            if (result.ok) close()
+            return markerRefusalMessage(project, result)
           },
         })}
     />

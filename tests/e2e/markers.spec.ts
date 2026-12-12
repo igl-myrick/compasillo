@@ -146,3 +146,47 @@ test('Edit › Add Change opens the tab popup at the insertion point’s measure
     await closeApp(app, userData)
   }
 })
+
+test('a removal that would stack two changes says why, and changes nothing', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    const host = page.getByTestId('editor-canvas')
+    let popup = await openTab(page, 1920, 2)
+    await popup.getByRole('button', { name: '+ Meter change' }).click()
+    const meter = page.getByRole('dialog', { name: 'Meter · measure 2' })
+    await meter.getByRole('button', { name: '2/4' }).click()
+    await meter.getByRole('button', { name: 'Apply' }).click()
+    await expect(meter).toBeHidden()
+    // Key changes at measures 3 and 4; without the 2/4 both would land on one line.
+    for (const [tick, measure] of [
+      [2880, 3],
+      [3840, 4],
+    ] as const) {
+      popup = await openTab(page, tick, measure)
+      await popup.getByRole('button', { name: '+ Key change' }).click()
+      const key = page.getByRole('dialog', { name: `Key · measure ${String(measure)}` })
+      await key.getByRole('button', { name: 'D 2♯' }).click()
+      await key.getByRole('button', { name: 'Apply' }).click()
+      await expect(key).toBeHidden()
+    }
+    popup = await openTab(page, 1920, 2)
+    await popup.getByRole('button', { name: 'Remove meter change' }).click()
+    await expect(popup.getByRole('status')).toHaveText(
+      'Would move the key change at measure 3 onto another',
+    )
+    await expect(host).toHaveAttribute('data-marker-labels', /2\/4/)
+
+    // The meter editor's Remove says the same.
+    await popup.getByRole('button', { name: 'Edit meter change' }).click()
+    const editor = page.getByRole('dialog', { name: 'Meter · measure 2' })
+    await editor.getByRole('button', { name: 'Remove' }).click()
+    await expect(editor.getByRole('status')).toHaveText(
+      'Would move the key change at measure 3 onto another',
+    )
+    await expect(host).toHaveAttribute('data-marker-labels', /2\/4/)
+  } finally {
+    await closeApp(app, userData)
+  }
+})

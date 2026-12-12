@@ -68,3 +68,10 @@
 .add:focus-visible {
   background: var(--surface-2);
 }
+
+.refusal {
+  max-width: 28ch;
+  padding: 0 var(--space-4) var(--space-3);
+  font-size: var(--type-body);
+  color: var(--text-muted);
+}
