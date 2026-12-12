@@ -276,18 +276,37 @@ describe.each(['falling', 'roll'] as const)('hand side bars (%s)', (orientation)
   const long = (id: string, hand: Note['hand']) =>
     note({ id, pitch: 60, durationTicks: 1920, startTick: id === 'b' ? 2400 : 0, hand })
 
-  /** The fills drawn as plain rects (the bars), with their colors. */
+  /** Fills drawn at the bar's alpha: the bars, with their colors and rounded rects. */
   const bars = (calls: RecordedCall[]) => {
     const out: { color: unknown; rect: unknown[] }[] = []
     let color: unknown
+    let alpha: unknown = 1
+    let rect: unknown[] = []
     for (const c of calls) {
       if (c.op === 'set:fillStyle') color = c.args[0]
-      else if (c.op === 'fillRect') out.push({ color, rect: c.args })
+      else if (c.op === 'set:globalAlpha') alpha = c.args[0]
+      else if (c.op === 'roundRect') rect = c.args
+      else if (c.op === 'fill' && alpha === 0.85) out.push({ color, rect })
     }
     return out
   }
+  // Inside the note, like the mockup: 2px in from the side, 3px in from each end.
+  const leftBar = (r: { x: number; y: number; height: number }) => [
+    r.x + 2,
+    r.y + 3,
+    3,
+    r.height - 6,
+    1.5,
+  ]
+  const rightBar = (r: { x: number; y: number; width: number; height: number }) => [
+    r.x + r.width - 5,
+    r.y + 3,
+    3,
+    r.height - 6,
+    1.5,
+  ]
 
-  it('draws a 3px ink bar inside the left side for left, the right side for right', () => {
+  it('draws a 3px rounded ink bar inside the left side for left, the right side for right', () => {
     const project = withNotes([long('a', 'left'), long('b', 'right')])
     const frame = { ...frameFor(orientation, project), handBars: true }
     const [a, b] = project.tracks[0]?.notes ?? []
@@ -296,8 +315,8 @@ describe.each(['falling', 'roll'] as const)('hand side bars (%s)', (orientation)
     const rb = noteRect(frame.view, b)
     expect(ra.width).toBeGreaterThanOrEqual(10)
     expect(bars(draw(frame))).toEqual([
-      { color: colors['hand.left.ink'], rect: [ra.x, ra.y, 3, ra.height] },
-      { color: colors['hand.right.ink'], rect: [rb.x + rb.width - 3, rb.y, 3, rb.height] },
+      { color: colors['hand.left.ink'], rect: leftBar(ra) },
+      { color: colors['hand.right.ink'], rect: rightBar(rb) },
     ])
   })
 
@@ -346,7 +365,19 @@ describe.each(['falling', 'roll'] as const)('hand side bars (%s)', (orientation)
     const r = noteRect(frame.view, ghost)
     expect(bars(draw(frame))).toContainEqual({
       color: colors['hand.left.ink'],
-      rect: [r.x, r.y, 3, r.height],
+      rect: leftBar(r),
     })
+  })
+})
+
+describe('hand side bars and hover', () => {
+  it('the hover brighten still covers the whole note', () => {
+    const project = withNotes([note({ id: 'a', pitch: 60, durationTicks: 1920, hand: 'left' })])
+    const frame = { ...frameFor('falling', project, { hoverId: 'a' }), handBars: true }
+    const a = project.tracks[0]?.notes[0]
+    if (!a) throw new Error('note')
+    const r = noteRect(frame.view, a)
+    const hover = fills(draw(frame)).find((f) => f.color === 'rgba(255,255,255,0.14)')
+    expect(hover?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
   })
 })

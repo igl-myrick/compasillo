@@ -14,8 +14,14 @@ const OUTLINE_WIDTH = 2
 /** Middle C is white in every layout, so its span is a white key's size. */
 const REFERENCE_WHITE_KEY = 60
 const REFUSED_ALPHA = 0.6
+// The bar sits inside the note with a margin of the note's own color around it, so it
+// reads as a mark on the note and never as an edge or shadow (mockup: editor-states).
 const HAND_BAR_WIDTH = 3
-/** Narrower notes skip the bar: it would cover most of the note. */
+const HAND_BAR_SIDE_INSET = 2
+const HAND_BAR_END_INSET = 3
+const HAND_BAR_RADIUS = 1.5
+const HAND_BAR_ALPHA = 0.85
+/** Smaller notes skip the bar: it would cover most of the note. */
 const HAND_BAR_MIN_NOTE = 10
 
 const visibleNotes = (frame: FrameInput): Note[] => {
@@ -77,13 +83,34 @@ const drawNote = (
   ctx.roundRect(r.x, r.y, r.width, r.height, radius)
   ctx.fill()
   // Screen-left for the left hand, screen-right for the right, in both views.
-  if (frame.handBars && hand !== 'unassigned' && r.width >= HAND_BAR_MIN_NOTE) {
+  if (
+    frame.handBars &&
+    hand !== 'unassigned' &&
+    r.width >= HAND_BAR_MIN_NOTE &&
+    r.height >= HAND_BAR_MIN_NOTE
+  ) {
     ctx.fillStyle = colors[`hand.${hand}.ink`]
-    const x = hand === 'left' ? r.x : r.x + r.width - HAND_BAR_WIDTH
-    ctx.fillRect(x, r.y, HAND_BAR_WIDTH, r.height)
+    ctx.globalAlpha = HAND_BAR_ALPHA
+    const x =
+      hand === 'left'
+        ? r.x + HAND_BAR_SIDE_INSET
+        : r.x + r.width - HAND_BAR_SIDE_INSET - HAND_BAR_WIDTH
+    ctx.beginPath()
+    ctx.roundRect(
+      x,
+      r.y + HAND_BAR_END_INSET,
+      HAND_BAR_WIDTH,
+      r.height - 2 * HAND_BAR_END_INSET,
+      HAND_BAR_RADIUS,
+    )
+    ctx.fill()
+    ctx.globalAlpha = 1
   }
   if (overlay.hoverId === note.id) {
     ctx.fillStyle = HOVER_FILL
+    // The bar may have replaced the path; the brighten covers the whole note.
+    ctx.beginPath()
+    ctx.roundRect(r.x, r.y, r.width, r.height, radius)
     ctx.fill()
   }
   if (overlay.selection.has(note.id)) outline(ctx, r, radius, colors['select.outline'])
