@@ -48,6 +48,8 @@ export type DrawContext = Pick<
   | 'setLineDash'
   | 'clip'
   | 'translate'
+  | 'scale'
+  | 'measureText'
   | 'fillStyle'
   | 'strokeStyle'
   | 'lineWidth'

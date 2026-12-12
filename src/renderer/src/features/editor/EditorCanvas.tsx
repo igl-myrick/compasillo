@@ -141,6 +141,7 @@ export function EditorCanvas(): React.JSX.Element {
         preview,
         flash: flashOverlay,
         split: useUiStore.getState().split,
+        hoverTab: null,
       }
     }
 

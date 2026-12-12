@@ -21,6 +21,8 @@ export type EditorOverlay = {
   flash: { ids: ReadonlySet<string>; until: number } | null
   /** Split by pitch is open: selected notes show the hand they would get. */
   split: { pitch: number } | null
+  /** The measure whose add tab is hovered or has its popup open. */
+  hoverTab: number | null
 }
 
 export const EMPTY_OVERLAY: EditorOverlay = {
@@ -31,4 +33,5 @@ export const EMPTY_OVERLAY: EditorOverlay = {
   preview: null,
   flash: null,
   split: null,
+  hoverTab: null,
 }

@@ -1,0 +1,193 @@
+// Tempo, meter and key markers in the grid (UI_SPEC §6.4): what to draw in a tick
+// range, and where it sits on screen. Geometry comes from the transform's screen
+// points for a downbeat line, so nothing here knows which view is showing.
+import { measureStartsInRange, positionAt } from '../model/time/meter'
+import type { Meter, MeterChange, Project, TempoChange } from '../model/types'
+import {
+  displayTempo,
+  formatKeyShort,
+  formatMeter,
+  splitAccidentals,
+  type NoteValue,
+} from './music-text'
+import { noteRect, visibleTickRange, type Rect, type ViewParams } from './transform'
+
+export type LabelPart = { text: string } | { glyph: 'sharp' | 'flat' } | { noteValue: NoteValue }
+export type MarkerLabel = { tick: number; measure: number; parts: LabelPart[] }
+export type MarkerPlan = {
+  /** Every visible downbeat gets a tab. */
+  tabs: { tick: number; measure: number }[]
+  /** Downbeats that carry a tempo, meter or key change. */
+  labels: MarkerLabel[]
+  /** Imported tempo changes that aren't at a measure start (D6). */
+  notches: TempoChange[]
+}
+
+export type MarkerTarget =
+  { kind: 'tab' | 'label'; measure: number; tick: number } | { kind: 'notch'; tick: number }
+
+/** The tab's size along and across its line (call). */
+export const TAB_ALONG = 14
+export const TAB_ACROSS = 10
+const NOTCH_SIZE = 8
+/** A label's box across the line; its width is the drawn text's. */
+export const LABEL_HEIGHT = 14
+
+type Point = { x: number; y: number }
+/** The visible part of a downbeat line; `from` is its end nearest the top-left corner. */
+export type MarkerLine = { from: Point; to: Point }
+
+const meterAt = (meters: readonly MeterChange[], tick: number): Meter => {
+  const m = meters.findLast((c) => c.tick <= tick) ?? meters[0]
+  if (!m) throw new Error('A project always has a meter at tick 0')
+  return m
+}
+
+export const labelParts = (project: Project, tick: number): LabelPart[] => {
+  const groups: LabelPart[][] = []
+  const tempo = project.tempoChanges.find((t) => t.tick === tick)
+  if (tempo) {
+    const shown = displayTempo(tempo.bpm, meterAt(project.meterChanges, tick))
+    groups.push([{ noteValue: shown.unit }, { text: `=${String(shown.value)}` }])
+  }
+  const meter = project.meterChanges.find((m) => m.tick === tick)
+  if (meter) groups.push([{ text: formatMeter(meter) }])
+  const key = project.keyChanges.find((k) => k.tick === tick)
+  if (key) groups.push(splitAccidentals(formatKeyShort(key)))
+  return groups.flatMap((g, i) => (i === 0 ? g : [{ text: ', ' }, ...g]))
+}
+
+const NOTE_SYMBOLS: Record<NoteValue['glyph'], string> = {
+  whole: '𝅝',
+  half: '𝅗𝅥',
+  quarter: '♩',
+  eighth: '♪',
+  sixteenth: '𝅘𝅥𝅯',
+}
+
+/** A label as plain text, for tests and accessibility: "♩.=60, 6/8, C♯m". */
+export const labelText = (parts: readonly LabelPart[]): string =>
+  parts
+    .map((p) =>
+      'text' in p
+        ? p.text
+        : 'glyph' in p
+          ? p.glyph === 'sharp'
+            ? '♯'
+            : '♭'
+          : NOTE_SYMBOLS[p.noteValue.glyph] + (p.noteValue.dotted ? '.' : ''),
+    )
+    .join('')
+
+export const planMarkers = (project: Project, range: { from: number; to: number }): MarkerPlan => {
+  const from = Math.max(0, range.from)
+  const meters = project.meterChanges
+  const plan: MarkerPlan = { tabs: [], labels: [], notches: [] }
+  if (!(range.to > from) || meters.length === 0) return plan
+
+  const starts = measureStartsInRange(meters, from, range.to)
+  const first = starts[0]
+  const firstMeasure = first === undefined ? 0 : positionAt(meters, first).measure
+  const changed = new Set([
+    ...project.tempoChanges.map((t) => t.tick),
+    ...meters.map((m) => m.tick),
+    ...project.keyChanges.map((k) => k.tick),
+  ])
+  starts.forEach((tick, i) => {
+    const measure = firstMeasure + i
+    plan.tabs.push({ tick, measure })
+    if (changed.has(tick)) plan.labels.push({ tick, measure, parts: labelParts(project, tick) })
+  })
+  const startSet = new Set(starts)
+  for (const t of project.tempoChanges) {
+    if (t.tick >= from && t.tick < range.to && !startSet.has(t.tick)) plan.notches.push({ ...t })
+  }
+  return plan
+}
+
+const center = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
+
+export const markerLine = (view: ViewParams, tick: number): MarkerLine => {
+  // Two points on the line, where it crosses the lowest and highest lanes.
+  const a = center(noteRect(view, { startTick: tick, durationTicks: 0, pitch: view.pitch.low }))
+  const b = center(noteRect(view, { startTick: tick, durationTicks: 0, pitch: view.pitch.high }))
+  const { width, height } = view.viewport
+  return a.y === b.y
+    ? { from: { x: 0, y: a.y }, to: { x: width, y: a.y } }
+    : { from: { x: a.x, y: 0 }, to: { x: a.x, y: height } }
+}
+
+/** Unit vector along the line, from its top-left end. */
+export const lineDirection = (line: MarkerLine): Point => {
+  const dx = line.to.x - line.from.x
+  const dy = line.to.y - line.from.y
+  const len = Math.hypot(dx, dy) || 1
+  return { x: dx / len, y: dy / len }
+}
+
+/** Shifts a rect into the viewport, so a line on the edge (tick 0) keeps its whole tab and label. */
+const inside = (view: ViewParams, r: Rect): Rect => {
+  const { width, height } = view.viewport
+  return {
+    ...r,
+    x: Math.max(0, Math.min(r.x, width - r.width)),
+    y: Math.max(0, Math.min(r.y, height - r.height)),
+  }
+}
+
+/** A rect starting at the line's top-left end, `along` long, centered across it. */
+const rectAtStart = (view: ViewParams, tick: number, along: number, across: number): Rect => {
+  const line = markerLine(view, tick)
+  const d = lineDirection(line)
+  const ax = Math.abs(d.x)
+  const ay = Math.abs(d.y)
+  return inside(view, {
+    x: line.from.x - (ay * across) / 2,
+    y: line.from.y - (ax * across) / 2,
+    width: ax * along + ay * across,
+    height: ay * along + ax * across,
+  })
+}
+
+export const tabRect = (view: ViewParams, tick: number): Rect =>
+  rectAtStart(view, tick, TAB_ALONG, TAB_ACROSS)
+
+export const notchRect = (view: ViewParams, tick: number): Rect =>
+  rectAtStart(view, tick, NOTCH_SIZE, NOTCH_SIZE)
+
+/** A label of `width` px, centered on the visible part of its line. */
+export const labelRect = (view: ViewParams, tick: number, width: number): Rect => {
+  const { from, to } = markerLine(view, tick)
+  const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
+  return inside(view, {
+    x: mid.x - width / 2,
+    y: mid.y - LABEL_HEIGHT / 2,
+    width,
+    height: LABEL_HEIGHT,
+  })
+}
+
+const contains = (r: Rect, x: number, y: number): boolean =>
+  x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height
+
+export const markerAt = (
+  view: ViewParams,
+  project: Project,
+  x: number,
+  y: number,
+  measure: (label: MarkerLabel) => number,
+): MarkerTarget | null => {
+  const plan = planMarkers(project, visibleTickRange(view))
+  for (const tab of plan.tabs) {
+    if (contains(tabRect(view, tab.tick), x, y)) return { kind: 'tab', ...tab }
+  }
+  for (const notch of plan.notches) {
+    if (contains(notchRect(view, notch.tick), x, y)) return { kind: 'notch', tick: notch.tick }
+  }
+  for (const label of plan.labels) {
+    if (contains(labelRect(view, label.tick, measure(label)), x, y)) {
+      return { kind: 'label', measure: label.measure, tick: label.tick }
+    }
+  }
+  return null
+}
