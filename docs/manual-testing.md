@@ -37,6 +37,11 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] File › Open Recent lists recent files by title and opens the one picked, also with the window closed. A title with an ampersand, such as "Salt & Pepper", shows one "&".
 - [ ] Settings… in the app menu (Cmd+,) opens the Settings dialog. Changing the grid, snap or Preview note audio is still in effect after quitting and starting the app again.
 - [ ] Option+double-click places a note in the hand that isn't active. E, R and T change the active hand, and Shift+E, Shift+R, Shift+T and Shift+Y set the hand of the selected notes.
+- [ ] Change labels ("♩=120, 4/4, C"), the tab popup and the tempo and key editors draw ♩, ♩. (6/8), ♯ and ♭ as clear music symbols, never as boxes or a fallback font, in both views on a Retina display.
+- [ ] Hovering a measure's add tab with the trackpad opens the tab popup, and it stays open while you move onto it. Esc closes it, and so does a click outside.
+- [ ] Edit › Add Tempo / Meter / Key Change… opens the tab popup at the measure with the insertion point (click empty space first), or at the first measure on screen.
+- [ ] In the tempo editor, typing a number and pressing Enter applies it; ↑/↓ step by 1 and Shift+↑/↓ by 10, and the selected notes don't move.
+- [ ] + Meter change opens the meter dialog over the editor; Esc closes it and keeps the arrangement unchanged.
 
 ## Linux
 
@@ -65,6 +70,11 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] Double-clicking a file while an arrangement has unsaved changes asks Save / Don't Save / Cancel first, and Cancel keeps the arrangement.
 - [ ] File › Open Recent shows a title with an ampersand, such as "Salt & Pepper", with one "&" and no underlined letter.
 - [ ] Alt+double-click places a note in the hand that isn't active. Note whether your desktop takes Alt+click for moving windows, and whether the app still gets the double-click.
+- [ ] Change labels ("♩=120, 4/4, C"), the tab popup and the tempo and key editors draw ♩, ♩. (6/8), ♯ and ♭ as clear music symbols, never as boxes or a fallback font, in both views.
+- [ ] Hovering a measure's add tab with the touchpad or mouse opens the tab popup, and it stays open while you move onto it. Esc closes it, and so does a click outside.
+- [ ] Edit › Add Tempo / Meter / Key Change… opens the tab popup at the measure with the insertion point (click empty space first), or at the first measure on screen.
+- [ ] In the tempo editor, typing a number and pressing Enter applies it; ↑/↓ step by 1 and Shift+↑/↓ by 10, and the selected notes don't move.
+- [ ] + Meter change opens the meter dialog over the editor; Esc closes it and keeps the arrangement unchanged.
 
 ## Windows
 
