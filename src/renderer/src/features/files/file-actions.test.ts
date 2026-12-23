@@ -3,8 +3,10 @@ import { APP_NAME } from '@shared/constants'
 import type { OpenResult, SaveRequest, SaveResult, UnsavedChoice } from '@shared/ipc'
 import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
+import { setMetadata } from '../../model/commands/project'
 import { loadProject } from '../../model/persistence'
 import { isDirty, startArrangement, useDocumentStore } from '../../state/document-store'
+import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useUiStore } from '../../state/ui-store'
 import { createFileActions, type FileApi } from './file-actions'
@@ -233,5 +235,30 @@ describe('openPath and close', () => {
     const { api } = fakeApi({ choice: 'cancel' })
     await createFileActions(api).close()
     expect(useUiStore.getState().screen).toBe('editor')
+  })
+})
+
+describe('text still being typed in a field', () => {
+  const rename = (): void => {
+    performEdit(setMetadata, { title: 'Typed' })
+  }
+
+  it('is committed before a save', async () => {
+    startArrangement(createProject({ title: 'Old' }, sequentialIds('f')))
+    const { api, calls } = fakeApi({ save: { ok: true, path: 'C:/x.cmps' } })
+    await createFileActions(api, rename).save(false)
+    expect(calls.saveFile[0]?.text).toContain('Typed')
+    expect(isDirty()).toBe(false)
+  })
+
+  it('is committed before asking about unsaved changes', async () => {
+    startArrangement(createProject({ title: 'Old' }, sequentialIds('f')), {
+      path: 'C:/x.cmps',
+      needsSave: false,
+    })
+    expect(isDirty()).toBe(false)
+    const { api, calls } = fakeApi({ choice: 'cancel' })
+    expect(await createFileActions(api, rename).confirmLeave()).toBe(false)
+    expect(calls.confirmUnsaved).toEqual(['Typed'])
   })
 })

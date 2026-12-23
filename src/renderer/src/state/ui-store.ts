@@ -4,7 +4,7 @@ import type { Rect } from '../render/transform'
 
 export type Screen = 'start' | 'editor'
 export type DialogId = 'newArrangement' | 'settings'
-export type DrawerId = 'shortcuts'
+export type DrawerId = 'project' | 'look' | 'shortcuts'
 
 /**
  * A tab popup or a marker editor (UI_SPEC §7.1–7.4), anchored to a rect in the

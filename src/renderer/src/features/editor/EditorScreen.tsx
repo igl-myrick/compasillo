@@ -4,6 +4,7 @@ import { KeyEditor } from '../markers/KeyEditor'
 import { MeterChangeDialog } from '../markers/MeterChangeDialog'
 import { TabPopup } from '../markers/TabPopup'
 import { TempoEditor } from '../markers/TempoEditor'
+import { ProjectDrawer } from '../project/ProjectDrawer'
 import { ShortcutsDrawer } from '../shortcuts/ShortcutsDrawer'
 import { Banner } from './Banner'
 import { BottomBar } from './BottomBar'
@@ -28,6 +29,7 @@ export function EditorScreen(): React.JSX.Element {
           <EmptyHint />
           <Banner />
           <SelectionStrip />
+          {drawer === 'project' && <ProjectDrawer />}
           {drawer === 'shortcuts' && <ShortcutsDrawer />}
           {markerPopover?.kind === 'tab' && (
             <TabPopup key={markerPopover.measure} popover={markerPopover} />

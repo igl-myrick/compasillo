@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
 import { createProject } from '../../model/factory'
 import { displayTonic } from '../../model/keys'
-import type { Key, Layout, Meter } from '../../model/types'
+import type { Key, Meter } from '../../model/types'
 import {
   KEY_CHOICES,
   displayTempo,
@@ -20,6 +20,7 @@ import { startArrangement } from '../../state/document-store'
 import { randomId } from '../../state/ids'
 import { useUiStore } from '../../state/ui-store'
 import { MeterEditor } from '../meter-editor/MeterEditor'
+import { LayoutControl } from '../project/LayoutControl'
 import {
   QUICK_METERS,
   initialDraft,
@@ -148,29 +149,11 @@ export function NewArrangementDialog(): React.JSX.Element {
         />
 
         <Field label="Keyboard" className={styles.full}>
-          <Segmented<`${Layout}`>
-            ariaLabel="Keyboard"
-            value={String(draft.layout) as `${Layout}`}
-            onChange={(v) => {
-              update({ layout: Number(v) as Layout })
+          <LayoutControl
+            value={draft.layout}
+            onChange={(layout) => {
+              update({ layout })
             }}
-            options={[
-              {
-                value: '61',
-                label: <LayoutLabel keys="61" range="C2–C7" />,
-                ariaLabel: '61 C2–C7',
-              },
-              {
-                value: '88',
-                label: <LayoutLabel keys="88" range="A0–C8" />,
-                ariaLabel: '88 A0–C8',
-              },
-              {
-                value: '128',
-                label: <LayoutLabel keys="128" range="Extended" />,
-                ariaLabel: '128 Extended',
-              },
-            ]}
           />
         </Field>
 
@@ -293,14 +276,5 @@ function Field({
       )}
       {children}
     </div>
-  )
-}
-
-function LayoutLabel({ keys, range }: { keys: string; range: string }): React.JSX.Element {
-  return (
-    <>
-      <b>{keys}</b>
-      <span className={styles.range}>{range}</span>
-    </>
   )
 }

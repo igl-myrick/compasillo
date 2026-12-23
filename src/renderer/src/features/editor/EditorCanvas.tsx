@@ -273,6 +273,8 @@ export function EditorCanvas(): React.JSX.Element {
         return
       }
       if (popover && popover.kind !== 'tab') return
+      // Passing over a tab must not close a drawer that is being used; a click does.
+      if (useUiStore.getState().drawer !== null) return
       openMarker(tab, env)
       tabHover.arm()
     }
@@ -541,6 +543,7 @@ export function EditorCanvas(): React.JSX.Element {
       host.dataset['scroll'] = String(view.scrollTick)
       const area = view.canvasLayout?.noteArea
       if (area) host.dataset['noteArea'] = [area.x, area.y, area.width, area.height].join(',')
+      host.dataset['layout'] = String(useProjectStore.getState().project?.layout ?? '')
       host.dataset['noteCount'] = String(
         useProjectStore.getState().project?.tracks[0]?.notes.length ?? 0,
       )

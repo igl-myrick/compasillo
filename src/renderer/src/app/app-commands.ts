@@ -131,6 +131,20 @@ export const registerAppCommands = (): void => {
     { isEnabled: hasArrangement },
   )
   registerCommand(
+    'view.project',
+    () => {
+      useUiStore.getState().toggleDrawer('project')
+    },
+    { isEnabled: hasArrangement },
+  )
+  registerCommand(
+    'view.look',
+    () => {
+      useUiStore.getState().toggleDrawer('look')
+    },
+    { isEnabled: hasArrangement },
+  )
+  registerCommand(
     'help.shortcuts',
     () => {
       useUiStore.getState().toggleDrawer('shortcuts')

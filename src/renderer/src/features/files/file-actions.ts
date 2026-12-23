@@ -28,8 +28,16 @@ export interface FileActions {
 export const REPAIR_BANNER =
   'There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite.'
 
-export const createFileActions = (api: FileApi): FileActions => {
+/**
+ * `commitTyping` commits text still being typed in a field, so a save includes it and
+ * the unsaved prompt knows about it.
+ */
+export const createFileActions = (
+  api: FileApi,
+  commitTyping: () => void = () => {},
+): FileActions => {
   const save = async (saveAs: boolean): Promise<boolean> => {
+    commitTyping()
     const { project } = useProjectStore.getState()
     if (!project) return false
     const result = await api.saveFile({ text: serializeProject(project), saveAs })
@@ -42,6 +50,7 @@ export const createFileActions = (api: FileApi): FileActions => {
   }
 
   const confirmLeave = async (): Promise<boolean> => {
+    commitTyping()
     if (!isDirty()) return true
     const title = useProjectStore.getState().project?.title ?? ''
     const choice = await api.confirmUnsaved(title)

@@ -161,3 +161,11 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
     })
   },
 }))
+
+// A layout change (the Project drawer, or its undo) gives the keyboard other keys, so
+// the canvas is laid out again. Opening a project goes through resetForProject.
+useProjectStore.subscribe((s, prev) => {
+  if (!s.project || !prev.project || s.project.layout === prev.project.layout) return
+  const view = useViewStore.getState()
+  view.setCanvasSize(view.canvasSize)
+})
