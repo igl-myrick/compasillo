@@ -9,10 +9,14 @@ import { useUiStore } from '../state/ui-store'
 import { useViewStore } from '../state/view-store'
 import { createCommandRegistry, type CommandContext } from './commands'
 
-const context = (): CommandContext => ({
-  hasArrangement: useProjectStore.getState().project !== null,
-  dialogOpen: useUiStore.getState().dialog !== null,
-})
+const context = (): CommandContext => {
+  const { dialog, markerPopover } = useUiStore.getState()
+  return {
+    hasArrangement: useProjectStore.getState().project !== null,
+    // The meter editor is a modal dialog too, though it opens as a marker editor.
+    dialogOpen: dialog !== null || markerPopover?.kind === 'meter',
+  }
+}
 
 const registry = createCommandRegistry(context)
 

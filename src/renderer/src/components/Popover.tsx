@@ -65,9 +65,11 @@ export function Popover({
     })
   }, [anchor.x, anchor.y, anchor.width, anchor.height])
 
+  // Not before it is placed: until then it's hidden, and a hidden element can't take focus.
+  const placed = place !== null
   useLayoutEffect(() => {
-    if (autoFocus) ref.current?.focus()
-  }, [autoFocus])
+    if (autoFocus && placed) ref.current?.focus()
+  }, [autoFocus, placed])
 
   useLayoutEffect(() => {
     // Capture phase: these run before the editor's own key handling and before the

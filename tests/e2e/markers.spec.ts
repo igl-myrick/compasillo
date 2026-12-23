@@ -190,3 +190,42 @@ test('a removal that would stack two changes says why, and changes nothing', asy
     await closeApp(app, userData)
   }
 })
+
+test('keys in the meter dialog and the key editor leave the selected notes alone', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    const host = page.getByTestId('editor-canvas')
+    const tab = await tabPoint(page, 960)
+    await page.mouse.dblclick(tab.x + 500, tab.y)
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+    const pitch = (await host.getAttribute('data-note-pitches')) ?? ''
+
+    const inMeter = await openTab(page, 1920, 2)
+    await inMeter.getByRole('button', { name: '+ Meter change' }).click()
+    const meter = page.getByRole('dialog', { name: 'Meter · measure 2' })
+    await meter.getByRole('button', { name: '3/4' }).click()
+    await page.keyboard.press('Delete')
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    await page.keyboard.press('Escape')
+    await expect(meter).toBeHidden()
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+
+    const inKey = await openTab(page, 1920, 2)
+    await inKey.getByRole('button', { name: '+ Key change' }).click()
+    const key = page.getByRole('dialog', { name: 'Key · measure 2' })
+    await expect(key).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Delete')
+    await expect(host).toHaveAttribute('data-note-pitches', pitch)
+    await page.keyboard.press('Escape')
+    await expect(key).toBeHidden()
+
+    // Back in the editor the same keys work on the notes again.
+    await page.keyboard.press('Delete')
+    await expect(host).toHaveAttribute('data-note-count', '0')
+  } finally {
+    await closeApp(app, userData)
+  }
+})
