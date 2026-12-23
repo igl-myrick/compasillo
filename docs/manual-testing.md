@@ -66,6 +66,7 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 
 ### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
 - [ ] The native Open and Save dialogs appear (GTK or the KDE portal, depending on the desktop). The "All files" choice lets you pick a project with another extension.
+- [ ] Save As… onto a file that already exists asks before replacing it.
 - [ ] Saving with a name typed without `.cmps` still saves a file that Open… reads back. Note whether your dialog added the extension.
 - [ ] With unsaved changes, closing the window and File › Exit ask Save / Don't Save / Cancel. Cancel keeps the arrangement open; Don't Save closes the app.
 - [ ] The window title reads "{title} — Compasillo" in the title bar and the taskbar or dock.

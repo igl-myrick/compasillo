@@ -42,6 +42,13 @@ test('the Project drawer edits the title, one undo step each', async () => {
     await title.press('Tab')
     await expect(title).toHaveValue('First')
 
+    // Esc drops the typed text and closes the drawer.
+    await title.fill('Dropped')
+    await title.press('Escape')
+    await expect(drawer).toBeHidden()
+    await expect(topBar).toHaveText('First')
+    await page.getByRole('button', { name: 'Project', exact: true }).click()
+
     // Passing over a measure's tab must not close the drawer on what's being typed.
     await title.fill('Third')
     const tab = await at(page, 0, 1)

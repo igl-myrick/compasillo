@@ -262,3 +262,80 @@ describe('text still being typed in a field', () => {
     expect(calls.confirmUnsaved).toEqual(['Typed'])
   })
 })
+
+/** A promise the test settles by hand. */
+const deferred = <T>(): { promise: Promise<T>; resolve: (value: T) => void } => {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
+}
+
+describe('a save still in progress', () => {
+  it('keeps its file: another file opened meanwhile waits for it', async () => {
+    startArrangement(createProject({ title: 'A' }, sequentialIds('a')), {
+      path: '/a.cmps',
+      needsSave: false,
+    })
+    const { api, calls } = fakeApi({
+      open: { ok: true, file: { path: '/b.cmps', text: fixture('basic-v1.cmps') } },
+    })
+    const dialog = deferred<SaveResult>()
+    const actions = createFileActions({ ...api, saveFile: () => dialog.promise })
+    const saving = actions.save(true)
+    const opening = actions.openPath('/b.cmps')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(calls.readFile).toEqual([])
+    expect(useProjectStore.getState().project?.title).toBe('A')
+
+    dialog.resolve({ ok: true, path: '/c.cmps' })
+    await Promise.all([saving, opening])
+    expect(useProjectStore.getState().project?.title).toBe('Fixture')
+    expect(useDocumentStore.getState().path).toBe('/b.cmps')
+  })
+
+  it('leaves an edit made meanwhile unsaved', async () => {
+    newArrangement()
+    const { api } = fakeApi({})
+    const write = deferred<SaveResult>()
+    const saving = createFileActions({ ...api, saveFile: () => write.promise }).save(false)
+    await new Promise((r) => setTimeout(r, 0))
+    performEdit(setMetadata, { title: 'Edited during the save' })
+    write.resolve({ ok: true, path: '/s.cmps' })
+    expect(await saving).toBe(true)
+    expect(useDocumentStore.getState().path).toBe('/s.cmps')
+    expect(isDirty()).toBe(true)
+  })
+
+  it('a failed call doesn’t block the actions after it', async () => {
+    newArrangement()
+    const { api } = fakeApi({ choice: 'discard' })
+    const actions = createFileActions({
+      ...api,
+      saveFile: () => Promise.reject(new Error('Rejected IPC request')),
+    })
+    await expect(actions.save(false)).rejects.toThrow('Rejected')
+    expect(await actions.confirmLeave()).toBe(true)
+  })
+
+  it('two files opened at once ask about unsaved work one at a time', async () => {
+    newArrangement()
+    const { api } = fakeApi({})
+    const prompts = [deferred<UnsavedChoice>(), deferred<UnsavedChoice>()]
+    let asked = 0
+    const actions = createFileActions({
+      ...api,
+      confirmUnsaved: () => prompts[asked++]?.promise ?? Promise.resolve('cancel'),
+    })
+    const both = [actions.openPath('/1.cmps'), actions.openPath('/2.cmps')]
+    await new Promise((r) => setTimeout(r, 0))
+    expect(asked).toBe(1)
+    prompts[0]?.resolve('cancel')
+    await both[0]
+    await new Promise((r) => setTimeout(r, 0))
+    expect(asked).toBe(2)
+    prompts[1]?.resolve('cancel')
+    await Promise.all(both)
+  })
+})

@@ -4,7 +4,12 @@
 import { APP_NAME } from '@shared/constants'
 import type { OpenedFile, OpenResult, PreloadApi } from '@shared/ipc'
 import { loadProject, serializeProject } from '../../model/persistence'
-import { isDirty, startArrangement, useDocumentStore } from '../../state/document-store'
+import {
+  currentEntry,
+  isDirty,
+  startArrangement,
+  useDocumentStore,
+} from '../../state/document-store'
 import { useProjectStore } from '../../state/project-store'
 import { useUiStore } from '../../state/ui-store'
 import { IO_OPEN_MESSAGE, SAVE_FAILED_MESSAGE, loadErrorMessage } from './load-messages'
@@ -36,25 +41,38 @@ export const createFileActions = (
   api: FileApi,
   commitTyping: () => void = () => {},
 ): FileActions => {
-  const save = async (saveAs: boolean): Promise<boolean> => {
+  // One action at a time: a file double-clicked while a Save dialog is up must wait, or
+  // the save would finish on the wrong arrangement. The functions named …Now run inside
+  // the queue and never enter it again.
+  let last: Promise<unknown> = Promise.resolve()
+  const queued = <T>(action: () => Promise<T>): Promise<T> => {
+    const run = last.then(action)
+    last = run.catch(() => undefined)
+    return run
+  }
+
+  const saveNow = async (saveAs: boolean): Promise<boolean> => {
     commitTyping()
     const { project } = useProjectStore.getState()
     if (!project) return false
+    // An edit made while the file is being written is not in it, so it stays unsaved.
+    const entry = currentEntry()
     const result = await api.saveFile({ text: serializeProject(project), saveAs })
     if (result.ok) {
-      useDocumentStore.getState().markSaved(result.path)
+      useDocumentStore.getState().markSaved(result.path, entry)
       return true
     }
     if (result.reason === 'io') await api.showError(SAVE_FAILED_MESSAGE, result.message)
     return false
   }
 
-  const confirmLeave = async (): Promise<boolean> => {
+  const confirmLeaveNow = async (): Promise<boolean> => {
     commitTyping()
     if (!isDirty()) return true
     const title = useProjectStore.getState().project?.title ?? ''
     const choice = await api.confirmUnsaved(title)
-    if (choice === 'save') return save(false)
+    // Asks again if something was edited while it saved.
+    if (choice === 'save') return (await saveNow(false)) && confirmLeaveNow()
     return choice === 'discard'
   }
 
@@ -79,22 +97,25 @@ export const createFileActions = (
   }
 
   return {
-    confirmLeave,
-    save,
-    openText,
-    openFromDialog: async () => {
-      if (!(await confirmLeave())) return
-      await openResult(await api.openFileDialog())
-    },
-    openPath: async (path) => {
-      if (!(await confirmLeave())) return
-      await openResult(await api.readFile(path))
-    },
-    close: async () => {
-      if (!(await confirmLeave())) return
-      useProjectStore.getState().closeProject()
-      useDocumentStore.getState().reset()
-      useUiStore.getState().setScreen('start')
-    },
+    confirmLeave: () => queued(confirmLeaveNow),
+    save: (saveAs) => queued(() => saveNow(saveAs)),
+    openText: (file) => queued(() => openText(file)),
+    openFromDialog: () =>
+      queued(async () => {
+        if (!(await confirmLeaveNow())) return
+        await openResult(await api.openFileDialog())
+      }),
+    openPath: (path) =>
+      queued(async () => {
+        if (!(await confirmLeaveNow())) return
+        await openResult(await api.readFile(path))
+      }),
+    close: () =>
+      queued(async () => {
+        if (!(await confirmLeaveNow())) return
+        useProjectStore.getState().closeProject()
+        useDocumentStore.getState().reset()
+        useUiStore.getState().setScreen('start')
+      }),
   }
 }

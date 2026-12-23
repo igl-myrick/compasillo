@@ -308,3 +308,47 @@ test('an arrangement with hands and changes survives quitting', async () => {
     if (userData) rmSync(userData, { recursive: true, force: true })
   }
 })
+
+test('closing the window while typing a title asks about it', async () => {
+  const { app, userData } = await launchApp({ args: [basicProject] })
+  try {
+    const page = await app.firstWindow()
+    await expect(page.getByRole('heading', { name: 'Fixture' })).toBeVisible()
+    await page.getByRole('button', { name: 'Project', exact: true }).click()
+    const title = page.getByRole('complementary').getByRole('textbox', { name: 'Title' })
+    await title.fill('Typed')
+    await answerMessageBoxes(app, CANCEL)
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.close()
+    })
+    await expect.poll(() => messageBoxes(app)).toEqual(['Save changes to “Typed”?'])
+    await expect(page.getByRole('heading', { name: 'Typed' })).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+// Linux dialogs replace a file without asking unless told to ask.
+test('the Save dialog asks before replacing a file', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await createArrangement(page, 'Replace')
+    await app.evaluate(({ dialog }) => {
+      const reply = (...args: unknown[]): Promise<Electron.SaveDialogReturnValue> => {
+        const options = (args.length > 1 ? args[1] : args[0]) as Electron.SaveDialogOptions
+        ;(globalThis as { __saveProperties?: unknown }).__saveProperties = options.properties
+        return Promise.resolve({ canceled: true, filePath: '' })
+      }
+      dialog.showSaveDialog = reply
+    })
+    await pressAccelerator(app, 'S')
+    await expect
+      .poll(() =>
+        app.evaluate(() => (globalThis as { __saveProperties?: unknown }).__saveProperties),
+      )
+      .toEqual(['showOverwriteConfirmation'])
+  } finally {
+    await closeApp(app, userData)
+  }
+})

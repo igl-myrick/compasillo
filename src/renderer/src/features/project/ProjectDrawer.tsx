@@ -4,6 +4,7 @@ import { Drawer } from '../../components/Drawer'
 import { TextField } from '../../components/TextField'
 import { setLayout, setMetadata } from '../../model/commands/project'
 import type { Layout } from '../../model/types'
+import { useReportTyping } from '../../state/document-store'
 import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
@@ -111,6 +112,7 @@ function MetadataField({
   // A press on the canvas can close the drawer before the field loses focus, so the
   // text is committed on the press itself.
   const typing = draft !== null
+  useReportTyping(typing)
   useEffect(() => {
     if (!typing) return
     const onPointerDown = (e: PointerEvent): void => {

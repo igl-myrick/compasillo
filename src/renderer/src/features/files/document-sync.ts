@@ -7,7 +7,9 @@ import { useProjectStore } from '../../state/project-store'
 const current = (): DocumentInfo => {
   const { project } = useProjectStore.getState()
   if (!project) return null
-  return { path: useDocumentStore.getState().path, title: project.title, dirty: isDirty() }
+  const { path, typing } = useDocumentStore.getState()
+  // Main lets a clean window close unasked, so text still being typed counts as unsaved.
+  return { path, title: project.title, dirty: isDirty() || typing }
 }
 
 export const startDocumentSync = (): (() => void) => {

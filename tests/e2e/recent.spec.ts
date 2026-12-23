@@ -131,3 +131,42 @@ test('a missing file is dimmed with Remove, and Remove lasts after a relaunch', 
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('each recent file keeps its own title', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recent-e2e-'))
+  const first = join(folder, 'AAA.cmps')
+  const second = join(folder, 'BBB.cmps')
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    const dot = page.getByTestId('unsaved-dot')
+    for (const [title, path] of [
+      ['AAA', first],
+      ['BBB', second],
+    ] as const) {
+      await createArrangement(page, title)
+      await answerSaveDialog(app, path)
+      await pressAccelerator(app, 'S')
+      await expect(dot).toBeHidden()
+      await page.getByRole('button', { name: 'Start' }).click()
+    }
+    await answerOpenDialog(app, first)
+    await page.getByRole('button', { name: 'Open…' }).click()
+    await expect(page.getByRole('heading', { name: 'AAA' })).toBeVisible()
+    // Straight from one file to the other, then to a new arrangement.
+    await answerOpenDialog(app, second)
+    await pressAccelerator(app, 'O')
+    await expect(page.getByRole('heading', { name: 'BBB' })).toBeVisible()
+    await expect.poll(async () => (await openRecentLabels(app)).labels).toEqual(['BBB', 'AAA'])
+    await pressAccelerator(app, 'N')
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('CCC')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    await expect(page.getByRole('heading', { name: 'CCC' })).toBeVisible()
+    await page.waitForTimeout(300)
+    expect((await openRecentLabels(app)).labels).toEqual(['BBB', 'AAA'])
+  } finally {
+    await closeApp(app, userData)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

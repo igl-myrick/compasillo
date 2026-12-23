@@ -37,6 +37,31 @@ describe('document store', () => {
     expect(doc().path).toBe('/a.cmps')
   })
 
+  // Main remembers path and title together, so a mixed pair would rename the old file
+  // in the recent list.
+  it.each([undefined, { path: '/new.cmps', needsSave: false }])(
+    'never pairs the old path with the new title (opened: %j)',
+    (opened) => {
+      startArrangement(createProject({ title: 'Old' }, sequentialIds('o')), {
+        path: '/old.cmps',
+        needsSave: false,
+      })
+      const seen: string[] = []
+      const record = (): void => {
+        const title = useProjectStore.getState().project?.title ?? ''
+        seen.push(`${doc().path ?? '-'} ${title}`)
+      }
+      const stop = [useProjectStore.subscribe(record), useDocumentStore.subscribe(record)]
+      startArrangement(createProject({ title: 'New' }, sequentialIds('n')), opened)
+      stop.forEach((off) => {
+        off()
+      })
+      expect(seen).not.toContain('/old.cmps New')
+      expect(seen).not.toContain('/new.cmps Old')
+      expect(seen.at(-1)).toBe(`${opened?.path ?? '-'} New`)
+    },
+  )
+
   it('opens the editor on the new arrangement', () => {
     const p = fresh()
     startArrangement(p)

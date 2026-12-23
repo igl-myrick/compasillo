@@ -7,6 +7,7 @@ import { changeVelocityBy, setVelocity } from '../../model/commands/notes'
 import { describeSelectionLength } from '../../render/durations'
 import { noteRect } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
+import { useReportTyping } from '../../state/document-store'
 import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
@@ -122,6 +123,8 @@ function SelectionStripBody(): React.JSX.Element | null {
     draftRef.current = next
     setDraft(next)
   }
+
+  useReportTyping(draft !== null)
 
   const chosen = new Set(selection)
   const notes = (project?.tracks.flatMap((t) => t.notes) ?? []).filter((n) => chosen.has(n.id))

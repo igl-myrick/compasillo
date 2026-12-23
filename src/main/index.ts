@@ -258,6 +258,8 @@ async function saveDocument(
     const options = {
       defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '')),
       filters: PROJECT_FILTERS,
+      // Linux replaces an existing file unasked without this; the others always ask.
+      properties: ['showOverwriteConfirmation' as const],
     }
     const window = BrowserWindow.fromWebContents(event.sender)
     const result = await (window
