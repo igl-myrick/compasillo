@@ -199,3 +199,112 @@ test('a file from a second instance asks about unsaved work first', async () => 
     await closeApp(app, userData)
   }
 })
+
+// Slice 5's "Done" line (ARCHITECTURE_SPEC §9).
+test('an arrangement with hands and changes survives quitting', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'files-e2e-'))
+  const saved = join(folder, 'Survivor.cmps')
+
+  const notePoint = async (page: Page, fx: number): Promise<{ x: number; y: number }> => {
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    return { x: box.x + x + w * fx, y: box.y + y + h * 0.7 }
+  }
+  /** Scrolls measure 4 well into view. */
+  const scrollOn = async (page: Page): Promise<void> => {
+    const p = await notePoint(page, 0.5)
+    await page.mouse.move(p.x, p.y)
+    await page.mouse.wheel(0, -200)
+    await expect
+      .poll(async () => Number(await page.getByTestId('editor-canvas').getAttribute('data-scroll')))
+      .toBeGreaterThan(0)
+  }
+  /** Clicks the add tab at `tick`, measure `measure`, and picks a kind of change. */
+  const addChange = async (
+    page: Page,
+    tick: number,
+    measure: number,
+    name: string,
+  ): Promise<void> => {
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    const zoom = Number(await host.getAttribute('data-zoom'))
+    const scroll = Number(await host.getAttribute('data-scroll'))
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, , h] = raw.split(',').map(Number) as [number, number, number, number]
+    await page.mouse.click(box.x + x + 7, box.y + y + h - (tick - scroll) * zoom)
+    await page
+      .getByRole('dialog', { name: `Measure ${String(measure)}` })
+      .getByRole('button', { name })
+      .click()
+  }
+
+  let userData: string | undefined
+  try {
+    const first = await launchApp()
+    userData = first.userData
+    try {
+      const page = await first.app.firstWindow()
+      const host = page.getByTestId('editor-canvas')
+      await createArrangement(page, 'Survivor')
+      const activeHand = page.getByRole('radiogroup', { name: 'Active hand' })
+      await activeHand.getByRole('radio', { name: 'Left hand' }).click()
+      const left = await notePoint(page, 0.4)
+      await page.mouse.dblclick(left.x, left.y)
+      await activeHand.getByRole('radio', { name: 'Right hand' }).click()
+      const right = await notePoint(page, 0.6)
+      await page.mouse.dblclick(right.x, right.y)
+      await expect(host).toHaveAttribute('data-note-count', '2')
+
+      await addChange(page, 1920, 2, '+ Tempo change')
+      await expect(page.getByRole('dialog', { name: 'Tempo · measure 2' })).toBeVisible()
+      await page.keyboard.type('90')
+      await page.keyboard.press('Enter')
+      await addChange(page, 3840, 3, '+ Meter change')
+      const meter = page.getByRole('dialog', { name: 'Meter · measure 3' })
+      await meter.getByRole('button', { name: '3/4' }).click()
+      await meter.getByRole('button', { name: 'Apply' }).click()
+      await scrollOn(page)
+      // Measure 3 is now 3/4, so measure 4 starts at 3840 + 1440.
+      await addChange(page, 5280, 4, '+ Key change')
+      const key = page.getByRole('dialog', { name: 'Key · measure 4' })
+      await key.getByRole('button', { name: 'D 2♯' }).click()
+      await key.getByRole('button', { name: 'Apply' }).click()
+      await expect(key).toBeHidden()
+
+      await answerSaveDialog(first.app, saved)
+      await pressAccelerator(first.app, 'S')
+      await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+    } finally {
+      await closeApp(first.app)
+    }
+
+    // Opened the way a double-click does: the file's path on the command line.
+    const second = await launchApp({ userData, args: [saved] })
+    try {
+      const page = await second.app.firstWindow()
+      const host = page.getByTestId('editor-canvas')
+      await expect(page.getByRole('heading', { name: 'Survivor' })).toBeVisible()
+      await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+      await expect(host).toHaveAttribute('data-note-count', '2')
+      const left = await notePoint(page, 0.4)
+      await page.mouse.click(left.x, left.y)
+      await expect(host).toHaveAttribute('data-selection-hand', 'left')
+      const right = await notePoint(page, 0.6)
+      await page.mouse.click(right.x, right.y)
+      await expect(host).toHaveAttribute('data-selection-hand', 'right')
+      await expect(host).toHaveAttribute('data-marker-labels', /♩=90 \| 3\/4/)
+      await scrollOn(page)
+      await expect(host).toHaveAttribute('data-marker-labels', /3\/4 \| D($| \|)/)
+    } finally {
+      await closeApp(second.app)
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+    if (userData) rmSync(userData, { recursive: true, force: true })
+  }
+})
