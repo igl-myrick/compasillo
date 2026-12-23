@@ -1,0 +1,21 @@
+/** Hand colors that read well on the dark background. None is the red that marks conflicts. */
+export const COLOR_PRESETS: readonly string[] = [
+  '#45d3c4',
+  '#f4a259',
+  '#7a849f',
+  '#5b8cff',
+  '#8f7bff',
+  '#d77bff',
+  '#ff6fb1',
+  '#ff8a7a',
+  '#ffd166',
+  '#c3e86b',
+  '#5ee08b',
+  '#4fc3f7',
+  '#a0c4ff',
+  '#ffadad',
+  '#e9c46a',
+  '#b8f2e6',
+  '#cdb4db',
+  '#f1f5ff',
+]

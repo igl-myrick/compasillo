@@ -95,3 +95,85 @@ test('the Project drawer changes the keyboard, and says why it can’t', async (
     await closeApp(app, userData)
   }
 })
+
+test('the Look drawer sets hand colors, one undo step each', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page, 'Colors')
+    await page.getByRole('button', { name: 'Look', exact: true }).click()
+    const drawer = page.getByRole('complementary', { name: 'Look' })
+    const left = drawer.getByRole('button', { name: 'Left hand color' })
+    const right = drawer.getByRole('button', { name: 'Right hand color' })
+    const LEFT = 'rgb(244, 162, 89)'
+    const RIGHT = 'rgb(69, 211, 196)'
+    await expect(left).toHaveCSS('background-color', LEFT)
+
+    // A preset.
+    await left.click()
+    const picker = page.getByRole('dialog', { name: 'Left hand color' })
+    await picker.getByRole('button', { name: '#5b8cff' }).click()
+    await expect(left).toHaveCSS('background-color', 'rgb(91, 140, 255)')
+    await pressAccelerator(app, 'Z')
+    await expect(left).toHaveCSS('background-color', LEFT)
+
+    // A drag on the square previews live and is one step when it ends.
+    const square = picker.getByRole('slider', { name: 'Saturation and brightness' })
+    const box = await square.boundingBox()
+    if (!box) throw new Error('No square')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 1, box.y + 20, { steps: 4 })
+    // Past the corner: clamped to white.
+    await page.mouse.move(box.x - 30, box.y - 30, { steps: 4 })
+    await expect(left).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await page.mouse.up()
+    await expect(left).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await pressAccelerator(app, 'Z')
+    await expect(left).toHaveCSS('background-color', LEFT)
+
+    // The hex field, then Default.
+    const hex = picker.getByRole('textbox', { name: 'Hex' })
+    await hex.fill('f00')
+    await hex.press('Enter')
+    await expect(left).toHaveCSS('background-color', 'rgb(255, 0, 0)')
+    await picker.getByRole('button', { name: 'Default' }).click()
+    await expect(left).toHaveCSS('background-color', LEFT)
+
+    // Arrow keys: a held key is one step, made when it's released.
+    await square.focus()
+    await page.keyboard.down('ArrowDown')
+    await page.keyboard.down('ArrowDown')
+    await page.keyboard.up('ArrowDown')
+    await expect(left).not.toHaveCSS('background-color', LEFT)
+    await pressAccelerator(app, 'Z')
+    await expect(left).toHaveCSS('background-color', LEFT)
+
+    // Esc closes the picker, then the drawer. A second click on the swatch closes it too.
+    await page.keyboard.press('Escape')
+    await expect(picker).toBeHidden()
+    await expect(drawer).toBeVisible()
+    await left.click()
+    await expect(picker).toBeVisible()
+    await left.click()
+    await expect(picker).toBeHidden()
+
+    // Reset is one undo step for both hands.
+    await left.click()
+    await picker.getByRole('button', { name: '#ffd166' }).click()
+    await right.click()
+    await page
+      .getByRole('dialog', { name: 'Right hand color' })
+      .getByRole('button', { name: '#ff6fb1' })
+      .click()
+    await drawer.getByRole('button', { name: 'Reset to defaults' }).click()
+    await expect(left).toHaveCSS('background-color', LEFT)
+    await expect(right).toHaveCSS('background-color', RIGHT)
+    await pressAccelerator(app, 'Z')
+    await expect(left).toHaveCSS('background-color', 'rgb(255, 209, 102)')
+    await expect(right).toHaveCSS('background-color', 'rgb(255, 111, 177)')
+    await expect(page.getByTestId('unsaved-dot')).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+  }
+})

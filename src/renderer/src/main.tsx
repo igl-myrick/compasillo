@@ -6,10 +6,8 @@ import { startKeyboard } from './app/keyboard'
 import { startMenuBridge } from './app/menu-bridge'
 import { fileActions } from './features/files/app-file-actions'
 import { startDocumentSync } from './features/files/document-sync'
-import { applyTheme } from './app/theme'
-import { buildTheme } from './render/tokens'
 import { applySettingsView, startSettingsSync } from './state/settings-store'
-import { useThemeStore } from './state/theme-store'
+import { startThemeSync } from './state/theme-sync'
 import { useUiStore } from './state/ui-store'
 import './app/global.css'
 
@@ -17,10 +15,8 @@ const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Missing #root element')
 const root = rootElement
 
-// Built once; the chrome and the canvas read the same object.
-const theme = buildTheme()
-applyTheme(document.documentElement.style, theme)
-useThemeStore.getState().setTheme(theme)
+// The chrome and the canvas read the same theme, which follows the project's hand colors.
+startThemeSync()
 
 async function start(): Promise<void> {
   // The platform comes from main, never from the user agent.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { setHandColor, setLayout, setMetadata, setShowcase } from './project'
+import { resetHandColors, setHandColor, setLayout, setMetadata, setShowcase } from './project'
 import { ctx, expectOk, expectRefused, note, projectWith } from './test-helpers'
 
 describe('setLayout', () => {
@@ -90,5 +90,27 @@ describe('setMetadata trimming', () => {
     const r = setMetadata(named, { title: 'Song ', composer: ' Bach' }, ctx())
     expect(r).toMatchObject({ ok: true, patches: [], inversePatches: [] })
     expect(r.ok && r.project).toBe(named)
+  })
+})
+
+describe('resetHandColors', () => {
+  it('drops every override in one step', () => {
+    const p = projectWith([])
+    const track = p.tracks[0]
+    if (track) track.handColors = { left: '#000000', right: '#ffffff' }
+    // expectOk also checks that undo restores both.
+    const out = expectOk(p, resetHandColors(p, { trackId: 't1' }, ctx()))
+    expect(out.tracks[0] && 'handColors' in out.tracks[0]).toBe(false)
+  })
+  it('makes no undo step when there is nothing to reset', () => {
+    expect(resetHandColors(projectWith([]), { trackId: 't1' }, ctx())).toMatchObject({
+      ok: true,
+      patches: [],
+    })
+  })
+  it('refuses an unknown track', () => {
+    expect(
+      expectRefused(projectWith([]), (p) => resetHandColors(p, { trackId: 'nope' }, ctx())),
+    ).toMatchObject({ reason: 'invalid' })
   })
 })

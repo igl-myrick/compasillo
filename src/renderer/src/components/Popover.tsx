@@ -14,6 +14,8 @@ type Props = {
   /** A title bar with a close button, as the marker editors have. */
   title?: string
   children: ReactNode
+  /** The button that toggles this popover: a press on it is left to its own click. */
+  trigger?: HTMLElement | null
   /** Focus the panel on open, so its keys reach it before the editor's. */
   autoFocus?: boolean
   className?: string
@@ -32,6 +34,7 @@ export function Popover({
   onClose,
   title,
   children,
+  trigger = null,
   autoFocus = false,
   className,
   onPointerEnter,
@@ -40,8 +43,10 @@ export function Popover({
   const ref = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
   const onCloseRef = useRef(onClose)
+  const triggerRef = useRef(trigger)
   useLayoutEffect(() => {
     onCloseRef.current = onClose
+    triggerRef.current = trigger
   })
 
   // Placed once its size is known, before paint, so it never shows in the wrong spot.
@@ -74,7 +79,9 @@ export function Popover({
       onCloseRef.current()
     }
     const onPointerDown = (e: PointerEvent): void => {
-      if (e.target instanceof Node && ref.current?.contains(e.target)) return
+      if (e.target instanceof Node) {
+        if (ref.current?.contains(e.target) || triggerRef.current?.contains(e.target)) return
+      }
       onCloseRef.current()
     }
     document.addEventListener('keydown', onKeyDown, { capture: true })

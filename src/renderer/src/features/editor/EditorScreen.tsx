@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useUiStore } from '../../state/ui-store'
+import { LookDrawer } from '../look/LookDrawer'
 import { KeyEditor } from '../markers/KeyEditor'
 import { MeterChangeDialog } from '../markers/MeterChangeDialog'
 import { TabPopup } from '../markers/TabPopup'
@@ -30,6 +31,7 @@ export function EditorScreen(): React.JSX.Element {
           <Banner />
           <SelectionStrip />
           {drawer === 'project' && <ProjectDrawer />}
+          {drawer === 'look' && <LookDrawer />}
           {drawer === 'shortcuts' && <ShortcutsDrawer />}
           {markerPopover?.kind === 'tab' && (
             <TabPopup key={markerPopover.measure} popover={markerPopover} />

@@ -44,10 +44,15 @@ const cases: Array<[string, string, boolean]> = [
 ]
 
 describe('import boundaries', () => {
-  it.each(cases)('%s: %s → error=%s', async (filePath, code, shouldError) => {
-    const [result] = await eslint.lintText(`${code}\n`, { filePath: resolve(repoRoot, filePath) })
-    expect(result?.messages.filter((m) => m.fatal)).toEqual([])
-    const hit = result?.messages.some((m) => m.ruleId === 'no-restricted-imports') ?? false
-    expect(hit).toBe(shouldError)
-  })
+  it.each(cases)(
+    '%s: %s → error=%s',
+    async (filePath, code, shouldError) => {
+      const [result] = await eslint.lintText(`${code}\n`, { filePath: resolve(repoRoot, filePath) })
+      expect(result?.messages.filter((m) => m.fatal)).toEqual([])
+      const hit = result?.messages.some((m) => m.ruleId === 'no-restricted-imports') ?? false
+      expect(hit).toBe(shouldError)
+      // The first case also starts ESLint, which takes over 5 s on a busy machine.
+    },
+    30_000,
+  )
 })
