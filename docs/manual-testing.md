@@ -42,6 +42,9 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Edit › Add Tempo / Meter / Key Change… opens the tab popup at the measure with the insertion point (click empty space first), or at the first measure on screen.
 - [ ] In the tempo editor, typing a number and pressing Enter applies it; ↑/↓ step by 1 and Shift+↑/↓ by 10, and the selected notes don't move.
 - [ ] + Meter change opens the meter dialog over the editor; Esc closes it and keeps the arrangement unchanged.
+- [ ] In the Look drawer, dragging in a color picker's square and hue strip with the trackpad follows the pointer, also past the edges, and recolors the notes live. One Undo takes the whole drag back.
+- [ ] Holding an arrow key in the color picker's square changes the color step by step, and one Undo takes it all back.
+- [ ] In the Project drawer, typing a new title and pressing Cmd+S without leaving the field saves the new title.
 
 ## Linux
 
@@ -75,6 +78,9 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] Edit › Add Tempo / Meter / Key Change… opens the tab popup at the measure with the insertion point (click empty space first), or at the first measure on screen.
 - [ ] In the tempo editor, typing a number and pressing Enter applies it; ↑/↓ step by 1 and Shift+↑/↓ by 10, and the selected notes don't move.
 - [ ] + Meter change opens the meter dialog over the editor; Esc closes it and keeps the arrangement unchanged.
+- [ ] In the Look drawer, dragging in a color picker's square and hue strip with the touchpad follows the pointer, also past the edges, and recolors the notes live. One Undo takes the whole drag back.
+- [ ] Holding an arrow key in the color picker's square changes the color step by step, and one Undo takes it all back.
+- [ ] In the Project drawer, typing a new title and pressing Ctrl+S without leaving the field saves the new title.
 
 ## Windows
 
