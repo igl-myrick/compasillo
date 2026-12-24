@@ -67,7 +67,7 @@
 .tempo:focus-visible {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(69, 211, 196, 0.25);
+  box-shadow: 0 0 0 2px var(--accent-focus);
 }
 
 .reason {

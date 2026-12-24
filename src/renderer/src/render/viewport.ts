@@ -1,6 +1,7 @@
 // Canvas layout, zoom and scroll. This module and the transform are the only places
 // that know which screen axis is time; everything else works in (tick, pitch).
 import { MAX_TICK } from '@shared/constants'
+import { inForce } from '../model/time/changes'
 import { measureLengthTicks, nextMeasureStartAtOrAfter } from '../model/time/meter'
 import type { MeterChange, Project } from '../model/types'
 import { isBlackKey, keyboardPitchAxis, uniformPitchAxis, type PitchAxis } from './pitch-axis'
@@ -73,8 +74,7 @@ export const timeExtentPx = (orientation: Orientation, layout: CanvasLayout): nu
   orientation === 'falling' ? layout.noteArea.height : layout.noteArea.width
 
 const meterAt = (meters: readonly MeterChange[], tick: number): MeterChange => {
-  let current = meters[0]
-  for (const m of meters) if (m.tick <= tick) current = m
+  const current = inForce(meters, tick)
   if (!current) throw new RangeError('A project always has a meter at tick 0')
   return current
 }

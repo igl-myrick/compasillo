@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_GRID, GRID_TICKS } from '../model/grid'
 import type { MeterChange } from '../model/types'
-import { gridCellStart, snapDurationTicks, snapStartTick } from './snapping'
+import { gridCellStart, snapStartTick } from './snapping'
 
 describe('gridCellStart', () => {
   it('floors to the cell in 4/4', () => {
@@ -90,15 +90,5 @@ describe('snapStartTick', () => {
     [-4, 0],
   ])('with snap off: %s → %s', (tick, expected) => {
     expect(snapStartTick(meters(4, 4), tick, 'none')).toBe(expected)
-  })
-})
-
-describe('snapDurationTicks', () => {
-  it.each([
-    [500, 'eighth', 480],
-    [100, 'eighth', 240],
-    [700, 'quarter-triplet', 640],
-  ] as const)('%i at %s → %i', (duration, grid, expected) => {
-    expect(snapDurationTicks(duration, grid)).toBe(expected)
   })
 })

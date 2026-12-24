@@ -1,7 +1,8 @@
 // Note-length keys: which new-note length a length command picks (UI_SPEC §6.3).
+import { GRID_IDS } from '@shared/constants'
 import type { CommandId } from '@shared/shortcuts'
 import { GRID_TICKS, type GridId } from '../../model/grid'
-import { GRID_ORDER, baseOf, isTriplet, withTriplet, type Base } from './grid-choice'
+import { baseOf, isTriplet, withTriplet, type Base } from './grid-choice'
 
 const BASE_FOR_COMMAND: Partial<Record<CommandId, Base>> = {
   'length.64th': '64th',
@@ -15,7 +16,7 @@ const BASE_FOR_COMMAND: Partial<Record<CommandId, Base>> = {
 
 /** The grid value a length equals, or null for a length such as a dotted quarter. */
 export const lengthGrid = (ticks: number): GridId | null =>
-  GRID_ORDER.find((grid) => GRID_TICKS[grid] === ticks) ?? null
+  GRID_IDS.find((grid) => GRID_TICKS[grid] === ticks) ?? null
 
 /**
  * A digit sets the base value and keeps triplet on if the length was a triplet; Triplet

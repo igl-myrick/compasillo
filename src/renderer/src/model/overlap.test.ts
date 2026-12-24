@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createProject } from './factory'
 import { sequentialIds } from './ids'
-import { findOverlaps, overlapsWith, repairOverlaps } from './overlap'
+import { overlapsWith, repairOverlaps } from './overlap'
 import type { Note, Project } from './types'
 
 const n = (id: string, pitch: number, startTick: number, durationTicks: number): Note => ({
@@ -20,25 +20,6 @@ const withNotes = (notes: Note[]): Project => {
   track.notes = notes
   return p
 }
-
-describe('findOverlaps', () => {
-  it('finds a same-pitch overlap', () => {
-    expect(findOverlaps([n('a', 60, 0, 480), n('b', 60, 240, 240)])).toEqual([
-      { earlierId: 'a', laterId: 'b' },
-    ])
-  })
-  it('allows touching notes', () => {
-    expect(findOverlaps([n('a', 60, 0, 480), n('b', 60, 480, 480)])).toEqual([])
-  })
-  it('ignores different pitches', () => {
-    expect(findOverlaps([n('a', 60, 0, 480), n('b', 62, 240, 480)])).toEqual([])
-  })
-  it('treats the shorter note as earlier on equal starts', () => {
-    expect(findOverlaps([n('a', 60, 0, 480), n('b', 60, 0, 240)])).toEqual([
-      { earlierId: 'b', laterId: 'a' },
-    ])
-  })
-})
 
 describe('repairOverlaps', () => {
   it('trims the earlier note', () => {
@@ -73,7 +54,7 @@ describe('repairOverlaps', () => {
       ]),
     )
     expect(project.tracks[0]?.notes.find((x) => x.id === 'long')?.durationTicks).toBe(480)
-    expect(findOverlaps(project.tracks[0]?.notes ?? [])).toEqual([])
+    expect(overlapsWith([], project.tracks[0]?.notes ?? []).candidateIndexes).toEqual([])
   })
   it('leaves the input untouched', () => {
     const input = withNotes([n('a', 60, 0, 480), n('b', 60, 240, 240)])

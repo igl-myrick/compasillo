@@ -30,22 +30,6 @@ const sortedByPitch = <T extends Span>(notes: readonly T[]): T[][] => {
   )
 }
 
-export const findOverlaps = (
-  notes: readonly Note[],
-): Array<{ earlierId: string; laterId: string }> => {
-  const pairs: Array<{ earlierId: string; laterId: string }> = []
-  for (const group of sortedByPitch(notes)) {
-    group.forEach((earlier, i) => {
-      for (let j = i + 1; j < group.length; j++) {
-        const later = group[j]
-        if (!later || later.startTick >= end(earlier)) break
-        pairs.push({ earlierId: earlier.id, laterId: later.id })
-      }
-    })
-  }
-  return pairs
-}
-
 /**
  * Which existing notes and which candidates collide. Candidates are checked against
  * each other too. Existing notes that share an ID with a candidate (moved notes) are

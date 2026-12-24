@@ -1,7 +1,7 @@
 // The app's settings file, kept by main in the user-data folder. It is not a project
 // file: nothing here travels with an arrangement.
 import { z } from 'zod'
-import { GRID_IDS } from './constants'
+import { GRID_IDS, MAX_PATH_LENGTH } from './constants'
 
 export const RECENT_LIMIT = 10
 
@@ -28,12 +28,11 @@ export const DEFAULT_SETTINGS: Settings = {
   handSideBars: false,
 }
 
-const MAX_PATH = 4096
 /** Recent titles are only shown in the list; a longer one is shortened when added. */
 export const MAX_RECENT_TITLE = 500
 
 const recentEntrySchema = z.object({
-  path: z.string().min(1).max(MAX_PATH),
+  path: z.string().min(1).max(MAX_PATH_LENGTH),
   title: z.string().max(MAX_RECENT_TITLE),
   openedAt: z.iso.datetime(),
 })
@@ -56,7 +55,12 @@ const settingsSchema = z.object({
         })
         .slice(0, RECENT_LIMIT),
     ),
-  soundfontPath: z.string().min(1).max(MAX_PATH).nullable().catch(DEFAULT_SETTINGS.soundfontPath),
+  soundfontPath: z
+    .string()
+    .min(1)
+    .max(MAX_PATH_LENGTH)
+    .nullable()
+    .catch(DEFAULT_SETTINGS.soundfontPath),
   grid: gridSchema.catch(DEFAULT_SETTINGS.grid),
   snap: z.boolean().catch(DEFAULT_SETTINGS.snap),
   auditionNotes: z.boolean().catch(DEFAULT_SETTINGS.auditionNotes),

@@ -1,6 +1,7 @@
 // Zod schemas for renderer → main payloads. Kept apart from ipc.ts so the sandboxed
 // preload, which imports ipc.ts, doesn't bundle Zod.
 import { z } from 'zod'
+import { MAX_PATH_LENGTH } from './constants'
 import { COMMAND_IDS, US_LABELS } from './shortcuts'
 
 const commandId = z.enum(COMMAND_IDS)
@@ -19,7 +20,6 @@ export const keyLabelsSchema = z
     Object.fromEntries(Object.entries(labels).filter(([code]) => code in US_LABELS)),
   )
 
-const MAX_PATH = 4096
 const MAX_MESSAGE = 2000
 /** Generous: a long arrangement is a few megabytes of JSON. */
 const MAX_PROJECT_TEXT = 64 * 1024 * 1024
@@ -35,9 +35,9 @@ const displayTitle = z
   .max(MAX_PROJECT_TEXT)
   .transform((t) => (t.length > MAX_DISPLAY_TITLE ? `${t.slice(0, MAX_DISPLAY_TITLE)}…` : t))
 
-export const readFileSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH) })
+export const readFileSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH_LENGTH) })
 
-export const removeRecentSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH) })
+export const removeRecentSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH_LENGTH) })
 
 export const saveFileSchema = z.strictObject({
   text: z.string().max(MAX_PROJECT_TEXT),
@@ -46,7 +46,7 @@ export const saveFileSchema = z.strictObject({
 
 export const documentInfoSchema = z
   .strictObject({
-    path: z.string().min(1).max(MAX_PATH).nullable(),
+    path: z.string().min(1).max(MAX_PATH_LENGTH).nullable(),
     title: displayTitle,
     dirty: z.boolean(),
   })

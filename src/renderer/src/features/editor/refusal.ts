@@ -2,16 +2,8 @@
 // (UI_SPEC §6.5), and holds the flash that keyboard edits use to show the same refusal.
 import type { CommandResult } from '../../model/commands/types'
 import { spellPitch } from '../../model/keys'
+import { inForce } from '../../model/time/changes'
 import type { Project } from '../../model/types'
-
-/** The last key change at or before a tick; the first one covers the start. */
-const keyAt = (project: Project, tick: number): Project['keyChanges'][number] | undefined => {
-  let found = project.keyChanges[0]
-  for (const change of project.keyChanges) {
-    if (change.tick <= tick && (!found || change.tick >= found.tick)) found = change
-  }
-  return found
-}
 
 /**
  * MIDI 60 is C4. A spelling can cross the octave boundary: B♯ is the pitch class 0 of
@@ -41,7 +33,7 @@ export const refusalMessage = (
   const hitIds = result.noteIds.filter((id) => !movedIds.includes(id))
   const hit = byId.get(hitIds[0] ?? result.noteIds[0] ?? '')
   if (!hit) return null
-  const key = keyAt(project, hit.startTick)
+  const key = inForce(project.keyChanges, hit.startTick)
   const name = key ? spellPitch(hit.pitch, key) : '?'
   return `Would overlap another ${name}${String(octaveOf(hit.pitch, name))}`
 }

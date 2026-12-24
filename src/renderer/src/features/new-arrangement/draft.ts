@@ -1,6 +1,6 @@
 // The new-arrangement dialog's state and rules (UI_SPEC §5.1). Whatever validateDraft
 // accepts, createProject builds without throwing.
-import { LIMITS } from '@shared/constants'
+import { LIMITS, DEFAULT_TITLE } from '@shared/constants'
 import type { NewProjectOptions } from '../../model/factory'
 import type { Key, Layout, Meter } from '../../model/types'
 import { displayTempo, tempoLimitsInUnit, toStoredBpm } from '../../render/music-text'
@@ -27,7 +27,7 @@ export const QUICK_METERS: readonly Meter[] = [
 ]
 
 export const initialDraft = (): NewArrangementDraft => ({
-  title: 'Untitled',
+  title: DEFAULT_TITLE,
   composer: '',
   arranger: '',
   layout: 88,

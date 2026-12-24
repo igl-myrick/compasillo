@@ -3,7 +3,7 @@ import { randomBytes } from 'crypto'
 import { constants } from 'fs'
 import { access, lstat, open, readFile, realpath, rename, rm, stat } from 'fs/promises'
 import { basename, dirname, join, resolve } from 'path'
-import { PROJECT_EXTENSION } from '@shared/constants'
+import { PROJECT_EXTENSION, DEFAULT_TITLE } from '@shared/constants'
 import type { OpenResult } from '@shared/ipc'
 
 /**
@@ -101,5 +101,5 @@ const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f]/g
 /** A file name for the Save dialog, from the arrangement's title. */
 export const defaultFileName = (title: string): string => {
   const name = title.replace(FORBIDDEN, '').replace(/^[\s.]+|[\s.]+$/g, '')
-  return `${name || 'Untitled'}.${PROJECT_EXTENSION}`
+  return `${name || DEFAULT_TITLE}.${PROJECT_EXTENSION}`
 }

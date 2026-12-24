@@ -24,8 +24,8 @@ describe('describeLength', () => {
     expect(describeLength(ticks, 3840 + 1)).toBe(words)
   })
 
-  it("a note exactly one measure long is '1 bar', even in a short measure", () => {
-    expect(describeLength(960, 960)).toBe('1 bar')
+  it("a note exactly one measure long is '1 measure', even in a short measure", () => {
+    expect(describeLength(960, 960)).toBe('1 measure')
   })
 
   it('sums at most two values, larger first, else approximates', () => {
@@ -34,10 +34,10 @@ describe('describeLength', () => {
   })
 
   it('counts whole measures, then describes the remainder', () => {
-    expect(describeLength(2160, M)).toBe('1 bar + eighth')
-    expect(describeLength(3840, M)).toBe('2 bars')
-    expect(describeLength(1920, M)).toBe('1 bar')
-    expect(describeLength(1920 + 720, M)).toBe('1 bar + dotted quarter')
+    expect(describeLength(2160, M)).toBe('1 measure + eighth')
+    expect(describeLength(3840, M)).toBe('2 measures')
+    expect(describeLength(1920, M)).toBe('1 measure')
+    expect(describeLength(1920 + 720, M)).toBe('1 measure + dotted quarter')
   })
 
   it('shows the nearest single value with ~ when nothing matches', () => {

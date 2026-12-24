@@ -113,7 +113,7 @@ describe('drawNotes', () => {
     const out = fills(draw(frameFor('falling', project, { hoverId: 'a' })))
     expect(out.map((f) => f.color)).toEqual([
       buildTheme().colors['hand.right'],
-      'rgba(255,255,255,0.14)',
+      buildTheme().colors['note.hover'],
     ])
   })
 
@@ -218,6 +218,26 @@ describe('drawNotes', () => {
       expect(out).toHaveLength(1)
       expect(out[0]?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
       expect(out[0]?.color).toBe(colors['hand.right'])
+    })
+
+    it('draws nothing for a refusal’s notes that are off screen', () => {
+      const project = withNotes([
+        note({ id: 'a', pitch: 60, startTick: 60000 }),
+        note({ id: 'b', pitch: 62, startTick: 50000 }),
+      ])
+      const far = { ...ghost, startTick: 50000 }
+      const refused = draw(
+        frameFor('falling', project, {
+          preview: { notes: [far], refused: true, hitIds: new Set(['b']) },
+        }),
+      )
+      expect(refused.filter((c) => c.op === 'roundRect')).toEqual([])
+      const flashing = draw(
+        frameFor('falling', project, {
+          flash: { ids: new Set(['a', 'b']), until: performance.now() + 5000 },
+        }),
+      )
+      expect(flashing.filter((c) => c.op === 'roundRect')).toEqual([])
     })
 
     it('outlines flashed notes in danger until the flash ends', () => {
@@ -452,7 +472,7 @@ describe('hand side bars and hover', () => {
     const a = project.tracks[0]?.notes[0]
     if (!a) throw new Error('note')
     const r = noteRect(frame.view, a)
-    const hover = fills(draw(frame)).find((f) => f.color === 'rgba(255,255,255,0.14)')
+    const hover = fills(draw(frame)).find((f) => f.color === buildTheme().colors['note.hover'])
     expect(hover?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
   })
 })

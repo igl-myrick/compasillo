@@ -8,8 +8,6 @@ import { noteRadius } from '../tokens'
 import { noteRect, type Rect, visiblePitchRange, visibleTickRange } from '../transform'
 
 const DASH = [4, 3]
-const HOVER_FILL = 'rgba(255,255,255,0.14)'
-const BOX_FILL = 'rgba(255,255,255,0.06)'
 const OUTLINE_WIDTH = 2
 /** Middle C is white in every layout, so its span is a white key's size. */
 const REFERENCE_WHITE_KEY = 60
@@ -24,18 +22,27 @@ const HAND_BAR_ALPHA = 0.85
 /** Smaller notes skip the bar: it would cover most of the note. */
 const HAND_BAR_MIN_NOTE = 10
 
-const visibleNotes = (frame: FrameInput): Note[] => {
+type Span = Pick<Note, 'pitch' | 'startTick' | 'durationTicks'>
+
+/** Whether a note is at least partly on screen. */
+const onScreen = (frame: FrameInput): ((note: Span) => boolean) => {
   const ticks = visibleTickRange(frame.view)
   const pitches = visiblePitchRange(frame.view)
+  return (note) =>
+    note.startTick + note.durationTicks > ticks.from &&
+    note.startTick < ticks.to &&
+    note.pitch >= pitches.low &&
+    note.pitch <= pitches.high
+}
+
+const visibleNotes = (frame: FrameInput): Note[] => {
+  const shown = onScreen(frame)
   // A dragged note is drawn at its preview position instead.
   const hidden = new Set(frame.overlay.preview?.notes.map((n) => n.id))
   const visible: Note[] = []
   for (const track of frame.project.tracks) {
     for (const note of track.notes) {
-      if (note.startTick + note.durationTicks <= ticks.from || note.startTick >= ticks.to) continue
-      if (note.pitch < pitches.low || note.pitch > pitches.high) continue
-      if (hidden.has(note.id)) continue
-      visible.push(note)
+      if (shown(note) && !hidden.has(note.id)) visible.push(note)
     }
   }
   // Black keys on top, matching hit-testing.
@@ -44,7 +51,11 @@ const visibleNotes = (frame: FrameInput): Note[] => {
 
 type DrawnNote = Pick<Note, 'id' | 'pitch' | 'startTick' | 'durationTicks' | 'hand'>
 
-const allNotes = (frame: FrameInput): Note[] => frame.project.tracks.flatMap((t) => t.notes)
+/** The project's notes on screen among `ids`, dragged ones included. */
+const shownAmong = (frame: FrameInput, ids: ReadonlySet<string>): Note[] => {
+  const shown = onScreen(frame)
+  return frame.project.tracks.flatMap((t) => t.notes.filter((n) => ids.has(n.id) && shown(n)))
+}
 
 const outline = (
   ctx: DrawContext,
@@ -126,7 +137,7 @@ const drawNote = (
     ctx.globalAlpha = 1
   }
   if (overlay.hoverId === note.id) {
-    ctx.fillStyle = HOVER_FILL
+    ctx.fillStyle = colors['note.hover']
     // The bar may have replaced the path; the brighten covers the whole note.
     ctx.beginPath()
     ctx.roundRect(r.x, r.y, r.width, r.height, radius)
@@ -142,10 +153,10 @@ const drawPreview = (
   radius: number,
 ): void => {
   const { colors } = frame.theme
-  const { low, high } = frame.view.pitch
+  const shown = onScreen(frame)
   for (const note of preview.notes) {
     // The key axis has no lane outside the keyboard; the message says why.
-    if (note.pitch < low || note.pitch > high) continue
+    if (!shown(note)) continue
     if (!preview.refused) {
       drawNote(ctx, frame, frame.overlay, note, radius)
       continue
@@ -160,19 +171,14 @@ const drawPreview = (
     conflictOutline(ctx, frame, r, radius)
   }
   if (!preview.refused) return
-  const ids = new Set(preview.notes.map((n) => n.id))
-  const notes = allNotes(frame)
-  for (const note of notes) {
-    if (preview.hitIds.has(note.id)) {
-      conflictOutline(ctx, frame, noteRect(frame.view, note), radius)
-    }
+  for (const note of shownAmong(frame, preview.hitIds)) {
+    conflictOutline(ctx, frame, noteRect(frame.view, note), radius)
   }
   // Where the dragged notes return to if let go now.
   ctx.strokeStyle = colors.danger
   ctx.lineWidth = 1
   ctx.setLineDash(DASH)
-  for (const note of notes) {
-    if (!ids.has(note.id)) continue
+  for (const note of shownAmong(frame, new Set(preview.notes.map((n) => n.id)))) {
     const r = noteRect(frame.view, note)
     ctx.beginPath()
     ctx.roundRect(r.x, r.y, r.width, r.height, radius)
@@ -188,17 +194,20 @@ const drawFlash = (
   radius: number,
 ): void => {
   if (performance.now() >= flash.until) return
-  for (const note of allNotes(frame)) {
-    if (flash.ids.has(note.id)) {
-      conflictOutline(ctx, frame, noteRect(frame.view, note), radius)
-    }
+  for (const note of shownAmong(frame, flash.ids)) {
+    conflictOutline(ctx, frame, noteRect(frame.view, note), radius)
   }
 }
 
-const drawBox = (ctx: DrawContext, box: NonNullable<EditorOverlay['box']>): void => {
-  ctx.fillStyle = BOX_FILL
+const drawBox = (
+  ctx: DrawContext,
+  frame: FrameInput,
+  box: NonNullable<EditorOverlay['box']>,
+): void => {
+  const { colors } = frame.theme
+  ctx.fillStyle = colors['select.box']
   ctx.fillRect(box.x, box.y, box.width, box.height)
-  ctx.strokeStyle = '#ffffff'
+  ctx.strokeStyle = colors['select.outline']
   ctx.lineWidth = 1
   ctx.setLineDash(DASH)
   ctx.strokeRect(box.x, box.y, box.width, box.height)
@@ -254,7 +263,7 @@ export const drawNotes = (ctx: DrawContext, frame: FrameInput): void => {
   const { preview, flash } = frame.overlay
   if (preview) drawPreview(ctx, frame, preview, radius)
   if (flash) drawFlash(ctx, frame, flash, radius)
-  if (frame.overlay.box) drawBox(ctx, frame.overlay.box)
+  if (frame.overlay.box) drawBox(ctx, frame, frame.overlay.box)
   if (frame.overlay.insertion) drawInsertion(ctx, frame, frame.overlay.insertion, radius)
   if (frame.overlay.split) drawSplitLine(ctx, frame, frame.overlay.split.pitch)
 }

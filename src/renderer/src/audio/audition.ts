@@ -1,4 +1,5 @@
 import type { Note, Project, TempoChange } from '../model/types'
+import { inForce } from '../model/time/changes'
 import { tickToSeconds } from '../model/time/tempo'
 import type { AudioEngine } from './engine'
 
@@ -10,17 +11,13 @@ type AuditionNote = Pick<Note, 'pitch' | 'velocity' | 'durationTicks' | 'startTi
 
 /** Length at the tempo in force at the note's start (a long note is only a preview). */
 const lengthSeconds = (tempos: readonly TempoChange[], note: AuditionNote): number => {
-  let at: TempoChange | undefined
-  for (const t of tempos) if (t.tick <= note.startTick) at = t
-  const tempo = at ?? tempos[0]
+  const tempo = inForce(tempos, note.startTick)
   if (!tempo) return MAX_SECONDS
   return tickToSeconds([{ ...tempo, tick: 0 }], note.durationTicks)
 }
 
 export const createAuditioner = (
   engine: AudioEngine,
-  // Part of the injected clock/timer seam; the timer alone drives note-offs today.
-  _now: () => number,
   setTimer: (cb: () => void, ms: number) => unknown,
 ): { play(notes: readonly AuditionNote[], project: Project): void } => {
   let generation = 0

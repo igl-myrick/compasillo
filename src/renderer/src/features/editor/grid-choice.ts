@@ -36,23 +36,6 @@ const GLYPHS: Record<Base, GlyphName> = {
   '64th': 'sixteenth',
 }
 
-/** Coarse to fine: the order of the selector. */
-export const GRID_ORDER: readonly GridId[] = [
-  'whole',
-  'half',
-  'half-triplet',
-  'quarter',
-  'quarter-triplet',
-  'eighth',
-  'eighth-triplet',
-  '16th',
-  '16th-triplet',
-  '32nd',
-  '32nd-triplet',
-  '64th',
-  '64th-triplet',
-]
-
 export const baseOf = (grid: GridId): Base =>
   (grid.endsWith('-triplet') ? grid.slice(0, -'-triplet'.length) : grid) as Base
 

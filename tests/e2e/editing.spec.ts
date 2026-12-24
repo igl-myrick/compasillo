@@ -824,3 +824,24 @@ test('an arrow in the velocity field steps from the typed number', async () => {
     await closeApp(app, userData)
   }
 })
+
+test('the selection strip stays beside its note while the view scrolls and zooms', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host, center } = await openEditor(app, 'Strip follows')
+    await page.mouse.dblclick(center.x, center.y)
+    const strip = page.getByTestId('selection-strip')
+    const top = async (): Promise<number> => (await strip.boundingBox())?.y ?? NaN
+    const before = await top()
+    await page.mouse.wheel(0, -100)
+    await expect(host).not.toHaveAttribute('data-scroll', '0')
+    const moved = Number(await host.getAttribute('data-scroll')) * 0.1
+    await expect.poll(async () => Math.round((await top()) - before - moved)).toBe(0)
+    const scrolled = await top()
+    await pressAccelerator(app, '=')
+    await expect(host).not.toHaveAttribute('data-zoom', '0.1')
+    await expect.poll(top).not.toBe(scrolled)
+  } finally {
+    await closeApp(app, userData)
+  }
+})
