@@ -80,6 +80,12 @@ export const labelParts = (project: Project, tick: number): LabelPart[] =>
     .filter((g) => g.length > 0)
     .flatMap((g, i) => (i === 0 ? g : [{ text: ', ' }, ...g]))
 
+/** What a mid-measure tempo's notch says on hover (UI_SPEC §6.4). */
+export const notchParts = (project: Project, tick: number): LabelPart[] => [
+  ...changeParts(project, tick, 'tempo'),
+  { text: ', mid-measure' },
+]
+
 const NOTE_SYMBOLS: Record<NoteValue['glyph'], string> = {
   whole: '𝅝',
   half: '𝅗𝅥',

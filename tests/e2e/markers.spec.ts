@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { closeApp, pressAccelerator } from './app-helpers'
 import { launchApp } from './launch-app'
@@ -227,5 +230,34 @@ test('keys in the meter dialog and the key editor leave the selected notes alone
     await expect(host).toHaveAttribute('data-note-count', '0')
   } finally {
     await closeApp(app, userData)
+  }
+})
+
+test('hovering a mid-measure tempo change shows what it is', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'markers-e2e-'))
+  const file = join(folder, 'Mid.cmps')
+  const source = readFileSync(resolve(__dirname, '../fixtures/projects/basic-v1.cmps'), 'utf8')
+  const project = JSON.parse(source) as { tempoChanges: { tick: number; bpm: number }[] }
+  project.tempoChanges.splice(1, 0, { tick: 2400, bpm: 92 })
+  writeFileSync(file, JSON.stringify(project))
+  const { app, userData } = await launchApp({ args: [file] })
+  try {
+    const page = await app.firstWindow()
+    await expect(page.getByRole('heading', { name: 'Fixture' })).toBeVisible()
+    const hint = page.getByText('♩=92, mid-measure')
+    const p = await tabPoint(page, 2400)
+    await page.mouse.move(p.x + 60, p.y - 20)
+    await expect(hint).toBeHidden()
+    await page.mouse.move(p.x - 3, p.y)
+    await expect(hint).toBeAttached()
+    await page.mouse.move(p.x + 60, p.y - 20)
+    await expect(hint).not.toBeAttached()
+    // A click opens the editor, which says the same, so the hint goes.
+    await page.mouse.click(p.x - 3, p.y)
+    await expect(page.getByRole('dialog', { name: 'Tempo · measure 2, beat 2' })).toBeVisible()
+    await expect(hint).not.toBeAttached()
+  } finally {
+    await closeApp(app, userData)
+    rmSync(folder, { recursive: true, force: true })
   }
 })

@@ -86,7 +86,11 @@ export function ColorPicker({
       label={`${label} color`}
       title={label}
       trigger={trigger}
-      onClose={onClose}
+      onClose={() => {
+        // Closing moves the focus, which would otherwise commit an unfinished drag.
+        cancel()
+        onClose()
+      }}
     >
       <div className={styles.body} style={{ width: PICKER_WIDTH }}>
         <DragSurface

@@ -51,6 +51,14 @@ describe('serializeProject', () => {
   })
 })
 
+describe('loadProject: byte-order mark', () => {
+  it('opens a project that a text editor saved with one', () => {
+    const text = serializeProject(createProject({ title: 'Marked' }, sequentialIds('b')))
+    expect(loadProject(`\uFEFF${text}`)).toEqual(loadProject(text))
+    expect(loadProject(text).ok).toBe(true)
+  })
+})
+
 describe('loadProject: hostile input never throws', () => {
   it.each<[string, string, LoadErrorCode]>([
     ['empty file', '', 'not-json'],
