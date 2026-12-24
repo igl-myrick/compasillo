@@ -46,6 +46,11 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Holding an arrow key in the color picker's square changes the color step by step, and one Undo takes it all back.
 - [ ] In the Project drawer, typing a new title and pressing Cmd+S without leaving the field saves the new title.
 
+### Click and copy-drag (branch `fix/click-and-copy-drag`)
+- [ ] Cmd-click adds and removes notes, Shift-click selects a box of notes, and Cmd+Shift-click adds one.
+- [ ] Cmd+drag on a note copies it, with the copy cursor, and Option held as well flips snapping. Letting go of Cmd before the mouse button still copies.
+- [ ] Ctrl-click, macOS's right-click, doesn't toggle or copy notes.
+
 ## Linux
 
 Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (GNOME, KDE, …), and note which.
@@ -82,6 +87,9 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] In the Look drawer, dragging in a color picker's square and hue strip with the touchpad follows the pointer, also past the edges, and recolors the notes live. One Undo takes the whole drag back.
 - [ ] Holding an arrow key in the color picker's square changes the color step by step, and one Undo takes it all back.
 - [ ] In the Project drawer, typing a new title and pressing Ctrl+S without leaving the field saves the new title.
+
+### Click and copy-drag (branch `fix/click-and-copy-drag`)
+- [ ] Ctrl+drag on a note copies it, with the copy cursor. Ctrl+Alt+drag flips snapping for the copy; note whether your desktop takes that drag.
 
 ## Windows
 

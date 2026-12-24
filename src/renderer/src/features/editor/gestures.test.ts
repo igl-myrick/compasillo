@@ -59,6 +59,7 @@ const ptr = (x: number, y: number, extra: Partial<PointerInput> = {}): PointerIn
   x,
   y,
   shift: false,
+  mod: false,
   alt: false,
   button: 0,
   time: 0,
@@ -149,12 +150,12 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
     expect(DRAG_THRESHOLD_PX).toBe(4)
   })
 
-  it('marks a shift box-select additive', () => {
+  it.each(['shift', 'mod'] as const)('marks a box-select with %s additive', (key) => {
     const { env, at } = setup(orientation, [])
     const c = createGestureController()
     const a = at(2000, 40)
     const b = at(100, 61)
-    c.down(ptr(a.x, a.y, { shift: true }), env)
+    c.down(ptr(a.x, a.y, { [key]: true }), env)
     expect(c.move(ptr(b.x, b.y), env)).toMatchObject({ kind: 'box', additive: true })
   })
 
@@ -209,23 +210,6 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
     expect(c.up(ptr(pt.x + 3, pt.y), env)).toEqual({ kind: 'insertion', tick: 240, pitch: 62 })
   })
 
-  it('toggles with shift: adds and auditions, removes silently', () => {
-    const { env, at } = setup(orientation, [note('a', 60, 0), note('b', 62, 0)], ['a'])
-    const c = createGestureController()
-    const b = at(0, 62, 480)
-    expect(c.down(ptr(b.x, b.y, { shift: true }), env)).toEqual({
-      kind: 'select',
-      ids: ['a', 'b'],
-      audition: ['b'],
-    })
-    const a = at(0, 60, 480)
-    expect(c.down(ptr(a.x, a.y, { shift: true }), env)).toEqual({
-      kind: 'select',
-      ids: [],
-      audition: [],
-    })
-  })
-
   it('only the primary button starts gestures', () => {
     const { env, at } = setup(orientation, [note('a', 60, 0)])
     const pt = at(0, 60, 480)
@@ -238,6 +222,193 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
     const { env, at } = setup(orientation, [note('a', 60, 0)])
     const pt = at(0, 60, 480)
     expect(createGestureController().hover(ptr(pt.x, pt.y), env)).toEqual({ kind: 'note', id: 'a' })
+  })
+
+  describe('Ctrl-click and Shift-click', () => {
+    // a and c are the corners; b is inside their box, d is past it and e is off its pitches.
+    const notes = [
+      note('a', 50, 0),
+      note('b', 52, 960),
+      note('c', 54, 1920),
+      note('d', 52, 2400),
+      note('e', 60, 960),
+    ]
+    const start: Record<string, [number, number]> = {
+      a: [0, 50],
+      b: [960, 52],
+      c: [1920, 54],
+      d: [2400, 52],
+      e: [960, 60],
+    }
+    /** Clicks notes by ID, keeping the selection the way the app does. */
+    const clicker = (selection: string[] = [], all = notes) => {
+      const { env, at } = setup(orientation, all, selection)
+      const c = createGestureController()
+      let current: readonly string[] = selection
+      let heard: readonly string[] = []
+      const click = (id: string, keys: Partial<PointerInput> = {}): readonly string[] => {
+        const [tick, pitch] = start[id] ?? [0, 50]
+        const pt = at(tick, pitch, 480)
+        heard = []
+        for (const step of ['down', 'up'] as const) {
+          const intent = c[step](ptr(pt.x, pt.y, keys), { ...env, selection: current })
+          if (intent.kind === 'select') {
+            current = intent.ids
+            heard = [...heard, ...intent.audition]
+          }
+        }
+        return [...current].sort()
+      }
+      const select = (ids: string[]): void => {
+        current = ids
+      }
+      return { env, at, c, click, select, heard: () => heard }
+    }
+    const shift = { shift: true }
+    const mod = { mod: true }
+
+    it('Ctrl-click adds a note and plays it, then removes it silently', () => {
+      const t = clicker()
+      t.click('a')
+      expect(t.click('c', mod)).toEqual(['a', 'c'])
+      expect(t.heard()).toEqual(['c'])
+      expect(t.click('a', mod)).toEqual(['c'])
+      expect(t.heard()).toEqual([])
+    })
+
+    it('Ctrl-click waits for the release, since the press may start a copy', () => {
+      const { env, at, c } = clicker(['a'])
+      const pt = at(1920, 54, 480)
+      expect(c.down(ptr(pt.x, pt.y, mod), env)).toEqual({ kind: 'none' })
+      expect(c.up(ptr(pt.x, pt.y, mod), env)).toEqual({
+        kind: 'select',
+        ids: ['a', 'c'],
+        audition: ['c'],
+      })
+    })
+
+    it('Shift-click selects the box from the last note clicked, in either direction', () => {
+      const t = clicker()
+      t.click('a')
+      expect(t.click('c', shift)).toEqual(['a', 'b', 'c'])
+      expect(t.heard()).toEqual(['c'])
+      t.click('c')
+      expect(t.click('a', shift)).toEqual(['a', 'b', 'c'])
+    })
+
+    it('Shift-clicking again measures from the same note and replaces the selection', () => {
+      const t = clicker()
+      t.click('a')
+      t.click('d', shift)
+      expect(t.click('b', shift)).toEqual(['a', 'b'])
+      expect(t.click('e', shift)).toEqual(['a', 'b', 'e'])
+    })
+
+    it('leaves out a note that only meets the box edge', () => {
+      // The box starts at 960, where f ends.
+      const t = clicker([], [...notes, note('f', 53, 480)])
+      t.click('b')
+      expect(t.click('c', shift)).toEqual(['b', 'c'])
+    })
+
+    it('Ctrl-click moves the starting note', () => {
+      const t = clicker()
+      t.click('d')
+      t.click('a', mod)
+      expect(t.click('b', shift)).toEqual(['a', 'b'])
+    })
+
+    it('Ctrl+Shift-click adds the box to the selection', () => {
+      const t = clicker()
+      t.click('e')
+      t.click('a', mod)
+      expect(t.click('c', { ...shift, ...mod })).toEqual(['a', 'b', 'c', 'e'])
+    })
+
+    it('with no starting note, Shift-click just selects the note', () => {
+      expect(clicker().click('c', shift)).toEqual(['c'])
+      // The last note clicked no longer counts once it isn't selected.
+      const t = clicker()
+      t.click('a')
+      t.select(['d', 'e'])
+      expect(t.click('c', shift)).toEqual(['c'])
+    })
+
+    it('starts from the only selected note when none was clicked, such as one just placed', () => {
+      expect(clicker(['a']).click('c', shift)).toEqual(['a', 'b', 'c'])
+    })
+
+    it.each([shift, mod])('does nothing on empty space with %o', (keys) => {
+      const { env, at, c } = clicker(['a'])
+      const pt = at(3000, 45)
+      // A plain click here does set the insertion point.
+      c.down(ptr(pt.x, pt.y), env)
+      expect(c.up(ptr(pt.x, pt.y), env)).toMatchObject({ kind: 'insertion' })
+      expect(c.down(ptr(pt.x, pt.y, keys), env)).toEqual({ kind: 'none' })
+      expect(c.up(ptr(pt.x, pt.y, keys), env)).toEqual({ kind: 'none' })
+      // Two quick clicks are a double-click to the browser: still nothing.
+      expect(c.doubleClick(ptr(pt.x, pt.y, keys), env)).toEqual({ kind: 'none' })
+    })
+
+    it.each([shift, mod])('two quick clicks on a note with %o keep the selection', (keys) => {
+      const { env, at, c } = clicker(['a', 'c'])
+      const pt = at(0, 50, 480)
+      expect(c.doubleClick(ptr(pt.x, pt.y, keys), env)).toEqual({ kind: 'none' })
+    })
+  })
+
+  describe('Ctrl+drag to copy', () => {
+    const mod = { mod: true }
+
+    it('copies the whole selection from a selected note, snapped', () => {
+      const { env, at } = setup(
+        orientation,
+        [note('a', 60, 240, 240), note('b', 62, 0)],
+        ['a', 'b'],
+      )
+      const c = createGestureController()
+      const from = at(300, 60)
+      const to = at(300 + 456, 61)
+      expect(c.down(ptr(from.x, from.y, mod), env)).toEqual({ kind: 'none' })
+      const intent = {
+        kind: 'drag',
+        op: 'copy',
+        ids: ['a', 'b'],
+        deltaTick: 480,
+        deltaPitch: 1,
+      }
+      expect(c.move(ptr(to.x, to.y, mod), env)).toEqual({ ...intent, done: false })
+      // Letting go of Ctrl first doesn't turn the copy into a move.
+      expect(c.up(ptr(to.x, to.y), env)).toEqual({ ...intent, done: true })
+    })
+
+    it('copies only the grabbed note when it is not selected', () => {
+      const { env, at } = setup(orientation, [note('a', 60, 240, 240), note('b', 62, 0)], ['b'])
+      const c = createGestureController()
+      const from = at(300, 60)
+      const to = at(300 + 480, 60)
+      expect(c.down(ptr(from.x, from.y, mod), env)).toEqual({ kind: 'none' })
+      expect(c.move(ptr(to.x, to.y, mod), env)).toMatchObject({ op: 'copy', ids: ['a'] })
+    })
+
+    it('Alt flips snap for the copy', () => {
+      const { env, at } = setup(orientation, [note('a', 60, 240, 240)], ['a'])
+      const c = createGestureController()
+      const from = at(300, 60)
+      const to = at(300 + 456, 60)
+      c.down(ptr(from.x, from.y, { ...mod, alt: true }), env)
+      expect(c.move(ptr(to.x, to.y, mod), env)).toMatchObject({ op: 'copy', deltaTick: 456 })
+    })
+
+    it('copies from the end edge too, instead of resizing', () => {
+      const { env, at } = setup(orientation, [note('a', 60, 240, 240)], ['a'])
+      const c = createGestureController()
+      // Just inside the end: a resize without the key.
+      const from = at(470, 60)
+      const to = at(470 + 480, 60)
+      c.down(ptr(from.x, from.y, mod), env)
+      expect(c.move(ptr(to.x, to.y, mod), env)).toMatchObject({ op: 'copy', deltaTick: 480 })
+    })
   })
 
   describe('markers', () => {

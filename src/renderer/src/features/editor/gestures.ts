@@ -4,7 +4,7 @@
 // the intents and supplies the current view, project and selection on every call.
 import { GRID_TICKS, type GridId, type GridSetting } from '../../model/grid'
 import type { Project } from '../../model/types'
-import { endEdgeAt, noteAt, notesInRect } from '../../render/hit-test'
+import { endEdgeAt, noteAt, notesBetween, notesInRect } from '../../render/hit-test'
 import { markerAt, type MarkerLabel, type MarkerTarget } from '../../render/markers'
 import { gridCellStart, snapStartTick } from '../../render/snapping'
 import { musicAt, type Rect, type ViewParams } from '../../render/transform'
@@ -13,6 +13,8 @@ export type PointerInput = {
   x: number
   y: number
   shift: boolean
+  /** Ctrl, or Cmd on macOS. */
+  mod: boolean
   alt: boolean
   /** Only the primary button (0) starts gestures. */
   button: number
@@ -54,7 +56,8 @@ export type Intent =
   /** The caller previews with the command on every intent and commits on `done`. */
   | {
       kind: 'drag'
-      op: 'move'
+      /** Copy leaves the notes where they are and adds copies at the new place. */
+      op: 'move' | 'copy'
       ids: readonly string[]
       deltaTick: number
       deltaPitch: number
@@ -86,12 +89,12 @@ const NONE: Intent = { kind: 'none' }
 
 type State =
   | { mode: 'idle' }
-  | { mode: 'empty'; x: number; y: number; shift: boolean }
+  | { mode: 'empty'; x: number; y: number; additive: boolean }
   // Down on a note body or its end edge. An already-selected note keeps the whole
   // selection until we know it's a click; `ids` is what a drag would act on.
   | {
       mode: 'note'
-      op: 'move' | 'resize'
+      op: 'move' | 'copy' | 'resize'
       id: string
       ids: readonly string[]
       wasSelected: boolean
@@ -106,7 +109,7 @@ type State =
       /** Snap for this whole drag: Alt at down flips it. */
       snap: GridSetting
     }
-  | { mode: 'box'; x: number; y: number; shift: boolean }
+  | { mode: 'box'; x: number; y: number; additive: boolean }
 
 const IDLE: State = { mode: 'idle' }
 
@@ -116,7 +119,7 @@ const inNoteArea = (view: ViewParams, x: number, y: number): boolean =>
 const allNotes = (project: Project) => project.tracks.flatMap((t) => t.notes)
 
 const boxIntent = (
-  s: { x: number; y: number; shift: boolean },
+  s: { x: number; y: number; additive: boolean },
   p: PointerInput,
   env: GestureEnv,
   done: boolean,
@@ -126,7 +129,7 @@ const boxIntent = (
     kind: 'box',
     rect,
     ids: notesInRect(env.view, allNotes(env.project), rect),
-    additive: s.shift,
+    additive: s.additive,
     done,
   }
 }
@@ -165,11 +168,20 @@ const dragIntent = (
     target < 0 && target <= -step / 2
       ? Math.round(rawDelta)
       : snapStartTick(meters, target, s.snap) - s.grabbedStart
-  return { kind: 'drag', op: 'move', ids: s.ids, deltaTick, deltaPitch: s.lastDeltaPitch, done }
+  return { kind: 'drag', op: s.op, ids: s.ids, deltaTick, deltaPitch: s.lastDeltaPitch, done }
 }
 
 export const createGestureController = (): GestureController => {
   let state: State = IDLE
+  /** The last note clicked: where a Shift-click's box starts. */
+  let clickedId: string | null = null
+
+  // The last clicked note counts only while it's selected, so the start is always
+  // visible. Otherwise a lone selected note serves, such as one just placed.
+  const rangeStart = (env: GestureEnv): string | null => {
+    if (clickedId !== null && env.selection.includes(clickedId)) return clickedId
+    return env.selection.length === 1 ? (env.selection[0] ?? null) : null
+  }
 
   const noteUnder = (p: PointerInput, env: GestureEnv): string | null =>
     inNoteArea(env.view, p.x, p.y) ? noteAt(env.view, allNotes(env.project), p.x, p.y) : null
@@ -185,20 +197,29 @@ export const createGestureController = (): GestureController => {
       if (p.button !== 0 || !inNoteArea(env.view, p.x, p.y)) return NONE
       const marker = markerUnder(p, env)
       if (marker && marker.kind !== 'label') return { kind: 'marker', target: marker }
-      const edgeId = p.shift ? null : endEdgeAt(env.view, allNotes(env.project), p.x, p.y)
+      const edgeId = p.shift || p.mod ? null : endEdgeAt(env.view, allNotes(env.project), p.x, p.y)
       const id = edgeId ?? noteUnder(p, env)
       const selected = id !== null && env.selection.includes(id)
       if (id !== null) {
-        if (p.shift) {
-          const ids = selected ? env.selection.filter((s) => s !== id) : [...env.selection, id]
-          return { kind: 'select', ids, audition: selected ? [] : [id] }
-        }
-        const note = allNotes(env.project).find((n) => n.id === id)
+        const notes = allNotes(env.project)
+        const note = notes.find((n) => n.id === id)
         if (!note) return NONE
+        if (p.shift) {
+          const startId = rangeStart(env)
+          const start = notes.find((n) => n.id === startId) ?? note
+          clickedId = start.id
+          const range = notesBetween(notes, start, note)
+          return {
+            kind: 'select',
+            ids: p.mod ? [...new Set([...env.selection, ...range])] : range,
+            audition: selected ? [] : [id],
+          }
+        }
+        if (!p.mod) clickedId = id
         const at = musicAt(env.view, p.x, p.y)
         state = {
           mode: 'note',
-          op: edgeId !== null ? 'resize' : 'move',
+          op: p.mod ? 'copy' : edgeId !== null ? 'resize' : 'move',
           id,
           ids: selected ? env.selection : [id],
           wasSelected: selected,
@@ -212,19 +233,20 @@ export const createGestureController = (): GestureController => {
           lastDeltaPitch: 0,
           snap: p.alt ? (env.gridSetting === 'none' ? env.grid : 'none') : env.gridSetting,
         }
-        return selected ? NONE : { kind: 'select', ids: [id], audition: [id] }
+        // With Ctrl nothing changes yet: this may be the start of a copy.
+        return selected || p.mod ? NONE : { kind: 'select', ids: [id], audition: [id] }
       }
       if (marker) return { kind: 'marker', target: marker }
       // Off the keys there is nothing to point at, so no gesture starts.
       if (musicAt(env.view, p.x, p.y).pitch === null) return NONE
-      state = { mode: 'empty', x: p.x, y: p.y, shift: p.shift }
+      state = { mode: 'empty', x: p.x, y: p.y, additive: p.shift || p.mod }
       return NONE
     },
 
     move(p, env) {
       if (state.mode === 'empty') {
         if (Math.hypot(p.x - state.x, p.y - state.y) <= DRAG_THRESHOLD_PX) return NONE
-        state = { mode: 'box', x: state.x, y: state.y, shift: state.shift }
+        state = { mode: 'box', x: state.x, y: state.y, additive: state.additive }
       }
       if (state.mode === 'note') {
         if (!state.dragged) {
@@ -242,10 +264,18 @@ export const createGestureController = (): GestureController => {
       if (s.mode === 'note') {
         const dragged = s.dragged || Math.hypot(p.x - s.x, p.y - s.y) > DRAG_THRESHOLD_PX
         if (dragged) return dragIntent(s, p, env, true)
+        if (s.op === 'copy') {
+          clickedId = s.wasSelected ? null : s.id
+          return s.wasSelected
+            ? { kind: 'select', ids: env.selection.filter((id) => id !== s.id), audition: [] }
+            : { kind: 'select', ids: [...env.selection, s.id], audition: [s.id] }
+        }
         // A click on an unselected note already selected it at down.
         return s.wasSelected ? { kind: 'select', ids: [s.id], audition: [] } : NONE
       }
       if (s.mode === 'empty') {
+        // A missed Ctrl-click or Shift-click keeps the selection.
+        if (s.additive) return NONE
         // Insertion goes where the press landed, not where a few pixels of jitter ended.
         const { tick, pitch } = musicAt(env.view, s.x, s.y)
         if (pitch === null) return NONE
@@ -260,7 +290,8 @@ export const createGestureController = (): GestureController => {
 
     doubleClick(p, env) {
       state = IDLE
-      if (p.button !== 0) return NONE
+      // With a key held, two quick clicks are two clicks, already handled on their own.
+      if (p.button !== 0 || p.shift || p.mod) return NONE
       // The edge zone reaches past the note, so it is checked before the note-area test.
       if (endEdgeAt(env.view, allNotes(env.project), p.x, p.y) !== null) return NONE
       if (!inNoteArea(env.view, p.x, p.y)) return NONE

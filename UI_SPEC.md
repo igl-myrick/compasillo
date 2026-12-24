@@ -206,11 +206,16 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 |---|---|
 | Double-click empty | Place a note at the new-note length, in the active hand |
 | Alt + double-click empty (Option on macOS) | Place it in the other hand |
-| Click empty | Set the insertion point (snapped), clear the selection. It is forgotten when you select notes yourself (click, Shift-click, box, Select All, "Select them"), and only hidden while notes are selected by a paste or undo |
-| Drag on empty | Box select (Shift + drag adds) |
-| Click a note / Shift-click | Select / add to or remove from selection |
+| Click empty | Set the insertion point (snapped), clear the selection. It is forgotten when you select notes yourself (click, Ctrl-click, Shift-click, box, Select All, "Select them") or copy them by dragging, and only hidden while notes are selected by a paste or undo |
+| Ctrl-click or Shift-click empty | Nothing, so a missed click keeps the selection. Double-clicking with either key held does nothing extra |
+| Drag on empty | Box select (Ctrl + drag or Shift + drag adds) |
+| Click a note | Select only that note |
+| Ctrl-click a note (Cmd on macOS, here and below) | Add it to or remove it from the selection, when the button is released |
+| Shift-click a note | Select everything the box around the starting note and this one touches, by box select's rule. The starting note is the last one clicked, and it stays the same for further Shift-clicks. It counts only while it is selected; otherwise a lone selected note is the start, and with neither only the clicked note is selected |
+| Ctrl + Shift-click a note | Add that box to the selection |
 | Double-click a note | Select it |
 | Drag a note's body | Move the selection |
+| Ctrl + drag a note | Copy: the originals stay and the copies follow the pointer, with the copy cursor. A selected note copies the whole selection, an unselected one only itself. Copies keep hand, length and velocity and snap like a move. On release they become the selection, in one undo step. A copy that would overlap any same-pitch note, its original included, is refused as a whole and shown like other conflicts (§6.5). Dropped back where it started, it does nothing |
 | Drag a note's end edge | Resize. Only the end edge resizes: the top in falling view, the right edge in piano roll. The grab zone is in screen pixels and straddles the edge: about 6px past the end and 2px inside, the inside part never more than a quarter of the note's length, so even very short notes keep almost all of their length for moving. When another note on the same key starts exactly where this one ends, the seam gets a 3px strip on each side for resizing the earlier note; the rest of the later note moves it as usual. Nothing is drawn for the zone; the resize cursor is the only cue. A double-click inside the zone grabs the edge instead of placing a note |
 | Alt held while dragging | Flip snap for this drag only. **Linux:** some desktops use Alt-drag to move windows; flag both Alt gestures for manual Linux testing (E/R and the menu remain the fallback for hands) |
 
