@@ -635,3 +635,84 @@ test('a double-click on the edge between two keys adds the note on the key press
     await closeApp(app, userData)
   }
 })
+
+test('Ctrl-click toggles, Shift-click selects a box, Ctrl+drag copies', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Clicks')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [x, y, w, h] = raw.split(',').map(Number) as [number, number, number, number]
+    type Spot = { x: number; y: number }
+    const at = (fx: number, fy: number): Spot => ({
+      x: box.x + x + w * fx,
+      y: box.y + y + h * fy,
+    })
+    const click = async (p: Spot, ...keys: string[]): Promise<void> => {
+      for (const key of keys) await page.keyboard.down(key)
+      await page.mouse.click(p.x, p.y)
+      for (const key of keys) await page.keyboard.up(key)
+    }
+    const counts = async (notes: number, selected: number): Promise<void> => {
+      await expect(host).toHaveAttribute('data-note-count', String(notes))
+      await expect(host).toHaveAttribute('data-selection-count', String(selected))
+    }
+    /** Ctrl+drags, calling `during` before the release. */
+    const copyDrag = async (from: Spot, to: Spot, during: () => Promise<void>): Promise<void> => {
+      await page.keyboard.down('ControlOrMeta')
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2)
+      await page.mouse.move(to.x, to.y)
+      await during()
+      await page.mouse.up()
+      await page.keyboard.up('ControlOrMeta')
+    }
+
+    const [a, b, c] = [at(0.4, 0.75), at(0.45, 0.5), at(0.5, 0.25)]
+    for (const p of [a, b, c]) await page.mouse.dblclick(p.x, p.y)
+    await counts(3, 1)
+
+    await click(a)
+    await counts(3, 1)
+    await click(c, 'ControlOrMeta')
+    await counts(3, 2)
+    await click(a, 'ControlOrMeta')
+    await counts(3, 1)
+    // A missed click keeps the selection.
+    await click(at(0.7, 0.5), 'ControlOrMeta')
+    await counts(3, 1)
+
+    await click(a)
+    await click(c, 'Shift')
+    await counts(3, 3)
+    await click(b, 'Shift')
+    await counts(3, 2)
+
+    // Copies the two selected notes; the copies end up selected, in one undo step.
+    await copyDrag(a, at(0.6, 0.75), async () => {
+      await expect(host).toHaveCSS('cursor', 'copy')
+      await counts(3, 2)
+    })
+    await counts(5, 2)
+    await pressAccelerator(app, 'Z')
+    await counts(3, 2)
+
+    // A copy that lands on its own original is refused and says why.
+    const message = page.getByText(/Would overlap another/)
+    await copyDrag(c, { x: c.x, y: c.y - 24 }, async () => {
+      await expect(message).toBeVisible()
+      await expect(host).toHaveCSS('cursor', 'not-allowed')
+    })
+    await expect(message).toBeHidden()
+    await counts(3, 2)
+  } finally {
+    await closeApp(app, userData)
+  }
+})

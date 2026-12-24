@@ -137,6 +137,46 @@ export const addNotes: Command<{ trackId: string; notes: readonly NewNote[] }> =
   )
 }
 
+/** Adds copies of the notes, moved by the deltas. The originals count for overlaps. */
+export const copyNotesBy: Command<{
+  noteIds: readonly string[]
+  deltaTick: number
+  deltaPitch: number
+}> = (project, { noteIds, deltaTick, deltaPitch }, ctx) => {
+  const located = locateNotes(project, noteIds)
+  if ('missing' in located) return invalid(`Unknown note ${located.missing}`)
+
+  const byTrack = new Map<number, NewNote[]>()
+  for (const { trackIndex, note } of located.found) {
+    const { pitch, startTick, durationTicks, velocity, hand } = note
+    const copy: NewNote = {
+      pitch: pitch + deltaPitch,
+      startTick: startTick + deltaTick,
+      durationTicks,
+      velocity,
+      hand,
+    }
+    byTrack.set(trackIndex, [...(byTrack.get(trackIndex) ?? []), copy])
+  }
+  for (const [trackIndex, copies] of byTrack) {
+    const track = project.tracks[trackIndex]
+    const refused = track ? checkPlacement(project, track, copies) : null
+    if (refused) return refused
+  }
+
+  const created = [...byTrack].map(([trackIndex, copies]) => ({
+    trackIndex,
+    notes: copies.map((n) => ({ ...n, id: ctx.newId() })),
+  }))
+  return edit(
+    project,
+    (draft) => {
+      for (const { trackIndex, notes } of created) draft.tracks[trackIndex]?.notes.push(...notes)
+    },
+    created.flatMap((c) => c.notes.map((n) => n.id)),
+  )
+}
+
 export const deleteNotes: Command<{ noteIds: readonly string[] }> = (project, { noteIds }) => {
   const located = locateNotes(project, noteIds)
   if ('missing' in located) return invalid(`Unknown note ${located.missing}`)

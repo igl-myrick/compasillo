@@ -2,7 +2,7 @@
 // the draw loop, so scrolling and zooming never re-render React.
 import { useEffect, useRef } from 'react'
 import { DEFAULT_VELOCITY } from '@shared/constants'
-import { addNotes, moveNotes, resizeNotes } from '../../model/commands/notes'
+import { addNotes, copyNotesBy, moveNotes, resizeNotes } from '../../model/commands/notes'
 import type { CommandResult } from '../../model/commands/types'
 import type { Project } from '../../model/types'
 import { createCanvas2DRenderer } from '../../render/canvas2d/canvas2d-renderer'
@@ -60,11 +60,14 @@ type DragIntent = Extract<Intent, { kind: 'drag' }>
 
 /** Runs the drag's command: only a release commits, a move just previews. */
 const runDrag = (intent: DragIntent, commit: boolean): CommandResult => {
-  if (intent.op === 'move') {
+  if (intent.op !== 'resize') {
     const args = {
       noteIds: intent.ids,
       deltaTick: intent.deltaTick,
       deltaPitch: intent.deltaPitch,
+    }
+    if (intent.op === 'copy') {
+      return commit ? performEdit(copyNotesBy, args, 'created') : tryEdit(copyNotesBy, args)
     }
     return commit ? performEdit(moveNotes, args) : tryEdit(moveNotes, args)
   }
@@ -78,19 +81,22 @@ const dragPreview = (
   result: CommandResult,
 ): NonNullable<EditorOverlay['preview']> => {
   const ids = new Set(intent.ids)
+  const copying = intent.op === 'copy'
   const notes = project.tracks
     .flatMap((t) => t.notes)
     .filter((n) => ids.has(n.id))
     .map((n) => ({
-      id: n.id,
+      // A copy's own ID keeps the original on screen.
+      id: copying ? `copy:${n.id}` : n.id,
       hand: n.hand,
-      pitch: n.pitch + (intent.op === 'move' ? intent.deltaPitch : 0),
-      startTick: n.startTick + (intent.op === 'move' ? intent.deltaTick : 0),
+      pitch: n.pitch + (intent.op === 'resize' ? 0 : intent.deltaPitch),
+      startTick: n.startTick + (intent.op === 'resize' ? 0 : intent.deltaTick),
       durationTicks: n.durationTicks + (intent.op === 'resize' ? intent.deltaTick : 0),
     }))
   const hitIds = new Set(
     !result.ok && (result.reason === 'overlap' || result.reason === 'out-of-range')
-      ? result.noteIds.filter((id) => !ids.has(id))
+      ? // A copy can hit the notes it was made from.
+        result.noteIds.filter((id) => copying || !ids.has(id))
       : [],
   )
   return { notes, refused: !result.ok, hitIds }
@@ -129,6 +135,7 @@ export function EditorCanvas(): React.JSX.Element {
     let preview: EditorOverlay['preview'] = null
     // The cursor the pointer's hover picked; a refused preview overrides it.
     let hoverCursor = ''
+    let copying = false
     let flashTimer: number | undefined
     // Rebuilt only when the selection changes, so a frame allocates nothing.
     let selectionSet: { source: readonly string[]; set: ReadonlySet<string> } = {
@@ -209,6 +216,7 @@ export function EditorCanvas(): React.JSX.Element {
         x: e.clientX - rect.left - layout.noteArea.x,
         y: e.clientY - rect.top - layout.noteArea.y,
         shift: e.shiftKey,
+        mod: useUiStore.getState().platform === 'darwin' ? e.metaKey : e.ctrlKey,
         alt: e.altKey,
         button: e.button,
         time: e.timeStamp,
@@ -221,16 +229,17 @@ export function EditorCanvas(): React.JSX.Element {
     }
 
     const applyCursor = (): void => {
-      host.style.cursor = preview?.refused ? 'not-allowed' : hoverCursor
+      host.style.cursor = preview?.refused ? 'not-allowed' : copying ? 'copy' : hoverCursor
     }
     const cursorAt = (p: PointerInput, env: GestureEnv): string => {
       const { viewport } = env.view
       if (p.x < 0 || p.y < 0 || p.x >= viewport.width || p.y >= viewport.height) return ''
       const notes = env.project.tracks.flatMap((t) => t.notes)
-      // Shift on an edge grabs the note body instead, as on press.
+      // Shift or Ctrl on an edge grabs the note body instead, as on press.
       const target = controller.hover(p, env)
       if (target?.kind === 'marker') return 'pointer'
-      if (!p.shift && endEdgeAt(env.view, notes, p.x, p.y) !== null) return resizeCursor(env.view)
+      if (!p.shift && !p.mod && endEdgeAt(env.view, notes, p.x, p.y) !== null)
+        return resizeCursor(env.view)
       return target !== null ? 'move' : ''
     }
 
@@ -339,11 +348,15 @@ export function EditorCanvas(): React.JSX.Element {
       if (!project) return
       const unchanged =
         intent.deltaTick === 0 && (intent.op === 'resize' || intent.deltaPitch === 0)
+      copying = intent.op === 'copy' && !intent.done
+      applyCursor()
       if (intent.done) {
         clearPreview()
         // A refused release changes nothing and makes no undo step.
         if (unchanged) return
         const result = runDrag(intent, true)
+        // The copies are the current place now, like a note just placed.
+        if (result.ok && intent.op === 'copy') useSelectionStore.getState().setInsertion(null)
         // Only a resize that went through sets the new-note length (UI_SPEC §6.3).
         if (result.ok && intent.op === 'resize') {
           const grabbed = result.project.tracks
@@ -361,7 +374,7 @@ export function EditorCanvas(): React.JSX.Element {
       preview = dragPreview(intent, project, result)
       const area = useViewStore.getState().canvasLayout?.noteArea
       setMessage(
-        refusalMessage(project, result, intent.ids),
+        refusalMessage(project, result, intent.op === 'copy' ? [] : intent.ids),
         p.x + (area?.x ?? 0) + MESSAGE_OFFSET_PX,
         p.y + (area?.y ?? 0) + MESSAGE_OFFSET_PX,
       )
@@ -412,7 +425,7 @@ export function EditorCanvas(): React.JSX.Element {
         }
         case 'select':
           selection.pickNotes(intent.ids)
-          // Only a click or shift-click names notes to hear; box select never does.
+          // Only a click names notes to hear; box select never does.
           audition(intent.audition)
           return
         case 'insertion':
@@ -492,6 +505,8 @@ export function EditorCanvas(): React.JSX.Element {
       controller.cancel()
       box = null
       boxBase = null
+      copying = false
+      applyCursor()
       clearPreview()
       loop.invalidate()
     }

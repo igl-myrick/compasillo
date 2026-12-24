@@ -3,6 +3,7 @@ import { MAX_TICK } from '@shared/constants'
 import {
   addNotes,
   changeVelocityBy,
+  copyNotesBy,
   deleteNotes,
   moveNotes,
   resizeNotes,
@@ -16,6 +17,40 @@ const fresh = (pitch: number, startTick: number, durationTicks: number) => ({
   durationTicks,
   velocity: 80,
   hand: 'right' as const,
+})
+
+describe('copyNotesBy', () => {
+  it('adds moved copies that keep hand, length and velocity, and leaves the originals', () => {
+    const originals = [
+      { ...note('a', 60, 0, 480, 'left'), velocity: 33 },
+      note('b', 64, 240, 120, 'right'),
+    ]
+    const p = projectWith(originals)
+    const r = copyNotesBy(p, { noteIds: ['a', 'b'], deltaTick: 960, deltaPitch: 2 }, ctx())
+    expect(notesOf(expectOk(p, r))).toEqual([
+      ...originals,
+      { ...note('n1', 62, 960, 480, 'left'), velocity: 33 },
+      note('n2', 66, 1200, 120, 'right'),
+    ])
+    expect(r.ok && r.createdIds).toEqual(['n1', 'n2'])
+  })
+
+  it('refuses the whole copy when one would overlap its own original', () => {
+    const p = projectWith([note('a', 60, 0, 480), note('b', 64, 0, 120)])
+    const r = expectRefused(p, (q) =>
+      copyNotesBy(q, { noteIds: ['a', 'b'], deltaTick: 240, deltaPitch: 0 }, ctx()),
+    )
+    expect(r).toMatchObject({ reason: 'overlap', noteIds: ['a'] })
+  })
+
+  it('refuses copies off the keyboard, before the start, or of unknown notes', () => {
+    const p = projectWith([note('a', 108, 0, 480)])
+    const copy = (noteId: string, deltaTick: number, deltaPitch: number) =>
+      expectRefused(p, (q) => copyNotesBy(q, { noteIds: [noteId], deltaTick, deltaPitch }, ctx()))
+    expect(copy('a', 960, 1)).toMatchObject({ reason: 'out-of-range' })
+    expect(copy('a', -960, 0)).toMatchObject({ reason: 'invalid' })
+    expect(copy('nope', 960, 0)).toMatchObject({ reason: 'invalid' })
+  })
 })
 
 describe('addNotes / deleteNotes', () => {

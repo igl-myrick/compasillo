@@ -44,6 +44,26 @@ export const notesInRect = (view: ViewParams, notes: readonly Note[], rect: Rect
   return notes.filter((note) => intersects(noteRect(view, note), area)).map((n) => n.id)
 }
 
+/**
+ * Every note touched by the box around two notes: box select's rule. In ticks and
+ * pitches, not px, so a note that only meets the box's edge is never caught by rounding.
+ */
+export const notesBetween = (notes: readonly Note[], a: Note, b: Note): string[] => {
+  const from = Math.min(a.startTick, b.startTick)
+  const to = Math.max(a.startTick + a.durationTicks, b.startTick + b.durationTicks)
+  const low = Math.min(a.pitch, b.pitch)
+  const high = Math.max(a.pitch, b.pitch)
+  return notes
+    .filter(
+      (n) =>
+        n.startTick < to &&
+        n.startTick + n.durationTicks > from &&
+        n.pitch >= low &&
+        n.pitch <= high,
+    )
+    .map((n) => n.id)
+}
+
 /** Screen px past the end of a note that still grab its end edge. */
 const EDGE_OUTSIDE_PX = 6
 /** Screen px inside the end, never more than a quarter of the note's length. */
