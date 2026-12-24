@@ -114,3 +114,11 @@ CI covers Windows, but not an installed app.
 ## Done
 
 - Windows: Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D (slice 4), checked by the maintainer on 2026-12-04.
+
+## Review fixes (branch `fix/review-findings`)
+
+On macOS and Linux:
+
+- [ ] View → Full Screen (Ctrl+Cmd+F on macOS, F11 on Linux) enters and leaves full screen, on the start screen and in the Editor.
+- [ ] After clicking Falling, Roll, L or R with the mouse, the arrow keys move the selected notes.
+- [ ] With notes selected and Split… or the color picker open, Cmd+arrow (Ctrl+arrow on Linux) leaves the notes where they are.
