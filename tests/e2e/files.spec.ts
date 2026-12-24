@@ -352,3 +352,87 @@ test('the Save dialog asks before replacing a file', async () => {
     await closeApp(app, userData)
   }
 })
+
+test('a window whose page crashed can still be closed', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await createArrangement(page, 'Crash')
+    await placeNote(page, 0.5, 0.5)
+    await expect(page.getByTestId('unsaved-dot')).toBeVisible()
+    await app.evaluate(async ({ BrowserWindow }) => {
+      const contents = BrowserWindow.getAllWindows()[0]?.webContents
+      if (!contents) throw new Error('No window')
+      const gone = new Promise((done) => contents.once('render-process-gone', done))
+      contents.forcefullyCrashRenderer()
+      await gone
+    })
+    const closed = app.evaluate(async ({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0]
+      if (!window) throw new Error('No window')
+      window.close()
+      await new Promise((done) => setTimeout(done, 1000))
+      return BrowserWindow.getAllWindows().length === 0
+    })
+    // Off macOS the app exits with its window, which ends the call.
+    expect(await closed.catch(() => true)).toBe(true)
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('macOS: New and Open… work with no window open', async () => {
+  test.skip(process.platform !== 'darwin', 'only macOS runs without a window')
+  const { app, userData } = await launchApp()
+  const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+  const closeWindow = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.close()
+    })
+  try {
+    const page = await app.firstWindow()
+    await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
+    await closeWindow()
+    await expect.poll(windows).toBe(0)
+    const newWindow = app.waitForEvent('window')
+    await pressAccelerator(app, 'N')
+    await expect((await newWindow).getByRole('dialog', { name: 'New arrangement' })).toBeVisible()
+
+    await closeWindow()
+    await expect.poll(windows).toBe(0)
+    await answerOpenDialog(app, basicProject)
+    const openWindow = app.waitForEvent('window')
+    await pressAccelerator(app, 'O')
+    await expect((await openWindow).getByRole('heading', { name: 'Fixture' })).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('macOS: canceling the save while quitting drops the quit', async () => {
+  test.skip(process.platform !== 'darwin', 'elsewhere closing the window always quits')
+  const { app, userData } = await launchApp()
+  const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+  try {
+    const page = await app.firstWindow()
+    await createArrangement(page, 'Quitting')
+    await answerMessageBoxes(app, 0)
+    await app.evaluate(({ app: electronApp, dialog }) => {
+      dialog.showSaveDialog = () => Promise.resolve({ canceled: true, filePath: '' })
+      electronApp.quit()
+    })
+    await expect.poll(async () => (await messageBoxes(app)).length).toBe(1)
+    await expect(page.getByTestId('unsaved-dot')).toBeVisible()
+
+    // Closing the window later closes only the window: the app is still there to ask.
+    await answerMessageBoxes(app, DONT_SAVE)
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.close()
+    })
+    await expect.poll(windows).toBe(0)
+    await new Promise((done) => setTimeout(done, 500))
+    expect(await windows()).toBe(0)
+  } finally {
+    await closeApp(app, userData)
+  }
+})

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join, sep } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -41,6 +41,41 @@ describe('createSettingsStore', () => {
     expect(store.get()).toEqual(DEFAULT_SETTINGS)
     await store.update({ snap: false })
     expect(await onDisk()).toMatchObject({ snap: false, grid: 'eighth' })
+  })
+
+  it('reads a file saved with a byte-order mark', async () => {
+    await writeFile(file, `\uFEFF${JSON.stringify({ grid: 'half' })}`, 'utf8')
+    expect((await createSettingsStore(file, deps)).get().grid).toBe('half')
+  })
+
+  // A folder in its place stands in for a file another program has locked.
+  it('never overwrites a file it could not read, and catches up once it can', async () => {
+    await mkdir(file)
+    const store = await createSettingsStore(file, deps)
+    expect(store.get()).toEqual(DEFAULT_SETTINGS)
+    await expect(store.update({ snap: false })).rejects.toThrow()
+    // The choice still holds for this session.
+    expect(store.get().snap).toBe(false)
+
+    await rm(file, { recursive: true })
+    const kept = [{ path: '/old.cmps', title: 'Old', openedAt: '2026-01-01T00:00:00.000Z' }]
+    await writeFile(file, JSON.stringify({ grid: 'half', handSideBars: true, recent: kept }))
+    await store.addRecent('/new.cmps', 'New')
+    expect(await onDisk()).toMatchObject({
+      grid: 'half',
+      handSideBars: true,
+      snap: false,
+      recent: [{ path: '/new.cmps' }, { path: '/old.cmps' }],
+    })
+    expect(store.get().grid).toBe('half')
+  })
+
+  it('waits out a short lock at startup', async () => {
+    await mkdir(file)
+    const opening = createSettingsStore(file, deps)
+    await rm(file, { recursive: true })
+    await writeFile(file, JSON.stringify({ grid: 'half' }))
+    expect((await opening).get().grid).toBe('half')
   })
 
   it('an update is written to the file', async () => {

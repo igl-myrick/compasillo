@@ -39,8 +39,9 @@ import {
 import { createCloseGuard, type CloseGuard } from './close-guard'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
-import { TEXT_COMMANDS, buildMenuTemplate } from './menu'
+import { TEXT_COMMANDS, WINDOWLESS_COMMANDS, buildMenuTemplate } from './menu'
 import { projectPathsFromArgv } from './launch-paths'
+import { createQuitIntent } from './quit-intent'
 import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
@@ -93,7 +94,12 @@ const TEXT_ACTIONS: Partial<
 // else goes to the renderer as a command ID.
 function dispatchMenuCommand(id: CommandId): void {
   const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-  if (!window) return
+  if (!window || !launchPathsTaken) {
+    if (!WINDOWLESS_COMMANDS.includes(id)) return
+    waitingCommand = id
+    if (!window) createWindow()
+    return
+  }
   const textAction = TEXT_ACTIONS[id]
   if (textAction && TEXT_COMMANDS.has(id) && menuInputs.textFocus) {
     window.webContents[textAction]()
@@ -117,9 +123,8 @@ const PROJECT_FILTERS: FileFilter[] = [
 // The window's close guard. The app has one window; macOS may make a new one later.
 let closeGuard: CloseGuard | null = null
 
-// Set when the user asked to quit, so a close confirmed after the unsaved prompt
-// carries on quitting on macOS too, where closing the window alone doesn't quit.
-let quitting = false
+// A close confirmed after the unsaved prompt carries on quitting if that's how it began.
+const quitIntent = createQuitIntent()
 
 function windowTitle(info: DocumentInfo): string {
   return info ? `${info.title} — ${APP_NAME}` : APP_NAME
@@ -173,7 +178,8 @@ function createWindow(): void {
 
   // With unsaved changes the close waits while the renderer asks Save / Don't Save / Cancel.
   const guard = createCloseGuard({
-    isDirty: () => documentInfo?.dirty ?? false,
+    // A crashed page can't ask or save any more, so holding the close would only trap the user.
+    isDirty: () => !mainWindow.webContents.isCrashed() && (documentInfo?.dirty ?? false),
     ask: () => {
       mainWindow.webContents.send(IPC_CHANNELS.appCloseRequested)
     },
@@ -185,6 +191,12 @@ function createWindow(): void {
   mainWindow.on('closed', () => {
     if (closeGuard === guard) closeGuard = null
     documentInfo = null
+    // On macOS the menu bar outlives the window, and the page can't report for it now.
+    if (process.platform === 'darwin') {
+      menuInputs.state = { enabled: [...WINDOWLESS_COMMANDS], checked: [] }
+      menuInputs.textFocus = false
+      rebuildMenu()
+    }
   })
 
   mainWindow.on('ready-to-show', () => {
@@ -311,11 +323,15 @@ function registerFileHandlers(): void {
     const taken = launchPaths
     launchPaths = []
     launchPathsTaken = true
+    if (waitingCommand) event.sender.send(IPC_CHANNELS.menuCommand, waitingCommand)
+    waitingCommand = null
     return taken
   })
-  ipcMain.handle(IPC_CHANNELS.fileSave, (event, payload: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.fileSave, async (event, payload: unknown) => {
     const { text, saveAs } = checked(event, saveFileSchema, payload)
-    return saveDocument(event, text, saveAs)
+    const result = await saveDocument(event, text, saveAs)
+    quitIntent.saveFinished(result.ok)
+    return result
   })
   ipcMain.handle(
     IPC_CHANNELS.documentConfirmUnsaved,
@@ -331,7 +347,7 @@ function registerFileHandlers(): void {
       })
       const choice = UNSAVED_CHOICES[response] ?? 'cancel'
       closeGuard?.settled()
-      if (choice === 'cancel') quitting = false
+      quitIntent.answered(choice)
       return choice
     },
   )
@@ -353,7 +369,7 @@ function registerFileHandlers(): void {
     if (!fromOwnPage(event) || payload !== undefined) return
     closeGuard?.confirmed()
     for (const window of BrowserWindow.getAllWindows()) window.close()
-    if (quitting) app.quit()
+    if (quitIntent.active()) app.quit()
   })
 }
 
@@ -442,6 +458,8 @@ function recentChanged(store: SettingsStore): void {
 // while no window was open. The page takes them once, after its first render.
 let launchPaths: string[] = []
 let launchPathsTaken = false
+// A menu command chosen with no window open, for the new window's page once it's ready.
+let waitingCommand: CommandId | null = null
 
 /**
  * Opens a file from outside the page: Open Recent, a double-click, a second instance.
@@ -512,7 +530,7 @@ void app.whenReady().then(() => {
 })
 
 app.on('before-quit', () => {
-  quitting = true
+  quitIntent.requested()
 })
 
 // macOS convention: closing the last window doesn't quit the app.

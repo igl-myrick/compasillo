@@ -5,6 +5,7 @@ import type { Project } from '../model/types'
 import {
   labelRect,
   labelText,
+  notchParts,
   markerAt,
   planMarkers,
   tabOutline,
@@ -242,5 +243,19 @@ describe('markerAt', () => {
   it('finds nothing away from every marker', () => {
     const v = view('falling')
     expect(markerAt(v, project(), 200, 150, width)).toBeNull()
+  })
+})
+
+describe('notchParts', () => {
+  it('names the tempo in the unit of the meter it falls in', () => {
+    const p = project((q) => {
+      q.tempoChanges.push({ tick: 2400, bpm: 90 })
+    })
+    expect(labelText(notchParts(p, 2400))).toBe('♩=90, mid-measure')
+    const compound = project((q) => {
+      q.meterChanges[0] = { tick: 0, numerator: 6, denominator: 8 }
+      q.tempoChanges.push({ tick: 720, bpm: 90 })
+    })
+    expect(labelText(notchParts(compound, 720))).toBe('♩.=60, mid-measure')
   })
 })

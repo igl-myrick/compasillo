@@ -147,6 +147,17 @@ test('the Look drawer sets hand colors, one undo step each', async () => {
     await picker.getByRole('button', { name: 'Default' }).click()
     await expect(left).toHaveCSS('background-color', LEFT)
 
+    // Esc in the middle of a drag goes back to the color before it.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 5, box.y + 20, { steps: 4 })
+    await expect(left).not.toHaveCSS('background-color', LEFT)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    await expect(picker).toBeHidden()
+    await expect(left).toHaveCSS('background-color', LEFT)
+    await left.click()
+
     // Arrow keys: a held key is one step, made when it's released.
     await square.focus()
     await page.keyboard.down('ArrowDown')

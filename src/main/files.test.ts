@@ -1,4 +1,15 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'fs/promises'
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -60,6 +71,51 @@ describe('writeFileAtomic', () => {
     await expect(writeFileAtomic(target, 'new')).rejects.toThrow()
     expect(await readFile(join(target, 'inside.txt'), 'utf8')).toBe('old')
     expect(await tmpFiles()).toEqual([])
+  })
+
+  it('refuses a read-only file and names it, not a temporary file', async () => {
+    const path = join(dir, 'locked.cmps')
+    await writeFile(path, 'old', 'utf8')
+    await chmod(path, 0o444)
+    try {
+      const error: unknown = await writeFileAtomic(path, 'new').catch((e: unknown) => e)
+      if (!(error instanceof Error)) throw new Error('it was replaced')
+      expect(error.message).toContain('locked.cmps')
+      expect(error.message).not.toContain('.tmp')
+      expect(await readFile(path, 'utf8')).toBe('old')
+    } finally {
+      await chmod(path, 0o644)
+    }
+  })
+
+  it('a failure names the file being saved, not the temporary one', async () => {
+    const path = join(dir, 'nope', 'a.cmps')
+    const error: unknown = await writeFileAtomic(path, 'x').catch((e: unknown) => e)
+    if (!(error instanceof Error)) throw new Error('it was written')
+    expect(error.message).toContain(path)
+    expect(error.message).not.toContain('.tmp')
+  })
+
+  // Windows has no such permissions, and links there need special rights.
+  describe.skipIf(process.platform === 'win32')('on macOS and Linux', () => {
+    it.each([0o600, 0o664])('keeps the permissions %o', async (mode) => {
+      const path = join(dir, 'song.cmps')
+      await writeFile(path, 'old', 'utf8')
+      await chmod(path, mode)
+      await writeFileAtomic(path, 'new')
+      expect((await stat(path)).mode & 0o777).toBe(mode)
+    })
+
+    it('writes through a link and leaves the link in place', async () => {
+      const real = join(dir, 'real')
+      await mkdir(real)
+      await writeFile(join(real, 'song.cmps'), 'old', 'utf8')
+      const link = join(dir, 'link.cmps')
+      await symlink(join(real, 'song.cmps'), link)
+      await writeFileAtomic(link, 'new')
+      expect((await lstat(link)).isSymbolicLink()).toBe(true)
+      expect(await readFile(join(real, 'song.cmps'), 'utf8')).toBe('new')
+    })
   })
 
   it('a failed write to a missing folder rejects', async () => {

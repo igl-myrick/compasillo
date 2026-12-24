@@ -1,6 +1,7 @@
 // Reading and writing project files. Main only moves text; the renderer parses it.
 import { randomBytes } from 'crypto'
-import { readFile, rename, rm, writeFile } from 'fs/promises'
+import { constants } from 'fs'
+import { access, lstat, open, readFile, realpath, rename, rm, stat } from 'fs/promises'
 import { basename, dirname, join, resolve } from 'path'
 import { PROJECT_EXTENSION } from '@shared/constants'
 import type { OpenResult } from '@shared/ipc'
@@ -32,18 +33,65 @@ export const readProjectFile = async (path: string): Promise<OpenResult> => {
   }
 }
 
+const hasCode = (e: unknown, codes: readonly string[]): boolean =>
+  e instanceof Error && 'code' in e && typeof e.code === 'string' && codes.includes(e.code)
+
+/** The file a path stands for, through a link, and its permissions; null for a new file. */
+const existingFile = async (path: string): Promise<{ target: string; mode: number } | null> => {
+  try {
+    const target = (await lstat(path)).isSymbolicLink() ? await realpath(path) : path
+    return { target, mode: (await stat(target)).mode & 0o777 }
+  } catch (e) {
+    if (hasCode(e, ['ENOENT'])) return null
+    throw e
+  }
+}
+
+// Some network and removable drives have no permissions or can't flush one file. The
+// save itself is still good there.
+const NOT_SUPPORTED = ['ENOTSUP', 'EOPNOTSUPP', 'EINVAL', 'ENOSYS', 'EPERM']
+
+const ifSupported = async (step: Promise<void>): Promise<void> => {
+  try {
+    await step
+  } catch (e) {
+    if (!hasCode(e, NOT_SUPPORTED)) throw e
+  }
+}
+
+/** The user knows the file they saved, not the temporary one beside it. */
+const withoutTempName = (e: unknown, temp: string, target: string): unknown => {
+  if (e instanceof Error) {
+    e.message = e.message.replaceAll(`'${temp}' -> `, '').replaceAll(temp, target)
+  }
+  return e
+}
+
 /**
  * Writes beside the target, then renames over it, so a failure at any point (disk
- * full, no permission) leaves the old file as it was.
+ * full, no permission) leaves the old file as it was. The rename makes a new file, so
+ * what writing in place would respect is handled here: links, permissions, read-only.
  */
 export const writeFileAtomic = async (path: string, text: string): Promise<void> => {
-  const temp = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString('hex')}.tmp`)
+  const existing = await existingFile(path)
+  if (existing) await access(existing.target, constants.W_OK)
+  const target = existing?.target ?? path
+  const temp = join(dirname(target), `.${basename(target)}.${randomBytes(6).toString('hex')}.tmp`)
   try {
-    await writeFile(temp, text, 'utf8')
-    await rename(temp, path)
+    const file = await open(temp, 'wx', existing?.mode)
+    try {
+      // The mode given to open is narrowed by the umask; this one isn't.
+      if (existing) await ifSupported(file.chmod(existing.mode))
+      await file.writeFile(text, 'utf8')
+      // On disk before the rename, so a power cut can't leave an empty file in its place.
+      await ifSupported(file.sync())
+    } finally {
+      await file.close()
+    }
+    await rename(temp, target)
   } catch (e) {
     await rm(temp, { force: true })
-    throw e
+    throw withoutTempName(e, temp, target)
   }
 }
 

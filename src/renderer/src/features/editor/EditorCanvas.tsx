@@ -14,6 +14,7 @@ import {
   labelParts,
   labelRect,
   labelText,
+  notchParts,
   notchRect,
   planMarkers,
   tabRect,
@@ -299,6 +300,28 @@ export function EditorCanvas(): React.JSX.Element {
       const room = Math.max(0, host.clientWidth - MESSAGE_WIDTH_PX)
       store.setMessage({ text, x: Math.round(Math.min(x, room)), y: Math.round(y) })
     }
+
+    // A hovered tempo notch says what it is, beside it. Its editor says the same.
+    let hintTick: number | null = null
+    const setHint = (target: MarkerTarget | null, env: GestureEnv | null): void => {
+      const layout = useViewStore.getState().canvasLayout
+      const open = useUiStore.getState().markerPopover !== null
+      const tick = target?.kind === 'notch' && !open ? target.tick : null
+      if (tick === hintTick) return
+      hintTick = tick
+      if (tick === null || !env || !layout) {
+        usePointerMessageStore.getState().setMessage(null)
+        return
+      }
+      const r = inStage(layout, notchRect(env.view, tick))
+      const hint = notchParts(env.project, tick)
+      usePointerMessageStore.getState().setMessage({
+        text: labelText(hint),
+        hint,
+        x: Math.round(r.x + r.width + MESSAGE_OFFSET_PX),
+        y: Math.round(r.y),
+      })
+    }
     const clearPreview = (): void => {
       if (!preview) return
       preview = null
@@ -476,6 +499,7 @@ export function EditorCanvas(): React.JSX.Element {
       if (pickSplitKey(e)) return
       // Captured so a drag that leaves the canvas still delivers its moves and release.
       canvas.setPointerCapture(e.pointerId)
+      setHint(null, null)
       dragging = true
       useUiStore.getState().setGestureActive(true)
       apply(controller.down(p, env), p, env)
@@ -491,6 +515,7 @@ export function EditorCanvas(): React.JSX.Element {
       const target = controller.hover(p, env)
       setHover(target?.kind === 'note' ? target.id : null)
       setHoverTab(target?.kind === 'marker' ? target.target : null, env)
+      setHint(target?.kind === 'marker' ? target.target : null, env)
       hoverCursor = cursorAt(p, env)
       applyCursor()
     }
@@ -527,6 +552,7 @@ export function EditorCanvas(): React.JSX.Element {
     const onPointerLeave = (): void => {
       if (dragging) return
       setHover(null)
+      setHint(null, null)
       if (hoverTab !== null) {
         hoverTab = null
         tabHover.leave('tab')
@@ -678,6 +704,7 @@ export function EditorCanvas(): React.JSX.Element {
         s.pitchScrollPx !== prev.pitchScrollPx ||
         s.orientation !== prev.orientation ||
         s.canvasSize !== prev.canvasSize
+      if (moved) setHint(null, null)
       if (moved && useUiStore.getState().markerPopover) {
         useUiStore.getState().closeMarkerPopover()
       }

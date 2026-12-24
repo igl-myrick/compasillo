@@ -31,13 +31,38 @@ export type SettingsDeps = {
 const shortTitle = (title: string): string =>
   title.length > MAX_RECENT_TITLE ? `${title.slice(0, MAX_RECENT_TITLE - 1)}…` : title
 
+/** Rejects only when the file is there but can't be read, e.g. another program has it locked. */
 const readSettings = async (file: string): Promise<Settings> => {
+  let text: string
   try {
-    return parseSettings(JSON.parse(await readFile(file, 'utf8')) as unknown)
+    text = await readFile(file, 'utf8')
+  } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return parseSettings(undefined)
+    throw e
+  }
+  try {
+    // Some text editors save a byte-order mark, which JSON doesn't allow.
+    return parseSettings(JSON.parse(text.replace(/^\uFEFF/, '')) as unknown)
   } catch {
-    // Missing or not JSON: start from the defaults. The next change rewrites the file.
+    // Not JSON: start from the defaults. The next change rewrites the file.
     return parseSettings(undefined)
   }
+}
+
+// Virus scanners and backup tools lock a file only for a moment.
+const READ_TRIES = 5
+const READ_WAIT_MS = 60
+
+const readSettingsPatiently = async (file: string): Promise<Settings | null> => {
+  for (let i = 0; i < READ_TRIES; i++) {
+    if (i > 0) await new Promise((done) => setTimeout(done, READ_WAIT_MS))
+    try {
+      return await readSettings(file)
+    } catch {
+      // Try again.
+    }
+  }
+  return null
 }
 
 /** Shows the home folder as "~", the way people recognize their own folders. */
@@ -50,16 +75,29 @@ export const createSettingsStore = async (
   file: string,
   deps: SettingsDeps,
 ): Promise<SettingsStore> => {
-  let settings = await readSettings(file)
+  const read = await readSettingsPatiently(file)
+  let settings = read ?? parseSettings(undefined)
+  // While the file can't be read, this session's changes wait here instead of
+  // overwriting settings nobody has seen. They are applied on top once it can be.
+  let waiting: ((s: Settings) => Settings)[] | null = read ? null : []
   // Writes go one after another, each with the latest settings, so two quick changes
   // can't finish out of order and leave the older one on disk.
   let writing: Promise<void> = Promise.resolve()
 
-  const change = (next: Settings): Promise<void> => {
-    settings = next
-    const write = writing.then(() =>
-      writeFileAtomic(file, `${JSON.stringify(settings, null, 2)}\n`),
-    )
+  const catchUp = async (): Promise<void> => {
+    if (!waiting) return
+    const saved = await readSettings(file)
+    settings = waiting.reduce((s, apply) => apply(s), saved)
+    waiting = null
+  }
+
+  const change = (apply: (s: Settings) => Settings): Promise<void> => {
+    settings = apply(settings)
+    waiting?.push(apply)
+    const write = writing.then(async () => {
+      await catchUp()
+      await writeFileAtomic(file, `${JSON.stringify(settings, null, 2)}\n`)
+    })
     // A failed write shouldn't block the ones after it; the caller still sees the error.
     writing = write.catch(() => undefined)
     return write
@@ -75,16 +113,15 @@ export const createSettingsStore = async (
         displayPath: displayPath(entry.path, deps.home),
       })),
     }),
-    update: (patch) => change({ ...settings, ...patch }),
-    addRecent: (path, title) =>
-      change({
-        ...settings,
-        recent: [
-          { path, title: shortTitle(title), openedAt: deps.now().toISOString() },
-          ...settings.recent.filter((entry) => entry.path !== path),
-        ].slice(0, RECENT_LIMIT),
-      }),
+    update: (patch) => change((s) => ({ ...s, ...patch })),
+    addRecent: (path, title) => {
+      const entry = { path, title: shortTitle(title), openedAt: deps.now().toISOString() }
+      return change((s) => ({
+        ...s,
+        recent: [entry, ...s.recent.filter((e) => e.path !== path)].slice(0, RECENT_LIMIT),
+      }))
+    },
     removeRecent: (path) =>
-      change({ ...settings, recent: settings.recent.filter((entry) => entry.path !== path) }),
+      change((s) => ({ ...s, recent: s.recent.filter((entry) => entry.path !== path) })),
   }
 }

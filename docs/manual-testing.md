@@ -51,6 +51,11 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Cmd+drag on a note copies it, with the copy cursor, and Option held as well flips snapping. Letting go of Cmd before the mouse button still copies.
 - [ ] Ctrl-click, macOS's right-click, doesn't toggle or copy notes.
 
+### Files and window fixes (branch `fix/files-and-window-leftovers`)
+- [ ] With the window closed and the app still in the dock, File › New opens a window with the New dialog, File › Open… opens one with the Open dialog, and Settings… one with the Settings dialog. Save, Save As and the close item are grayed out; Open Recent still works.
+- [ ] With a new, unsaved arrangement: Cmd+Q, Save, then Cancel in the Save dialog keeps the app open. Closing the window afterwards with Don't Save leaves the app in the dock.
+- [ ] Saving a project opened through a symbolic link keeps the link (`ls -l`), and saving any project keeps its permissions.
+
 ## Linux
 
 Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (GNOME, KDE, …), and note which.
@@ -90,6 +95,9 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 
 ### Click and copy-drag (branch `fix/click-and-copy-drag`)
 - [ ] Ctrl+drag on a note copies it, with the copy cursor. Ctrl+Alt+drag flips snapping for the copy; note whether your desktop takes that drag.
+
+### Files and window fixes (branch `fix/files-and-window-leftovers`)
+- [ ] Saving a project opened through a symbolic link keeps the link (`ls -l`), and saving any project keeps its permissions. Saving to a USB stick or network folder works.
 
 ## Windows
 

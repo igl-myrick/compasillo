@@ -28,7 +28,8 @@ const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : S
 const loadUnchecked = (text: string, table: ReadonlyMap<number, Migration>): LoadResult => {
   let raw: unknown
   try {
-    raw = JSON.parse(text)
+    // Some text editors save a byte-order mark, which JSON doesn't allow.
+    raw = JSON.parse(text.replace(/^\uFEFF/, ''))
   } catch (e) {
     return fail('not-json', [errorMessage(e)])
   }
