@@ -70,6 +70,7 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `accent` | `#45d3c4` | Primary buttons, focus rings, active rail icon, add tabs, toggles |
 | `accent.ink` | `#06201d` | Text on `accent` |
 | `danger` | `#ff5d6c` | Conflicts and destructive actions only |
+| `danger.gap` | `#0a0f1e` | The dark line inside a conflict outline, so it shows on notes of any color |
 | `hand.right` | `#45d3c4` | Right-hand notes (default; per-project override) |
 | `hand.left` | `#f4a259` | Left-hand notes (default; per-project override) |
 | `hand.unassigned` | `#7a849f` | Unassigned notes (default; per-project override) |
@@ -249,11 +250,11 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Box select | Dashed white rectangle, white fill at 6%. Notes highlight as soon as the box touches them |
 | Insertion point (D23) | Dashed `insertion` outline at (tick, pitch), as long as a new note. Not drawn while any note is selected, so only one place looks current. No line across the grid: that is the playhead's **(call: maintainer, slice 5)** |
 | Playhead | Solid white 1.5px line across the grid with a small cap at the left end (top in roll). Dragging the cap seeks |
-| **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color and gets a 2px `danger` outline. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
+| **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color. Both get the conflict outline: 2px `danger` with a 2px `danger.gap` line just inside it (thinner on small notes), so it shows on red notes too **(call: maintainer, slice 5)**. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |
 | Note on a black key | Filled with `hand.*.black` instead of the hand color |
 
-**Refused edits without a drag (call):** paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash a 2px `danger` outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for keyboard edits.
+**Refused edits without a drag (call):** paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash the conflict outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for keyboard edits.
 
 **Duplicate (call):** copies the selection and places the copies right after the selection's last end tick, same pitches and hands; the copies become the selection.
 

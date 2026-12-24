@@ -238,6 +238,78 @@ describe('drawNotes', () => {
   })
 })
 
+describe('the conflict mark', () => {
+  const colors = buildTheme().colors
+
+  /** Each stroke() with the color, width and roundRect in effect when it ran. */
+  const strokes = (calls: RecordedCall[]) => {
+    const out: { color: unknown; width: number; rect: number[] }[] = []
+    let color: unknown
+    let width = 1
+    let rect: number[] = []
+    for (const c of calls) {
+      if (c.op === 'set:strokeStyle') color = c.args[0]
+      else if (c.op === 'set:lineWidth') width = c.args[0] as number
+      else if (c.op === 'roundRect') rect = c.args.slice(0, 4) as number[]
+      else if (c.op === 'stroke') out.push({ color, width, rect })
+    }
+    return out
+  }
+  const ringAt = (r: { x: number; y: number; width: number; height: number }, inset: number) => [
+    r.x + inset,
+    r.y + inset,
+    r.width - 2 * inset,
+    r.height - 2 * inset,
+  ]
+
+  // Color alone can't mark a note of the same red, so a dark line runs inside the red one.
+  it.each(['falling', 'roll'] as const)(
+    'has a dark line inside the red one (%s)',
+    (orientation) => {
+      const hit = note({ id: 'b', pitch: 62, startTick: 960 })
+      const moved = { ...note({ id: 'a', pitch: 62 }), startTick: 1200 }
+      const project = withNotes([note({ id: 'a', pitch: 60 }), hit])
+      const dragging = frameFor(orientation, project, {
+        preview: { notes: [moved], refused: true, hitIds: new Set(['b']) },
+      })
+      const flashing = frameFor(orientation, project, {
+        flash: { ids: new Set(['b']), until: performance.now() + 5000 },
+      })
+      // The note it would hit, the dragged note, and a note flashed after a refused paste.
+      for (const [frame, n] of [
+        [dragging, hit],
+        [dragging, moved],
+        [flashing, hit],
+      ] as const) {
+        const r = noteRect(frame.view, n)
+        const out = strokes(draw(frame))
+        expect(out).toContainEqual({ color: colors.danger, width: 2, rect: ringAt(r, 1) })
+        // Directly inside the red line: 2px, or half of what a narrow note has left.
+        const width = Math.min(2, (Math.min(r.width, r.height) / 2 - 2) / 2)
+        expect(width).toBeGreaterThan(1)
+        expect(out).toContainEqual({
+          color: colors['danger.gap'],
+          width,
+          rect: ringAt(r, 2 + width / 2),
+        })
+      }
+    },
+  )
+
+  it('thins the dark line on a small note, so the note keeps some of its color', () => {
+    const tiny = note({ id: 'a', pitch: 60, durationTicks: 80 })
+    const frame = frameFor('roll', withNotes([tiny]), {
+      flash: { ids: new Set(['a']), until: performance.now() + 5000 },
+    })
+    const r = noteRect(frame.view, tiny)
+    const gap = strokes(draw(frame)).find((s) => s.color === colors['danger.gap'])
+    if (!gap) throw new Error('no dark line')
+    expect(gap.width).toBeLessThan(2)
+    // What is left in the middle, inside both lines.
+    expect(Math.min(r.width, r.height) - 2 * (2 + gap.width)).toBeGreaterThan(0)
+  })
+})
+
 describe('split preview', () => {
   it('draws selected notes in the hand they would get, and the split line', () => {
     const colors = buildTheme().colors

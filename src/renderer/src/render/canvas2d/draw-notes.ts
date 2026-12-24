@@ -46,20 +46,39 @@ type DrawnNote = Pick<Note, 'id' | 'pitch' | 'startTick' | 'durationTicks' | 'ha
 
 const allNotes = (frame: FrameInput): Note[] => frame.project.tracks.flatMap((t) => t.notes)
 
-const outline = (ctx: DrawContext, r: Rect, radius: number, color: string): void => {
+const outline = (
+  ctx: DrawContext,
+  r: Rect,
+  radius: number,
+  color: string,
+  width = OUTLINE_WIDTH,
+  from = 0,
+): void => {
   // Stroked half a line inside the edge so the outline stays within the note.
-  const inset = OUTLINE_WIDTH / 2
+  const inset = from + width / 2
   ctx.strokeStyle = color
-  ctx.lineWidth = OUTLINE_WIDTH
+  ctx.lineWidth = width
   ctx.beginPath()
   ctx.roundRect(
     r.x + inset,
     r.y + inset,
-    Math.max(0, r.width - OUTLINE_WIDTH),
-    Math.max(0, r.height - OUTLINE_WIDTH),
+    Math.max(0, r.width - 2 * inset),
+    Math.max(0, r.height - 2 * inset),
     Math.max(0, radius - inset),
   )
   ctx.stroke()
+}
+
+/**
+ * Red with a dark line inside it: the red alone would vanish on a note of a similar
+ * custom color. On a small note the dark line thins, so the note keeps some color.
+ */
+const conflictOutline = (ctx: DrawContext, frame: FrameInput, r: Rect, radius: number): void => {
+  const { colors } = frame.theme
+  outline(ctx, r, radius, colors.danger)
+  const inside = Math.min(r.width, r.height) / 2 - OUTLINE_WIDTH
+  const gap = Math.min(OUTLINE_WIDTH, inside / 2)
+  if (gap > 0) outline(ctx, r, radius, colors['danger.gap'], gap, OUTLINE_WIDTH)
 }
 
 const drawNote = (
@@ -138,12 +157,15 @@ const drawPreview = (
     ctx.roundRect(r.x, r.y, r.width, r.height, radius)
     ctx.fill()
     ctx.globalAlpha = 1
+    conflictOutline(ctx, frame, r, radius)
   }
   if (!preview.refused) return
   const ids = new Set(preview.notes.map((n) => n.id))
   const notes = allNotes(frame)
   for (const note of notes) {
-    if (preview.hitIds.has(note.id)) outline(ctx, noteRect(frame.view, note), radius, colors.danger)
+    if (preview.hitIds.has(note.id)) {
+      conflictOutline(ctx, frame, noteRect(frame.view, note), radius)
+    }
   }
   // Where the dragged notes return to if let go now.
   ctx.strokeStyle = colors.danger
@@ -168,7 +190,7 @@ const drawFlash = (
   if (performance.now() >= flash.until) return
   for (const note of allNotes(frame)) {
     if (flash.ids.has(note.id)) {
-      outline(ctx, noteRect(frame.view, note), radius, frame.theme.colors.danger)
+      conflictOutline(ctx, frame, noteRect(frame.view, note), radius)
     }
   }
 }
