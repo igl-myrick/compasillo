@@ -9,7 +9,7 @@ import {
   type Theme,
 } from '../render/tokens'
 
-type StyleTarget = { setProperty(name: string, value: string): void }
+export type StyleTarget = { setProperty(name: string, value: string): void }
 
 /** Writes every theme token as a CSS custom property for the React chrome. */
 export const applyTheme = (target: StyleTarget, theme: Theme): void => {

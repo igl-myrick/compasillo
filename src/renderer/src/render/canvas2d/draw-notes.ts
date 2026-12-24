@@ -14,6 +14,15 @@ const OUTLINE_WIDTH = 2
 /** Middle C is white in every layout, so its span is a white key's size. */
 const REFERENCE_WHITE_KEY = 60
 const REFUSED_ALPHA = 0.6
+// The bar sits inside the note with a margin of the note's own color around it, so it
+// reads as a mark on the note and never as an edge or shadow (mockup: editor-states).
+const HAND_BAR_WIDTH = 3
+const HAND_BAR_SIDE_INSET = 2
+const HAND_BAR_END_INSET = 3
+const HAND_BAR_RADIUS = 1.5
+const HAND_BAR_ALPHA = 0.85
+/** Smaller notes skip the bar: it would cover most of the note. */
+const HAND_BAR_MIN_NOTE = 10
 
 const visibleNotes = (frame: FrameInput): Note[] => {
   const ticks = visibleTickRange(frame.view)
@@ -37,20 +46,39 @@ type DrawnNote = Pick<Note, 'id' | 'pitch' | 'startTick' | 'durationTicks' | 'ha
 
 const allNotes = (frame: FrameInput): Note[] => frame.project.tracks.flatMap((t) => t.notes)
 
-const outline = (ctx: DrawContext, r: Rect, radius: number, color: string): void => {
+const outline = (
+  ctx: DrawContext,
+  r: Rect,
+  radius: number,
+  color: string,
+  width = OUTLINE_WIDTH,
+  from = 0,
+): void => {
   // Stroked half a line inside the edge so the outline stays within the note.
-  const inset = OUTLINE_WIDTH / 2
+  const inset = from + width / 2
   ctx.strokeStyle = color
-  ctx.lineWidth = OUTLINE_WIDTH
+  ctx.lineWidth = width
   ctx.beginPath()
   ctx.roundRect(
     r.x + inset,
     r.y + inset,
-    Math.max(0, r.width - OUTLINE_WIDTH),
-    Math.max(0, r.height - OUTLINE_WIDTH),
+    Math.max(0, r.width - 2 * inset),
+    Math.max(0, r.height - 2 * inset),
     Math.max(0, radius - inset),
   )
   ctx.stroke()
+}
+
+/**
+ * Red with a dark line inside it: the red alone would vanish on a note of a similar
+ * custom color. On a small note the dark line thins, so the note keeps some color.
+ */
+const conflictOutline = (ctx: DrawContext, frame: FrameInput, r: Rect, radius: number): void => {
+  const { colors } = frame.theme
+  outline(ctx, r, radius, colors.danger)
+  const inside = Math.min(r.width, r.height) / 2 - OUTLINE_WIDTH
+  const gap = Math.min(OUTLINE_WIDTH, inside / 2)
+  if (gap > 0) outline(ctx, r, radius, colors['danger.gap'], gap, OUTLINE_WIDTH)
 }
 
 const drawNote = (
@@ -62,13 +90,46 @@ const drawNote = (
 ): void => {
   const { colors } = frame.theme
   const r = noteRect(frame.view, note)
-  const hand = note.hand ?? 'unassigned'
+  const { split } = overlay
+  const hand =
+    split && overlay.selection.has(note.id)
+      ? note.pitch < split.pitch
+        ? 'left'
+        : 'right'
+      : (note.hand ?? 'unassigned')
   ctx.fillStyle = isBlackKey(note.pitch) ? colors[`hand.${hand}.black`] : colors[`hand.${hand}`]
   ctx.beginPath()
   ctx.roundRect(r.x, r.y, r.width, r.height, radius)
   ctx.fill()
+  // Screen-left for the left hand, screen-right for the right, in both views.
+  if (
+    frame.handBars &&
+    hand !== 'unassigned' &&
+    r.width >= HAND_BAR_MIN_NOTE &&
+    r.height >= HAND_BAR_MIN_NOTE
+  ) {
+    ctx.fillStyle = colors[`hand.${hand}.ink`]
+    ctx.globalAlpha = HAND_BAR_ALPHA
+    const x =
+      hand === 'left'
+        ? r.x + HAND_BAR_SIDE_INSET
+        : r.x + r.width - HAND_BAR_SIDE_INSET - HAND_BAR_WIDTH
+    ctx.beginPath()
+    ctx.roundRect(
+      x,
+      r.y + HAND_BAR_END_INSET,
+      HAND_BAR_WIDTH,
+      r.height - 2 * HAND_BAR_END_INSET,
+      HAND_BAR_RADIUS,
+    )
+    ctx.fill()
+    ctx.globalAlpha = 1
+  }
   if (overlay.hoverId === note.id) {
     ctx.fillStyle = HOVER_FILL
+    // The bar may have replaced the path; the brighten covers the whole note.
+    ctx.beginPath()
+    ctx.roundRect(r.x, r.y, r.width, r.height, radius)
     ctx.fill()
   }
   if (overlay.selection.has(note.id)) outline(ctx, r, radius, colors['select.outline'])
@@ -96,12 +157,15 @@ const drawPreview = (
     ctx.roundRect(r.x, r.y, r.width, r.height, radius)
     ctx.fill()
     ctx.globalAlpha = 1
+    conflictOutline(ctx, frame, r, radius)
   }
   if (!preview.refused) return
   const ids = new Set(preview.notes.map((n) => n.id))
   const notes = allNotes(frame)
   for (const note of notes) {
-    if (preview.hitIds.has(note.id)) outline(ctx, noteRect(frame.view, note), radius, colors.danger)
+    if (preview.hitIds.has(note.id)) {
+      conflictOutline(ctx, frame, noteRect(frame.view, note), radius)
+    }
   }
   // Where the dragged notes return to if let go now.
   ctx.strokeStyle = colors.danger
@@ -126,7 +190,7 @@ const drawFlash = (
   if (performance.now() >= flash.until) return
   for (const note of allNotes(frame)) {
     if (flash.ids.has(note.id)) {
-      outline(ctx, noteRect(frame.view, note), radius, frame.theme.colors.danger)
+      conflictOutline(ctx, frame, noteRect(frame.view, note), radius)
     }
   }
 }
@@ -160,21 +224,27 @@ const drawInsertion = (
   ctx.beginPath()
   ctx.roundRect(cell.x, cell.y, cell.width, cell.height, radius)
   ctx.stroke()
-  // The cell's near edge in time: its bottom when falling, its left in the roll.
+  ctx.setLineDash([])
+}
+
+/** A line at the low edge of the split pitch's lane: below it goes to the left hand. */
+const drawSplitLine = (ctx: DrawContext, frame: FrameInput, pitch: number): void => {
+  const { view } = frame
+  if (pitch < view.pitch.low || pitch > view.pitch.high) return
+  const lane = noteRect(view, { pitch, startTick: view.scrollTick, durationTicks: 1 })
   const area = frame.layout.noteArea
-  ctx.globalAlpha = 0.35
+  ctx.strokeStyle = frame.theme.colors['text.primary']
+  ctx.lineWidth = 1
   ctx.beginPath()
-  if (frame.view.orientation === 'falling') {
-    const y = cell.y + cell.height
+  if (view.orientation === 'falling') {
+    ctx.moveTo(lane.x, 0)
+    ctx.lineTo(lane.x, area.height)
+  } else {
+    const y = lane.y + lane.height
     ctx.moveTo(0, y)
     ctx.lineTo(area.width, y)
-  } else {
-    ctx.moveTo(cell.x, 0)
-    ctx.lineTo(cell.x, area.height)
   }
   ctx.stroke()
-  ctx.globalAlpha = 1
-  ctx.setLineDash([])
 }
 
 export const drawNotes = (ctx: DrawContext, frame: FrameInput): void => {
@@ -186,4 +256,5 @@ export const drawNotes = (ctx: DrawContext, frame: FrameInput): void => {
   if (flash) drawFlash(ctx, frame, flash, radius)
   if (frame.overlay.box) drawBox(ctx, frame.overlay.box)
   if (frame.overlay.insertion) drawInsertion(ctx, frame, frame.overlay.insertion, radius)
+  if (frame.overlay.split) drawSplitLine(ctx, frame, frame.overlay.split.pitch)
 }

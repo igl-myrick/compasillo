@@ -19,6 +19,7 @@ export const COLOR_TOKENS = {
   accent: '#45d3c4',
   'accent.ink': '#06201d',
   danger: '#ff5d6c',
+  'danger.gap': '#0a0f1e',
   'hand.right': '#45d3c4',
   'hand.left': '#f4a259',
   'hand.unassigned': '#7a849f',

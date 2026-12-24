@@ -24,6 +24,7 @@ const METHODS = [
   'setLineDash',
   'clip',
   'translate',
+  'scale',
 ] as const
 
 const PROPERTIES = [
@@ -53,6 +54,11 @@ export const createRecordingContext = (): RecordingContext => {
       },
     }
   }
+  // A fixed 6px per character stands in for real text metrics.
+  ctx['measureText'] = (text: string) => {
+    calls.push({ op: 'measureText', args: [text] })
+    return { width: Array.from(text).length * 6 }
+  }
   for (const prop of PROPERTIES) {
     Object.defineProperty(ctx, prop, {
       get: () => values[prop],
@@ -63,4 +69,9 @@ export const createRecordingContext = (): RecordingContext => {
     })
   }
   return ctx as unknown as RecordingContext
+}
+
+/** Node has no Path2D; tests stub it with this to see which path a glyph fill used. */
+export class FakePath2D {
+  constructor(readonly d: string) {}
 }

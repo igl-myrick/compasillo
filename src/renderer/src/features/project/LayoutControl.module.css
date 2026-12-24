@@ -1,0 +1,9 @@
+.range {
+  opacity: 0.8;
+}
+
+.warning {
+  margin: 0;
+  font-size: var(--type-body);
+  color: var(--text-muted);
+}

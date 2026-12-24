@@ -254,10 +254,11 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
 
 ### D23. Paste target (call)
 
-- **Decision:** The Editor keeps an **insertion point** `(tick, pitch)`, set by clicking an empty spot (snapped to the grid). Paste places the clipboard's earliest note at the insertion point's tick. Without an insertion point, it pastes at the playhead. Pitches are never changed by paste.
-- **Lifecycle (maintainer chose this over two separate paste commands or a per-view preference):** the insertion point is cleared when playback starts, on seek, and on Escape. After that, the playhead is the paste target again.
+- **Decision:** The Editor keeps an **insertion point** `(tick, pitch)`, set by clicking an empty spot (snapped to the grid). Paste places the clipboard's earliest note at the start of the earliest selected note, else at the insertion point's tick, else at the playhead. Pitches are never changed by paste, and a paste that would overlap a same-pitch note is refused as a whole (so pasting straight after a copy is refused; Duplicate covers that).
+- **Lifecycle (maintainer chose this over two separate paste commands or a per-view preference):** the insertion point is cleared when playback starts, on seek, and on Escape. After that, the playhead is the paste target again, even if notes are still selected (to build with the playhead in slice 6).
+- **Selecting notes (maintainer, slice 5):** selecting notes yourself forgets the insertion point. A paste or an undo that selects notes only hides it, so paste, undo, paste lands in the same place. Cut moves it to where the notes were, so cut then paste puts them back.
 - **Why:** The rule is the same in both views, as `CLAUDE.md` requires: editing logic must not assume an orientation. It covers both "paste where I clicked" and "paste at the playhead".
-- **Consequences:** The insertion point is the cursor that step entry will need later.
+- **Consequences:** The insertion point is the cursor that step entry will need later; a selected note can serve as the starting point too, as in MuseScore.
 
 ### D24. Room left for post-MVP features (design for, don't build)
 
@@ -505,6 +506,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 
 ### Slice 5: Arrangement and files
 - Hands (D16): active-hand control and modifier-click, reassign, split by pitch, colors plus a non-color cue.
+- The Look drawer with hand colors and the color picker (`UI_SPEC.md` §8.2). Recent files show a placeholder icon; thumbnails come in slice 6.
 - Tempo, meter and key markers through downbeat tabs, with editing of existing markers (D5, D6, D11, D27). Layout change (D2).
 - Save and save as, unsaved-change tracking and a prompt on close, open with the `format` check, file association on all three OSes including macOS `open-file`.
 - Settings file (D21), and recent files on the start screen.
@@ -512,7 +514,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - **Done:** an arrangement with hands, a tempo change, a meter change and a key change survives quitting, including reopening by double-click.
 
 ### Slice 6: Showcase
-- Showcase screen (D14, D19): full window, native full screen, hiding transport (play, pause, seek, restart), fall speed, one-screen lead-in, ending hold, lit keys, title card, note names spelled from the key (D27), guide lines, opt-in key glow, gradient backgrounds.
+- Showcase screen (D14, D19): full window, native full screen, hiding transport (play, pause, seek, restart), fall speed, one-screen lead-in, ending hold, lit keys, title card, note names spelled from the key (D27), guide lines, opt-in key glow, gradient backgrounds. The Look drawer's Showcase section and Preview button. Start-screen thumbnails.
 - The Editor play button with a playhead.
 - Engine scheduling and the position clock. Renderer performance requirements (§7).
 - **Done:** open an arrangement in Showcase and screen-record a clean video from start to finish.

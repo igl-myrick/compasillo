@@ -19,6 +19,10 @@ export type EditorOverlay = {
   } | null
   /** Notes a refused edit outlines until `until` (a performance.now() time). */
   flash: { ids: ReadonlySet<string>; until: number } | null
+  /** Split by pitch is open: selected notes show the hand they would get. */
+  split: { pitch: number } | null
+  /** The measure whose add tab is hovered or has its popup open. */
+  hoverTab: number | null
 }
 
 export const EMPTY_OVERLAY: EditorOverlay = {
@@ -28,4 +32,6 @@ export const EMPTY_OVERLAY: EditorOverlay = {
   insertion: null,
   preview: null,
   flash: null,
+  split: null,
+  hoverTab: null,
 }

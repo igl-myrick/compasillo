@@ -43,3 +43,14 @@ export const planKeyboard = (view: ViewParams, layout: CanvasLayout): KeyRect[] 
   }
   return [...whites, ...blacks]
 }
+
+const contains = (r: Rect, x: number, y: number): boolean =>
+  x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height
+
+/** The key under a point. Black keys sit on top, so they are checked first. */
+export const keyAt = (keys: readonly KeyRect[], x: number, y: number): number | null => {
+  const hit =
+    keys.find((k) => k.black && contains(k.rect, x, y)) ??
+    keys.find((k) => !k.black && contains(k.rect, x, y))
+  return hit?.pitch ?? null
+}

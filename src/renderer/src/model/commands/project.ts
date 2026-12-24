@@ -82,3 +82,13 @@ export const setHandColor: Command<{
     else track.handColors = remaining
   })
 }
+
+/** Back to the app's default colors, for every hand in one undo step. */
+export const resetHandColors: Command<{ trackId: string }> = (project, { trackId }) => {
+  const trackIndex = project.tracks.findIndex((t) => t.id === trackId)
+  if (trackIndex < 0) return invalid(`Unknown track ${trackId}`)
+  return edit(project, (draft) => {
+    const track = draft.tracks[trackIndex]
+    if (track?.handColors) delete track.handColors
+  })
+}

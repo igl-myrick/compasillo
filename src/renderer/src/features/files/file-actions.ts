@@ -1,0 +1,121 @@
+// Open, save and close. Every way of leaving an arrangement goes through confirmLeave,
+// so the unsaved prompt is asked in one place. Main owns the paths and dialogs; this
+// side parses and serializes.
+import { APP_NAME } from '@shared/constants'
+import type { OpenedFile, OpenResult, PreloadApi } from '@shared/ipc'
+import { loadProject, serializeProject } from '../../model/persistence'
+import {
+  currentEntry,
+  isDirty,
+  startArrangement,
+  useDocumentStore,
+} from '../../state/document-store'
+import { useProjectStore } from '../../state/project-store'
+import { useUiStore } from '../../state/ui-store'
+import { IO_OPEN_MESSAGE, SAVE_FAILED_MESSAGE, loadErrorMessage } from './load-messages'
+
+export type FileApi = Pick<
+  PreloadApi,
+  'openFileDialog' | 'readFile' | 'saveFile' | 'confirmUnsaved' | 'showError' | 'setDocumentState'
+>
+
+export interface FileActions {
+  /** Resolves true when it's fine to leave: saved, discarded, or nothing unsaved. */
+  confirmLeave(): Promise<boolean>
+  save(saveAs: boolean): Promise<boolean>
+  openFromDialog(): Promise<void>
+  openPath(path: string): Promise<void>
+  /** Parses and opens; on failure shows the message and changes nothing. */
+  openText(file: OpenedFile): Promise<boolean>
+  close(): Promise<void>
+}
+
+export const REPAIR_BANNER =
+  'There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite.'
+
+/**
+ * `commitTyping` commits text still being typed in a field, so a save includes it and
+ * the unsaved prompt knows about it.
+ */
+export const createFileActions = (
+  api: FileApi,
+  commitTyping: () => void = () => {},
+): FileActions => {
+  // One action at a time: a file double-clicked while a Save dialog is up must wait, or
+  // the save would finish on the wrong arrangement. The functions named …Now run inside
+  // the queue and never enter it again.
+  let last: Promise<unknown> = Promise.resolve()
+  const queued = <T>(action: () => Promise<T>): Promise<T> => {
+    const run = last.then(action)
+    last = run.catch(() => undefined)
+    return run
+  }
+
+  const saveNow = async (saveAs: boolean): Promise<boolean> => {
+    commitTyping()
+    const { project } = useProjectStore.getState()
+    if (!project) return false
+    // An edit made while the file is being written is not in it, so it stays unsaved.
+    const entry = currentEntry()
+    const result = await api.saveFile({ text: serializeProject(project), saveAs })
+    if (result.ok) {
+      useDocumentStore.getState().markSaved(result.path, entry)
+      return true
+    }
+    if (result.reason === 'io') await api.showError(SAVE_FAILED_MESSAGE, result.message)
+    return false
+  }
+
+  const confirmLeaveNow = async (): Promise<boolean> => {
+    commitTyping()
+    if (!isDirty()) return true
+    const title = useProjectStore.getState().project?.title ?? ''
+    const choice = await api.confirmUnsaved(title)
+    // Asks again if something was edited while it saved.
+    if (choice === 'save') return (await saveNow(false)) && confirmLeaveNow()
+    return choice === 'discard'
+  }
+
+  const openText = async (file: OpenedFile): Promise<boolean> => {
+    const result = loadProject(file.text)
+    if (!result.ok) {
+      await api.showError(loadErrorMessage(result.error.code, APP_NAME))
+      return false
+    }
+    startArrangement(result.project, { path: file.path, needsSave: result.needsSave })
+    if (result.repairs.length > 0) useUiStore.getState().showBanner(REPAIR_BANNER)
+    return true
+  }
+
+  const openResult = async (result: OpenResult): Promise<void> => {
+    if (result.ok) {
+      await openText(result.file)
+      return
+    }
+    if (result.reason === 'io') await api.showError(IO_OPEN_MESSAGE, result.message)
+    else if (result.reason === 'not-allowed') await api.showError(IO_OPEN_MESSAGE)
+  }
+
+  return {
+    confirmLeave: () => queued(confirmLeaveNow),
+    save: (saveAs) => queued(() => saveNow(saveAs)),
+    openText: (file) => queued(() => openText(file)),
+    openFromDialog: () =>
+      queued(async () => {
+        if (!(await confirmLeaveNow())) return
+        await openResult(await api.openFileDialog())
+      }),
+    openPath: (path) =>
+      queued(async () => {
+        if (!(await confirmLeaveNow())) return
+        await openResult(await api.readFile(path))
+      }),
+    close: () =>
+      queued(async () => {
+        if (!(await confirmLeaveNow())) return
+        useProjectStore.getState().closeProject()
+        useDocumentStore.getState().reset()
+        useUiStore.getState().setScreen('start')
+      }),
+  }
+}

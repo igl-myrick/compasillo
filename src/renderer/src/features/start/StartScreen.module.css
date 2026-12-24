@@ -5,6 +5,9 @@
   flex-direction: column;
   align-items: center;
   padding-top: 12vh;
+  /* Room for the footer, which sits over the bottom edge. */
+  padding-bottom: var(--space-7);
+  box-sizing: border-box;
 }
 
 /* Placeholder styling: the maintainer replaces the wordmark (UI_SPEC §5). */
@@ -61,4 +64,25 @@
   text-align: center;
   font-size: var(--type-body);
   color: var(--text-muted);
+}
+
+/* A footer action that reads as text, like the version beside it. */
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-chip);
 }

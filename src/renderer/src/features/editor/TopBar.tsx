@@ -2,6 +2,7 @@ import { runCommand } from '../../app/app-commands'
 import { Button, useTooltip } from '../../components/Button'
 import { Segmented } from '../../components/Segmented'
 import type { Orientation } from '../../render/transform'
+import { useIsDirty } from '../../state/document-store'
 import { useProjectStore } from '../../state/project-store'
 import { useViewStore } from '../../state/view-store'
 import styles from './TopBar.module.css'
@@ -13,6 +14,7 @@ const VIEWS = [
 
 export function TopBar(): React.JSX.Element {
   const title = useProjectStore((s) => s.project?.title ?? '')
+  const dirty = useIsDirty()
   const orientation = useViewStore((s) => s.orientation)
   const viewTooltip = useTooltip('Switch view', 'view.switch')
   return (
@@ -26,6 +28,14 @@ export function TopBar(): React.JSX.Element {
         <span aria-hidden="true">‹</span> Start
       </Button>
       <h1 className={styles.title}>{title}</h1>
+      {dirty && (
+        <span
+          className={styles.dot}
+          role="img"
+          aria-label="Unsaved changes"
+          data-testid="unsaved-dot"
+        />
+      )}
       <span className={styles.spacer} />
       <Segmented<Orientation>
         ariaLabel="View"

@@ -70,6 +70,7 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `accent` | `#45d3c4` | Primary buttons, focus rings, active rail icon, add tabs, toggles |
 | `accent.ink` | `#06201d` | Text on `accent` |
 | `danger` | `#ff5d6c` | Conflicts and destructive actions only |
+| `danger.gap` | `#0a0f1e` | The dark line inside a conflict outline, so it shows on notes of any color |
 | `hand.right` | `#45d3c4` | Right-hand notes (default; per-project override) |
 | `hand.left` | `#f4a259` | Left-hand notes (default; per-project override) |
 | `hand.unassigned` | `#7a849f` | Unassigned notes (default; per-project override) |
@@ -154,6 +155,7 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
 - Missing files (D21) are dimmed and show **Remove** instead of Showcase.
 - Footer: Settings · Credits · version.
 - The thumbnail is a small render of the arrangement's opening in falling-notes style **(call: generated on save and stored in the app's cache folder, not in the project file)**.
+- Until slice 6, rows show a plain placeholder icon instead of the thumbnail, and Showcase ▶ is disabled.
 
 ### 5.1 New-arrangement dialog
 
@@ -204,7 +206,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 |---|---|
 | Double-click empty | Place a note at the new-note length, in the active hand |
 | Alt + double-click empty (Option on macOS) | Place it in the other hand |
-| Click empty | Set the insertion point (snapped), clear the selection |
+| Click empty | Set the insertion point (snapped), clear the selection. It is forgotten when you select notes yourself (click, Shift-click, box, Select All, "Select them"), and only hidden while notes are selected by a paste or undo |
 | Drag on empty | Box select (Shift + drag adds) |
 | Click a note / Shift-click | Select / add to or remove from selection |
 | Double-click a note | Select it |
@@ -232,11 +234,11 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 
 - No marker lane in either view. Measure numbers are small and `text.faint` at the start of each downbeat line.
-- **Add tab:** a small `accent` tab hangs at the left end of every downbeat line (the top end in piano roll), at about 45% opacity until hovered. Hovering opens the tab popup (§7.1). The popup may cover notes while open.
-- **Change labels:** on downbeat lines that carry a change, the text is set into a gap in the line, centered in the visible width. Format, in this order, comma-separated: tempo, meter, key, e.g. "♩=88, 3/4, C♯m" (minor as "m"). Labels and all grid lines are drawn **behind notes** at reduced opacity, so notes crossing them stay fully visible and the label still reads around them. A click on a note goes to the note; otherwise a click on the label opens the tab popup.
+- **Add tab:** an `accent` tab sits on the left end of every downbeat line (the top end in piano roll), at about 45% opacity until hovered. It is 28×4px, centered across the line, with a 3px step under its far end on the earlier-time side (below in falling notes, left in piano roll) whose inner side is a 45° diagonal. On a line at the note area's edge (measure 1 at the start) the body rests just inside the edge and only the step is hidden behind the keyboard, and the tab can still be hovered 8px into the area. Hovering opens the tab popup (§7.1). The popup may cover notes while open.
+- **Change labels:** on downbeat lines that carry a change, the text is set into a gap in the line, starting 6px past the add tab (near the line's start, where notes cross it less often than mid-line). Format, in this order, comma-separated: tempo, meter, key, e.g. "♩=88, 3/4, C♯m" (minor as "m"). Labels and all grid lines are drawn **behind notes** at reduced opacity, so notes crossing them stay fully visible and the label still reads around them. A click on a note goes to the note; otherwise a click on the label opens the tab popup.
 - **Mid-measure tempo (imported, D6):** a hollow notch at the exact tick, at the left edge (top in roll). Hover shows "♩=92, mid-measure". Click opens the tempo editor.
 - Measure 1's tempo, meter and key can be edited but not removed.
-- Keyboard path: Edit › Add Tempo / Meter / Key Change… opens the tab popup at the playhead's measure.
+- Keyboard path: Edit › Add Tempo / Meter / Key Change… opens the tab popup at the measure of the earliest selected note, else of the insertion point, else the first measure on screen.
 
 ### 6.5 Small states
 
@@ -246,13 +248,13 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Hover end edge | The resize cursor only; nothing is drawn (zone in §6.2) |
 | Selected | 2px white outline inside the note. The fill keeps its hand color |
 | Box select | Dashed white rectangle, white fill at 6%. Notes highlight as soon as the box touches them |
-| Insertion point (D23) | Dashed `insertion` outline of one grid cell at (tick, pitch), plus a faint dashed line across the grid at that tick |
+| Insertion point (D23) | Dashed `insertion` outline at (tick, pitch), as long as a new note. Not drawn while any note is selected, so only one place looks current. No line across the grid: that is the playhead's **(call: maintainer, slice 5)** |
 | Playhead | Solid white 1.5px line across the grid with a small cap at the left end (top in roll). Dragging the cap seeks |
-| **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color and gets a 2px `danger` outline. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
+| **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color. Both get the conflict outline: 2px `danger` with a 2px `danger.gap` line just inside it (thinner on small notes), so it shows on red notes too **(call: maintainer, slice 5)**. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |
 | Note on a black key | Filled with `hand.*.black` instead of the hand color |
 
-**Refused edits without a drag (call):** paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash a 2px `danger` outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for keyboard edits.
+**Refused edits without a drag (call):** paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash the conflict outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for keyboard edits.
 
 **Duplicate (call):** copies the selection and places the copies right after the selection's last end tick, same pitches and hands; the copies become the selection.
 
@@ -441,7 +443,7 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 **Import banner** (slim, top of Editor, after a MIDI import; only lines that apply; **Details** expands, ✕ dismisses):
 "Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · 5/4 converted to … · hands split at middle C"
 
-**Repaired on open** (same banner style): "Some overlapping notes were trimmed."
+**Repaired on open** (same banner style): "There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite."
 
 **Missing soundfont** (banner at startup): "Your soundfont wasn't found. Using the built-in piano. [Choose…]"
 

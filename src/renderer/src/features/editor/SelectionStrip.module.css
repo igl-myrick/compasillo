@@ -61,3 +61,74 @@
 .length {
   color: var(--text-muted);
 }
+
+.hands {
+  display: inline-flex;
+}
+
+.hand,
+.split {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-2);
+  background: var(--surface-1);
+  color: var(--text-muted);
+  font-size: var(--type-label);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hand {
+  min-width: 2.4em;
+  margin-left: -1px;
+}
+
+.hand:first-child {
+  margin-left: 0;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+}
+
+.hand:last-child {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.left {
+  color: var(--hand-left);
+}
+
+.right {
+  color: var(--hand-right);
+}
+
+.none {
+  color: var(--hand-unassigned);
+}
+
+/* Every selected note has this hand: filled with it, like the bottom bar's L | R. */
+.pressed.left {
+  background: var(--hand-left);
+  border-color: var(--hand-left);
+  color: var(--hand-left-ink);
+}
+
+.pressed.right {
+  background: var(--hand-right);
+  border-color: var(--hand-right);
+  color: var(--hand-right-ink);
+}
+
+.pressed.none {
+  background: var(--hand-unassigned);
+  border-color: var(--hand-unassigned);
+  color: var(--hand-unassigned-ink);
+}
+
+.split {
+  border-radius: var(--radius-control);
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+.split:hover,
+.hand:hover:not(.pressed) {
+  border-color: var(--text-muted);
+}

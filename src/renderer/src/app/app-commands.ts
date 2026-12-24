@@ -1,16 +1,22 @@
 // The app's command registry, wired to the stores, and the commands that belong to
 // no single screen.
 import { ZOOM_STEP } from '../render/viewport'
+import { fileActions } from '../features/files/app-file-actions'
+import { useAudioStore } from '../state/audio'
 import { useProjectStore } from '../state/project-store'
 import { useSelectionStore } from '../state/selection-store'
 import { useUiStore } from '../state/ui-store'
 import { useViewStore } from '../state/view-store'
 import { createCommandRegistry, type CommandContext } from './commands'
 
-const context = (): CommandContext => ({
-  hasArrangement: useProjectStore.getState().project !== null,
-  dialogOpen: useUiStore.getState().dialog !== null,
-})
+const context = (): CommandContext => {
+  const { dialog, markerPopover } = useUiStore.getState()
+  return {
+    hasArrangement: useProjectStore.getState().project !== null,
+    // The meter editor is a modal dialog too, though it opens as a marker editor.
+    dialogOpen: dialog !== null || markerPopover?.kind === 'meter',
+  }
+}
 
 const registry = createCommandRegistry(context)
 
@@ -32,18 +38,16 @@ export const startCommandSync = (): (() => void) => {
   const offProject = useProjectStore.subscribe(push)
   const offView = useViewStore.subscribe(push)
   const offSelection = useSelectionStore.subscribe(push)
+  // Preview Note Audio's check mark; the Settings dialog changes it too.
+  const offAudio = useAudioStore.subscribe(push)
   push()
   return () => {
     offUi()
     offProject()
     offView()
     offSelection()
+    offAudio()
   }
-}
-
-/** Forces a menu refresh, for state that lives outside the stores the sync watches. */
-export const refreshMenuState = (): void => {
-  window.api.setMenuState(registry.menuState())
 }
 
 const hasArrangement = (ctx: CommandContext): boolean => ctx.hasArrangement
@@ -98,13 +102,49 @@ const registerViewCommands = (): void => {
 
 export const registerAppCommands = (): void => {
   registerCommand('file.new', () => {
-    useUiStore.getState().openDialog('newArrangement')
+    // Asks about unsaved work before the New dialog opens, not after it.
+    void fileActions.confirmLeave().then((ok) => {
+      if (ok) useUiStore.getState().openDialog('newArrangement')
+    })
   })
+  registerCommand('app.settings', () => {
+    useUiStore.getState().openDialog('settings')
+  })
+  registerCommand('file.open', () => {
+    void fileActions.openFromDialog()
+  })
+  registerCommand(
+    'file.save',
+    () => {
+      void fileActions.save(false)
+    },
+    { isEnabled: hasArrangement },
+  )
+  registerCommand(
+    'file.saveAs',
+    () => {
+      void fileActions.save(true)
+    },
+    { isEnabled: hasArrangement },
+  )
   registerCommand(
     'file.close',
     () => {
-      useProjectStore.getState().closeProject()
-      useUiStore.getState().setScreen('start')
+      void fileActions.close()
+    },
+    { isEnabled: hasArrangement },
+  )
+  registerCommand(
+    'view.project',
+    () => {
+      useUiStore.getState().toggleDrawer('project')
+    },
+    { isEnabled: hasArrangement },
+  )
+  registerCommand(
+    'view.look',
+    () => {
+      useUiStore.getState().toggleDrawer('look')
     },
     { isEnabled: hasArrangement },
   )

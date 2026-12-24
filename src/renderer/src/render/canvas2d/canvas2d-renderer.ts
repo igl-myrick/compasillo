@@ -1,8 +1,10 @@
 // Canvas 2D implementation of the Renderer. Everything it needs arrives in the
 // FrameInput; it never reads CSS or the DOM, so it runs against a recording context.
+import { drawMarkers, labelWidth } from './draw-markers'
 import { drawNotes } from './draw-notes'
 import { planGridLines, type GridLine } from '../grid-lines'
 import { planKeyboard } from '../keyboard-keys'
+import { planMarkers, tabRect, type MarkerPlan } from '../markers'
 import { isBlackKey } from '../pitch-axis'
 import type { CanvasLike, DrawContext, FrameInput, Renderer } from '../renderer'
 import { FONT_FAMILY, TYPE_SCALE } from '../tokens'
@@ -10,6 +12,8 @@ import { visibleTickRange, type ViewParams } from '../transform'
 
 const LABEL_INSET = 4
 const ROLL_LABEL_TOP = 12
+/** Measure numbers sit just past the add tab, across the line from it. */
+const NUMBER_GAP = 3
 
 type Size = { width: number; height: number }
 
@@ -86,7 +90,13 @@ const strokeLines = (
   ctx.stroke()
 }
 
-const drawGrid = (ctx: DrawContext, frame: FrameInput, size: Size, dpr: number): GridLine[] => {
+const drawGrid = (
+  ctx: DrawContext,
+  frame: FrameInput,
+  size: Size,
+  dpr: number,
+  markers: MarkerPlan,
+): GridLine[] => {
   const { colors } = frame.theme
   const lines = planGridLines(
     frame.project.meterChanges,
@@ -95,11 +105,19 @@ const drawGrid = (ctx: DrawContext, frame: FrameInput, size: Size, dpr: number):
     frame.view.time.pxPerTick,
   )
   const downbeats = lines.filter((l) => l.kind === 'downbeat')
+  // Lines with a change label are drawn with the label, broken around it.
+  const labeled = new Set(markers.labels.map((l) => l.tick))
   const beats = lines.filter((l) => l.kind === 'beat')
   const subdivisions = lines.filter((l) => l.kind === 'subdivision')
 
   ctx.strokeStyle = colors['grid.downbeat']
-  strokeLines(ctx, frame, size, dpr, downbeats)
+  strokeLines(
+    ctx,
+    frame,
+    size,
+    dpr,
+    downbeats.filter((l) => !labeled.has(l.tick)),
+  )
   ctx.strokeStyle = colors['grid.beat']
   strokeLines(ctx, frame, size, dpr, beats)
   // Every subdivision in a frame shares one alpha, since it depends only on zoom.
@@ -122,11 +140,13 @@ const drawMeasureNumbers = (
   ctx.textBaseline = falling ? 'bottom' : 'middle'
   for (const line of downbeats) {
     if (line.measure === undefined) continue
-    const along = timePx(frame.view, line.tick)
+    // Placed from the tab's rect, which is kept inside the area, so measure 1's
+    // number clears its tab too.
+    const tab = tabRect(frame.view, line.tick)
     if (falling) {
-      ctx.fillText(String(line.measure), LABEL_INSET, size.height - along - LABEL_INSET)
+      ctx.fillText(String(line.measure), LABEL_INSET, tab.y - NUMBER_GAP)
     } else {
-      ctx.fillText(String(line.measure), along + LABEL_INSET, ROLL_LABEL_TOP)
+      ctx.fillText(String(line.measure), tab.x + tab.width + NUMBER_GAP, ROLL_LABEL_TOP)
     }
   }
 }
@@ -194,13 +214,16 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
       ctx.translate(area.x, area.y)
       drawBackground(ctx, frame, size)
       drawBlackKeyLanes(ctx, frame, size)
-      const downbeats = drawGrid(ctx, frame, size, dpr)
+      const markers = planMarkers(frame.project, visibleTickRange(frame.view))
+      const downbeats = drawGrid(ctx, frame, size, dpr, markers)
       drawMeasureNumbers(ctx, frame, size, downbeats)
+      drawMarkers(ctx, frame, markers)
       drawNotes(ctx, frame)
       ctx.restore()
 
       drawKeyboard(ctx, frame)
     },
+    measureLabel: (label) => labelWidth(ctx, label.parts),
     dispose: () => {
       // Nothing is held beyond the canvas, which its owner removes.
     },

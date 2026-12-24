@@ -1,0 +1,13 @@
+// The app's file actions, bound to the preload API. Kept apart from file-actions.ts so
+// its tests can run without a window.
+import { createFileActions } from './file-actions'
+
+/** Fields commit on blur, and a menu shortcut doesn't blur them. */
+const commitTyping = (): void => {
+  const field = document.activeElement
+  if (!(field instanceof HTMLInputElement)) return
+  field.blur()
+  field.focus()
+}
+
+export const fileActions = createFileActions(window.api, commitTyping)

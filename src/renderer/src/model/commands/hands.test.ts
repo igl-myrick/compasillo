@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignHand, splitByPitch } from './hands'
+import { assignHand, flipHands, splitByPitch } from './hands'
 import { ctx, expectOk, expectRefused, note, notesOf, projectWith } from './test-helpers'
 
 describe('assignHand', () => {
@@ -11,6 +11,25 @@ describe('assignHand', () => {
   it('refuses unknown notes', () => {
     const r = expectRefused(projectWith([]), (p) =>
       assignHand(p, { noteIds: ['x'], hand: 'left' }, ctx()),
+    )
+    expect(r).toMatchObject({ reason: 'invalid' })
+  })
+})
+
+describe('flipHands', () => {
+  it('swaps left and right and leaves unassigned notes alone, in one step', () => {
+    const p = projectWith([
+      note('a', 60, 0, 480, 'left'),
+      note('b', 62, 0, 480, 'right'),
+      note('c', 64, 0, 480, null),
+      note('d', 65, 0, 480, 'left'),
+    ])
+    const out = expectOk(p, flipHands(p, { noteIds: ['a', 'b', 'c'] }, ctx()))
+    expect(notesOf(out).map((n) => n.hand)).toEqual(['right', 'left', null, 'left'])
+  })
+  it('refuses unknown notes', () => {
+    const r = expectRefused(projectWith([note('a', 60, 0, 480, 'left')]), (p) =>
+      flipHands(p, { noteIds: ['a', 'x'] }, ctx()),
     )
     expect(r).toMatchObject({ reason: 'invalid' })
   })
