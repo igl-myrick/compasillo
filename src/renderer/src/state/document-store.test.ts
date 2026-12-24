@@ -37,6 +37,12 @@ describe('document store', () => {
     expect(doc().path).toBe('/a.cmps')
   })
 
+  it('opening an arrangement closes a dialog left open', () => {
+    useUiStore.getState().openDialog('newArrangement')
+    startArrangement(fresh(), { path: '/a.cmps', needsSave: false })
+    expect(useUiStore.getState().dialog).toBeNull()
+  })
+
   // Main remembers path and title together, so a mixed pair would rename the old file
   // in the recent list.
   it.each([undefined, { path: '/new.cmps', needsSave: false }])(

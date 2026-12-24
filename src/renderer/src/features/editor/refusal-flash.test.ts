@@ -32,7 +32,7 @@ describe('flashRefusal', () => {
     useSelectionStore.getState().setSelection(['a'])
     const result = tryEdit(moveNotes, { noteIds: ['a'], deltaTick: 480, deltaPitch: 2 })
     const before = performance.now()
-    flashRefusal(result, 'selection')
+    flashRefusal(result)
     const flash = getRefusalFlash()
     expect([...(flash?.ids ?? [])]).toEqual(['b'])
     expect(flash?.message).toBe('Would overlap another D4')
@@ -41,16 +41,13 @@ describe('flashRefusal', () => {
   })
 
   it('ignores a successful result', () => {
-    flashRefusal(
-      {
-        ok: true,
-        project: createProject({}, sequentialIds('p')),
-        patches: [],
-        inversePatches: [],
-        createdIds: [],
-      },
-      'selection',
-    )
+    flashRefusal({
+      ok: true,
+      project: createProject({}, sequentialIds('p')),
+      patches: [],
+      inversePatches: [],
+      createdIds: [],
+    })
     expect(getRefusalFlash()).toBeNull()
   })
 })

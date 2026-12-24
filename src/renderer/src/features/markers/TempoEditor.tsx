@@ -47,7 +47,7 @@ export function TempoEditor({ popover }: { popover: TempoPopover }): React.JSX.E
   const tapper = useRef<ReturnType<typeof createTapTempo> | null>(null)
   if (!project || !meter || !shown) return null
 
-  const result = parseTempoDraft(text, meter)
+  const result = parseTempoDraft(text, meter, startBpm)
   const title = `Tempo · ${positionText(project.meterChanges, tick)}`
 
   const apply = (): void => {

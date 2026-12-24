@@ -69,10 +69,11 @@ const ptr = (x: number, y: number, extra: Partial<PointerInput> = {}): PointerIn
 describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orientation) => {
   it('places a note filling the grid cell on double-click over empty space', () => {
     const { env, at } = setup(orientation, [])
-    const pt = at(250, 60)
+    // Past measure 1's change label.
+    const pt = at(1210, 60)
     expect(createGestureController().doubleClick(ptr(pt.x, pt.y), env)).toEqual({
       kind: 'place',
-      tick: 240,
+      tick: 1200,
       pitch: 60,
       durationTicks: 240,
       otherHand: false,
@@ -81,7 +82,7 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
 
   it('Alt on the double-click places with the other hand', () => {
     const { env, at } = setup(orientation, [])
-    const pt = at(250, 60)
+    const pt = at(1210, 60)
     const gestures = createGestureController()
     expect(gestures.doubleClick(ptr(pt.x, pt.y, { alt: true }), env)).toMatchObject({
       kind: 'place',
@@ -95,7 +96,7 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
 
   it('places a note at the new-note length', () => {
     const { env, at } = setup(orientation, [])
-    const pt = at(250, 60)
+    const pt = at(1210, 60)
     expect(
       createGestureController().doubleClick(ptr(pt.x, pt.y), { ...env, newNoteTicks: 720 }),
     ).toMatchObject({ kind: 'place', durationTicks: 720 })
@@ -432,6 +433,19 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
       const { env, view } = setup(orientation, [])
       const c = tabCenter(view, 1920)
       expect(createGestureController().doubleClick(ptr(c.x, c.y), env)).toEqual({ kind: 'none' })
+    })
+
+    it('places no note on a double-click on a change label', () => {
+      const { env, view } = setup(orientation, [])
+      const project = withNotes([])
+      project.keyChanges.push({ tick: 1920, tonic: 'G', mode: 'major' })
+      const box = labelRect(view, 1920, 60)
+      expect(
+        createGestureController().doubleClick(ptr(box.x + box.width / 2, box.y + box.height / 2), {
+          ...env,
+          project,
+        }),
+      ).toEqual({ kind: 'none' })
     })
 
     it('lets a tab win over a note under it', () => {

@@ -15,6 +15,7 @@ export function HandControl(): React.JSX.Element {
       ariaLabel="Active hand"
       className={styles.hands}
       value={activeHand}
+      releaseFocusOnPointerChoice
       options={[
         {
           value: 'left',

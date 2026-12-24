@@ -306,6 +306,8 @@ export const createGestureController = (): GestureController => {
           audition: env.selection.length === 1 && env.selection[0] === id ? [] : [id],
         }
       }
+      // Nor under a change label, whose popup the press opened too.
+      if (marker) return NONE
       const { tick, pitch } = musicAt(env.view, p.x, p.y)
       if (pitch === null) return NONE
       return {

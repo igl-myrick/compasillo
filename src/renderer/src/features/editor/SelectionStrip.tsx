@@ -74,18 +74,26 @@ const selectedNotes = (): Note[] => {
   return all.filter((n) => chosen.has(n.id))
 }
 
+const clampVelocity = (value: number): number =>
+  Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(value)))
+
+/** The number typed in the velocity field, or null when it holds none. */
+const typedVelocity = (text: string | null): number | null => {
+  const typed = text?.trim()
+  if (!typed) return null
+  const value = Number(typed)
+  return Number.isFinite(value) ? clampVelocity(value) : null
+}
+
 /**
  * Applies what was typed in the velocity field. Reads the stores when called rather than
  * closing over render values, because it also runs from a document-level listener that
  * fires before the canvas can change the selection.
  */
 const commitVelocity = (typedText: string | null): void => {
-  const typed = typedText?.trim()
-  if (typed === undefined || typed === '') return
-  const value = Number(typed)
+  const velocity = typedVelocity(typedText)
   // Anything that isn't a number reverts to the shown value without an edit.
-  if (!Number.isFinite(value)) return
-  const velocity = Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(value)))
+  if (velocity === null) return
   const noteIds = useSelectionStore.getState().selection
   if (velocity !== sharedVelocity(selectedNotes())) {
     performEdit(setVelocity, { noteIds, velocity })
@@ -187,8 +195,14 @@ function SelectionStripBody(): React.JSX.Element | null {
     commitVelocity(typed)
   }
   const nudge = (delta: number): void => {
+    const typed = typedVelocity(draftRef.current)
     changeDraft(null)
-    performEdit(changeVelocityBy, { noteIds: selection, delta })
+    // A number still being typed is where the step starts, in one undo step.
+    if (typed !== null) {
+      performEdit(setVelocity, { noteIds: selection, velocity: clampVelocity(typed + delta) })
+    } else {
+      performEdit(changeVelocityBy, { noteIds: selection, delta })
+    }
   }
 
   return (

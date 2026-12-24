@@ -716,3 +716,111 @@ test('Ctrl-click toggles, Shift-click selects a box, Ctrl+drag copies', async ()
     await closeApp(app, userData)
   }
 })
+
+test('the active hand and view buttons hand the arrow keys back after a click', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host, center } = await openEditor(app, 'Arrows')
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+    const first = Number(await host.getAttribute('data-selection-start'))
+
+    const left = page
+      .getByRole('radiogroup', { name: 'Active hand' })
+      .getByRole('radio', { name: 'Left hand' })
+    await left.click()
+    await page.keyboard.press('ArrowUp')
+    await expect(host).not.toHaveAttribute('data-selection-start', String(first))
+    await expect(left).toBeChecked()
+
+    await page.getByRole('radio', { name: 'Roll' }).click()
+    await page.keyboard.press('ArrowLeft')
+    await expect(host).toHaveAttribute('data-selection-start', String(first))
+    await expect(host).toHaveAttribute('data-orientation', 'roll')
+
+    // From the keyboard the buttons keep focus and their own arrows.
+    await left.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(page.getByRole('radio', { name: 'Right hand' })).toBeFocused()
+    await expect(host).toHaveAttribute('data-selection-start', String(first))
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('a refused double-click says why and adds nothing', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host, center } = await openEditor(app, 'Refused')
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    const start = Number(await host.getAttribute('data-selection-start'))
+    const zoom = Number(await host.getAttribute('data-zoom'))
+    const box = await host.boundingBox()
+    const raw = await host.getAttribute('data-note-area')
+    if (!box || !raw) throw new Error('The canvas has no note area yet')
+    const [, y, , h] = raw.split(',').map(Number) as [number, number, number, number]
+    // Half a quarter before the note: a new quarter there runs into it.
+    await page.mouse.dblclick(center.x, box.y + y + h - (start - 200) * zoom)
+    await expect(page.getByText(/^Would overlap another/)).toBeVisible()
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    await expect(page.getByText(/^Would overlap another/)).toBeHidden()
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('Ctrl+arrow in a popover leaves the selected notes alone', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host, center } = await openEditor(app, 'Split keys')
+    await page.mouse.dblclick(center.x - 200, center.y)
+    await expect(host).toHaveAttribute('data-selection-hand', 'right')
+    const pitch = await host.getAttribute('data-note-pitches')
+
+    await page.getByRole('button', { name: 'Split…' }).click()
+    const popover = page.getByRole('dialog', { name: 'Split by pitch' })
+    await expect(popover).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+ArrowRight')
+    await expect(popover).toBeVisible()
+    await expect(host).toHaveAttribute('data-note-pitches', pitch ?? '')
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('Enter on Split’s Cancel button cancels', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, host, center } = await openEditor(app, 'Split cancel')
+    // Below middle C, so applying the split would move it to the left hand.
+    await page.mouse.dblclick(center.x - 200, center.y)
+    await expect(host).toHaveAttribute('data-selection-hand', 'right')
+    await page.getByRole('button', { name: 'Split…' }).click()
+    const popover = page.getByRole('dialog', { name: 'Split by pitch' })
+    await popover.getByRole('button', { name: 'Cancel' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(popover).toBeHidden()
+    await expect(host).toHaveAttribute('data-selection-hand', 'right')
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('an arrow in the velocity field steps from the typed number', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const { page, center } = await openEditor(app, 'Velocity')
+    await page.mouse.dblclick(center.x, center.y)
+    const velocity = page.getByRole('textbox', { name: 'Velocity' })
+    await velocity.fill('100')
+    await velocity.press('ArrowUp')
+    await expect(velocity).toHaveValue('101')
+    // One undo step for both.
+    await velocity.press('Enter')
+    await pressAccelerator(app, 'Z')
+    await expect(velocity).toHaveValue('80')
+  } finally {
+    await closeApp(app, userData)
+  }
+})

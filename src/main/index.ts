@@ -296,10 +296,13 @@ function registerFileHandlers(): void {
     checked(event, noPayloadSchema, payload)
     return openFromDialog(event)
   })
-  ipcMain.handle(IPC_CHANNELS.fileRead, (event, payload: unknown): Promise<OpenResult> => {
+  ipcMain.handle(IPC_CHANNELS.fileRead, async (event, payload: unknown): Promise<OpenResult> => {
     const { path } = checked(event, readFileSchema, payload)
-    if (!paths.has(path)) return Promise.resolve({ ok: false, reason: 'not-allowed' })
-    return readProjectFile(path)
+    if (!paths.has(path)) return { ok: false, reason: 'not-allowed' }
+    const result = await readProjectFile(path)
+    // It may have been deleted since the list was sent; sending it again checks each file.
+    if (!result.ok) recentChanged(await settings())
+    return result
   })
   ipcMain.handle(IPC_CHANNELS.settingsGet, async (event, payload: unknown) => {
     checked(event, noPayloadSchema, payload)

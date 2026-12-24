@@ -50,7 +50,7 @@ const nudge =
       view.grid,
     )
     if (deltaTick === 0 && deltaPitch === 0) return
-    flashRefusal(performEdit(moveNotes, { noteIds, deltaTick, deltaPitch }), 'selection')
+    flashRefusal(performEdit(moveNotes, { noteIds, deltaTick, deltaPitch }))
   }
 
 const GRID_BASES = [
@@ -236,14 +236,14 @@ export const registerEditCommands = (): (() => void) => {
     registerCommand(
       'edit.paste',
       () => {
-        flashRefusal(pasteClipboard(), 'selection')
+        flashRefusal(pasteClipboard())
       },
       { isEnabled: (ctx) => whenOpen(ctx) && useSelectionStore.getState().clipboard.length > 0 },
     ),
     registerCommand(
       'edit.duplicate',
       () => {
-        flashRefusal(duplicateSelection(), 'selection')
+        flashRefusal(duplicateSelection())
       },
       { isEnabled: hasSelection },
     ),

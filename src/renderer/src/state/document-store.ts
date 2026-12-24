@@ -96,5 +96,7 @@ export const startArrangement = (
   useViewStore.getState().resetForProject(project)
   // A notice about the previous arrangement doesn't carry over.
   useUiStore.getState().dismissBanner()
+  // A file opened from outside can arrive while a dialog is up.
+  useUiStore.getState().closeDialog()
   useUiStore.getState().setScreen('editor')
 }

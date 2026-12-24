@@ -13,7 +13,8 @@ export const startKeyboard = (platform: Platform): (() => void) => {
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.defaultPrevented || e.isComposing) return
     if (!shouldHandleKey(e, isEditable(e.target))) return
-    if (inPopover(e.target) && !e.ctrlKey && !e.metaKey) return
+    // Ctrl or Cmd chords (undo, copy) still act on the arrangement, except with an arrow.
+    if (inPopover(e.target) && (e.key.startsWith('Arrow') || !(e.ctrlKey || e.metaKey))) return
     const id = matchRendererKey(e, platform) ?? matchEditKey(e, platform)
     // A disabled command leaves the key to the browser: Esc cancels a dialog and
     // Space presses a focused button.
