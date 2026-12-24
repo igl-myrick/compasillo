@@ -602,3 +602,36 @@ test('hand buttons in the strip, and Split by pitch with Enter, undo and a keybo
     await closeApp(app, userData)
   }
 })
+
+test('a double-click on the edge between two keys adds the note on the key pressed', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'New arrangement' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New arrangement' })
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Edges')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    const host = page.getByTestId('editor-canvas')
+    const box = await host.boundingBox()
+    if (!box) throw new Error('The canvas has no size yet')
+    const y = box.y + box.height * 0.4
+    const pitchPressed = async (x: number): Promise<string | undefined> => {
+      await page.mouse.click(x, y)
+      return (await host.getAttribute('data-insertion'))?.split(',')[1]
+    }
+    // A key edge between a whole pixel and .8 past it: dblclick events report whole pixels.
+    let x = Math.round(box.x + box.width / 2)
+    let pressed: string | undefined
+    for (const end = x + 200; x < end; x++) {
+      const whole = await pitchPressed(x)
+      pressed = await pitchPressed(x + 0.8)
+      if (whole !== pressed) break
+      pressed = undefined
+    }
+    if (pressed === undefined) throw new Error('No key edge found')
+    await page.mouse.dblclick(x + 0.8, y)
+    await expect(host).toHaveAttribute('data-note-pitches', pressed)
+  } finally {
+    await closeApp(app, userData)
+  }
+})

@@ -447,12 +447,17 @@ export function EditorCanvas(): React.JSX.Element {
       return true
     }
 
+    // Where the last press was. dblclick reports whole pixels only, which can be the
+    // next key over from the one pressed.
+    let pressedAt: { x: number; y: number } | null = null
+
     const onPointerDown = (e: PointerEvent): void => {
       // Chromium lets audio start only from a user gesture; this is the first one.
       void startAudio()
       // Only the primary button starts a gesture.
       if (e.button !== 0) return
       const p = pointerInput(e)
+      pressedAt = p && { x: p.x, y: p.y }
       const env = gestureEnv()
       if (!p || !env) return
       if (pickSplitKey(e)) return
@@ -516,9 +521,10 @@ export function EditorCanvas(): React.JSX.Element {
       applyCursor()
     }
     const onDoubleClick = (e: MouseEvent): void => {
-      const p = pointerInput(e)
+      const event = pointerInput(e)
       const env = gestureEnv()
-      if (!p || !env) return
+      if (!event || !env) return
+      const p = { ...event, ...pressedAt }
       apply(controller.doubleClick(p, env), p, env)
     }
 
