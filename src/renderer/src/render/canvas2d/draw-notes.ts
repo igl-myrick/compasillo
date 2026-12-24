@@ -202,20 +202,6 @@ const drawInsertion = (
   ctx.beginPath()
   ctx.roundRect(cell.x, cell.y, cell.width, cell.height, radius)
   ctx.stroke()
-  // The cell's near edge in time: its bottom when falling, its left in the roll.
-  const area = frame.layout.noteArea
-  ctx.globalAlpha = 0.35
-  ctx.beginPath()
-  if (frame.view.orientation === 'falling') {
-    const y = cell.y + cell.height
-    ctx.moveTo(0, y)
-    ctx.lineTo(area.width, y)
-  } else {
-    ctx.moveTo(cell.x, 0)
-    ctx.lineTo(cell.x, area.height)
-  }
-  ctx.stroke()
-  ctx.globalAlpha = 1
   ctx.setLineDash([])
 }
 

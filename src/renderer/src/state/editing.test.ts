@@ -48,6 +48,12 @@ const addOne = (pitch = 60, startTick = 0): string => {
   return r.createdIds[0] ?? ''
 }
 
+/** What a click on empty space does. */
+const clickEmpty = (tick: number): void => {
+  useSelectionStore.getState().setInsertion({ tick, pitch: 60 })
+  useSelectionStore.getState().setSelection([])
+}
+
 describe('performEdit', () => {
   it('adds, selects the created note and can be undone', () => {
     const id = addOne()
@@ -150,17 +156,46 @@ describe('clipboard', () => {
     const ids = addTwo()
     useSelectionStore.getState().setSelection(ids)
     copySelection()
-    useSelectionStore.getState().setInsertion({ tick: 1920, pitch: 60 })
+    clickEmpty(1920)
     expect(pasteClipboard().ok).toBe(true)
     expect(starts()).toEqual([480, 720, 1920, 2160])
     expect(selection()).toHaveLength(2)
     expect(selection().some((id) => ids.includes(id))).toBe(false)
   })
 
-  it('pastes at tick 0 without an insertion point', () => {
+  it('pastes at the earliest selected note when notes are selected', () => {
     useSelectionStore.getState().setSelection(addTwo())
     copySelection()
-    useSelectionStore.getState().setInsertion(null)
+    clickEmpty(4800)
+    // Both by clicking and shift-clicking: a new selection forgets the outlined spot.
+    const late = addOne(72, 2880)
+    const early = addOne(71, 1920)
+    useSelectionStore.getState().pickNotes([late, early])
+    expect(pasteClipboard().ok).toBe(true)
+    expect(starts()).toEqual([480, 720, 1920, 1920, 2160, 2880])
+  })
+
+  it('pastes at the same spot again after undoing a paste', () => {
+    useSelectionStore.getState().setSelection(addTwo())
+    copySelection()
+    clickEmpty(1920)
+    pasteClipboard()
+    undoEdit()
+    expect(pasteClipboard().ok).toBe(true)
+    expect(starts()).toEqual([480, 720, 1920, 2160])
+  })
+
+  it('pastes cut notes back where they were', () => {
+    useSelectionStore.getState().setSelection(addTwo())
+    cutSelection()
+    expect(pasteClipboard().ok).toBe(true)
+    expect(starts()).toEqual([480, 720])
+  })
+
+  it('pastes at tick 0 with nothing outlined or selected', () => {
+    useSelectionStore.getState().setSelection(addTwo())
+    copySelection()
+    useSelectionStore.getState().clear()
     expect(pasteClipboard().ok).toBe(true)
     expect(starts()).toEqual([0, 240, 480, 720])
   })
@@ -168,7 +203,6 @@ describe('clipboard', () => {
   it('refuses a paste onto the originals and changes nothing', () => {
     useSelectionStore.getState().setSelection(addTwo())
     copySelection()
-    useSelectionStore.getState().setInsertion({ tick: 480, pitch: 60 })
     const before = useProjectStore.getState()
     const r = pasteClipboard()
     expect(r.ok).toBe(false)
@@ -187,7 +221,7 @@ describe('clipboard', () => {
     expect(historyLength()).toBe(steps + 1)
     undoEdit()
     expect(noteCount()).toBe(2)
-    useSelectionStore.getState().setInsertion({ tick: 4800, pitch: 60 })
+    clickEmpty(4800)
     expect(pasteClipboard().ok).toBe(true)
     expect(noteCount()).toBe(4)
   })

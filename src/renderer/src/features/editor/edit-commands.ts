@@ -213,7 +213,7 @@ export const registerEditCommands = (): (() => void) => {
       'edit.selectAll',
       () => {
         const track = useProjectStore.getState().project?.tracks[0]
-        if (track) useSelectionStore.getState().setSelection(track.notes.map((n) => n.id))
+        if (track) useSelectionStore.getState().pickNotes(track.notes.map((n) => n.id))
       },
       { isEnabled: whenOpen },
     ),

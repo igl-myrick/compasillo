@@ -251,9 +251,26 @@ test('copy and paste at the insertion point, and duplicate', async () => {
     // A click on empty space sets the insertion point there and deselects.
     await click(0.7, false)
     await expect(host).toHaveAttribute('data-selection-count', '0')
+    const spot = await host.getAttribute('data-insertion')
+    expect(spot).toMatch(/^\d+,\d+$/)
+    // Clicking a note drops the outline, so a paste would land on that note: refused.
+    await click(0.3, false)
+    await expect(host).toHaveAttribute('data-selection-count', '1')
+    await expect(host).toHaveAttribute('data-insertion', '')
+    await pressAccelerator(app, 'V')
+    await page.waitForTimeout(200)
+    await expect(host).toHaveAttribute('data-note-count', '1')
+    // Back to an empty spot: the paste goes there, and the outline hides behind it.
+    await click(0.7, false)
+    await expect(host).toHaveAttribute('data-insertion', spot ?? '')
     await pressAccelerator(app, 'V')
     await expect(host).toHaveAttribute('data-note-count', '2')
     await expect(host).toHaveAttribute('data-selection-count', '1')
+    await expect(host).toHaveAttribute('data-insertion', '')
+    await pressAccelerator(app, 'Z')
+    await expect(host).toHaveAttribute('data-insertion', spot ?? '')
+    await pressAccelerator(app, 'V')
+    await expect(host).toHaveAttribute('data-note-count', '2')
     await pressAccelerator(app, 'D')
     await expect(host).toHaveAttribute('data-note-count', '3')
   } finally {

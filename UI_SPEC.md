@@ -205,7 +205,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 |---|---|
 | Double-click empty | Place a note at the new-note length, in the active hand |
 | Alt + double-click empty (Option on macOS) | Place it in the other hand |
-| Click empty | Set the insertion point (snapped), clear the selection |
+| Click empty | Set the insertion point (snapped), clear the selection. It is forgotten when you select notes yourself (click, Shift-click, box, Select All, "Select them"), and only hidden while notes are selected by a paste or undo |
 | Drag on empty | Box select (Shift + drag adds) |
 | Click a note / Shift-click | Select / add to or remove from selection |
 | Double-click a note | Select it |
@@ -237,7 +237,7 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 - **Change labels:** on downbeat lines that carry a change, the text is set into a gap in the line, starting 6px past the add tab (near the line's start, where notes cross it less often than mid-line). Format, in this order, comma-separated: tempo, meter, key, e.g. "♩=88, 3/4, C♯m" (minor as "m"). Labels and all grid lines are drawn **behind notes** at reduced opacity, so notes crossing them stay fully visible and the label still reads around them. A click on a note goes to the note; otherwise a click on the label opens the tab popup.
 - **Mid-measure tempo (imported, D6):** a hollow notch at the exact tick, at the left edge (top in roll). Hover shows "♩=92, mid-measure". Click opens the tempo editor.
 - Measure 1's tempo, meter and key can be edited but not removed.
-- Keyboard path: Edit › Add Tempo / Meter / Key Change… opens the tab popup at the playhead's measure.
+- Keyboard path: Edit › Add Tempo / Meter / Key Change… opens the tab popup at the measure of the earliest selected note, else of the insertion point, else the first measure on screen.
 
 ### 6.5 Small states
 
@@ -247,7 +247,7 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Hover end edge | The resize cursor only; nothing is drawn (zone in §6.2) |
 | Selected | 2px white outline inside the note. The fill keeps its hand color |
 | Box select | Dashed white rectangle, white fill at 6%. Notes highlight as soon as the box touches them |
-| Insertion point (D23) | Dashed `insertion` outline of one grid cell at (tick, pitch), plus a faint dashed line across the grid at that tick |
+| Insertion point (D23) | Dashed `insertion` outline at (tick, pitch), as long as a new note. Not drawn while any note is selected, so only one place looks current. No line across the grid: that is the playhead's **(call: maintainer, slice 5)** |
 | Playhead | Solid white 1.5px line across the grid with a small cap at the left end (top in roll). Dragging the cap seeks |
 | **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color and gets a 2px `danger` outline. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |

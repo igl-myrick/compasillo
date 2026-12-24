@@ -7,9 +7,8 @@ import type { KeyChange, MeterChange, Project, TempoChange } from '../../model/t
 import { tabRect } from '../../render/markers'
 import { visibleTickRange, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams, type CanvasLayout } from '../../render/viewport'
-import { performEdit } from '../../state/editing'
+import { performEdit, targetTick } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
-import { useSelectionStore, type InsertionPoint } from '../../state/selection-store'
 import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import { tabHover } from './hover-close'
@@ -37,15 +36,15 @@ const REMOVE = {
 export const removeMarker = (kind: MarkerKind, tick: number): CommandResult =>
   performEdit(REMOVE[kind], { tick })
 
-/** The insertion point's measure, else the first measure whose downbeat is on screen. */
+/** The measure of `target` (editing's targetTick), else the first measure whose downbeat is on screen. */
 export const addChangeTarget = (
   project: Project,
-  insertion: InsertionPoint | null,
+  target: number | null,
   view: ViewParams,
 ): { measure: number; tick: number } => {
   const meters = project.meterChanges
-  if (insertion) {
-    const at = positionAt(meters, Math.max(0, insertion.tick))
+  if (target !== null) {
+    const at = positionAt(meters, Math.max(0, target))
     return { measure: at.measure, tick: at.measureStartTick }
   }
   const range = visibleTickRange(view)
@@ -66,8 +65,7 @@ export const openAddChange = (): void => {
   const project = useProjectStore.getState().project
   const before = useViewStore.getState()
   if (!project || !before.canvasLayout) return
-  const insertion = useSelectionStore.getState().insertion
-  const target = addChangeTarget(project, insertion, viewParams(before, before.canvasLayout))
+  const target = addChangeTarget(project, targetTick(), viewParams(before, before.canvasLayout))
   before.revealTick(target.tick)
   const after = useViewStore.getState()
   const layout = after.canvasLayout ?? before.canvasLayout

@@ -27,7 +27,7 @@ import { audition, startAudio, useAudioStore } from '../../state/audio'
 import { performEdit, tryEdit } from '../../state/editing'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
-import { useSelectionStore } from '../../state/selection-store'
+import { shownInsertion, useSelectionStore } from '../../state/selection-store'
 import { useSettingsStore } from '../../state/settings-store'
 import { useThemeStore } from '../../state/theme-store'
 import { useUiStore } from '../../state/ui-store'
@@ -143,7 +143,7 @@ export function EditorCanvas(): React.JSX.Element {
     let flashSource: ReturnType<typeof getRefusalFlash> = null
     let flashOverlay: EditorOverlay['flash'] = null
     const overlay = (): EditorOverlay => {
-      const { selection, insertion } = useSelectionStore.getState()
+      const { selection } = useSelectionStore.getState()
       if (selectionSet.source !== selection) {
         selectionSet = { source: selection, set: new Set(selection) }
       }
@@ -156,7 +156,7 @@ export function EditorCanvas(): React.JSX.Element {
         selection: selectionSet.set,
         hoverId,
         box,
-        insertion,
+        insertion: shownInsertion(useSelectionStore.getState()),
         preview,
         flash: flashOverlay,
         split: useUiStore.getState().split,
@@ -411,7 +411,7 @@ export function EditorCanvas(): React.JSX.Element {
           return
         }
         case 'select':
-          selection.setSelection(intent.ids)
+          selection.pickNotes(intent.ids)
           // Only a click or shift-click names notes to hear; box select never does.
           audition(intent.audition)
           return
@@ -420,12 +420,9 @@ export function EditorCanvas(): React.JSX.Element {
           selection.setSelection([])
           return
         case 'box': {
-          if (boxBase === null) {
-            boxBase = selection.selection
-            selection.setInsertion(null)
-          }
+          boxBase ??= selection.selection
           const ids = intent.additive ? [...new Set([...boxBase, ...intent.ids])] : intent.ids
-          selection.setSelection(ids)
+          selection.pickNotes(ids)
           box = intent.done ? null : intent.rect
           if (intent.done) boxBase = null
           loop.invalidate()
@@ -543,6 +540,8 @@ export function EditorCanvas(): React.JSX.Element {
       host.dataset['scroll'] = String(view.scrollTick)
       const area = view.canvasLayout?.noteArea
       if (area) host.dataset['noteArea'] = [area.x, area.y, area.width, area.height].join(',')
+      const spot = shownInsertion(useSelectionStore.getState())
+      host.dataset['insertion'] = spot ? `${String(spot.tick)},${String(spot.pitch)}` : ''
       host.dataset['layout'] = String(useProjectStore.getState().project?.layout ?? '')
       host.dataset['noteCount'] = String(
         useProjectStore.getState().project?.tracks[0]?.notes.length ?? 0,

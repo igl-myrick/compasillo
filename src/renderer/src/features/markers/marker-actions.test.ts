@@ -56,14 +56,14 @@ describe('marker actions', () => {
     expect(changesAt(project(), 3840).meter).toBeDefined()
   })
 
-  it('adds at the insertion point’s measure', () => {
-    expect(addChangeTarget(project(), { tick: 2000, pitch: 60 }, view(0))).toEqual({
+  it('adds at the measure of the given tick', () => {
+    expect(addChangeTarget(project(), 2000, view(0))).toEqual({
       measure: 2,
       tick: 1920,
     })
   })
 
-  it('adds at the first visible downbeat without an insertion point', () => {
+  it('adds at the first visible downbeat with nothing outlined or selected', () => {
     expect(addChangeTarget(project(), null, view(3840))).toEqual({ measure: 3, tick: 3840 })
     expect(addChangeTarget(project(), null, view(3000))).toEqual({ measure: 3, tick: 3840 })
   })

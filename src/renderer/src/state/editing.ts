@@ -3,10 +3,11 @@
 import { copyNotes, pasteNotes } from '../model/commands/clipboard'
 import { deleteNotes } from '../model/commands/notes'
 import type { Command, CommandResult } from '../model/commands/types'
+import type { Note } from '../model/types'
 import { canRedo, canUndo, record, redo, undo } from '../model/history'
 import { randomId } from './ids'
 import { useProjectStore } from './project-store'
-import { useSelectionStore } from './selection-store'
+import { shownInsertion, useSelectionStore } from './selection-store'
 
 const NO_PROJECT: CommandResult = { ok: false, reason: 'invalid', detail: 'No project is open' }
 
@@ -61,22 +62,42 @@ export const copySelection = (): void => {
   if (picked) useSelectionStore.getState().setClipboard(picked.notes)
 }
 
-/** Copies, then deletes: one undo step brings the notes back. */
+/**
+ * Copies, then deletes: one undo step brings the notes back. The insertion point goes to
+ * the earliest note, so pasting straight away puts them back too.
+ */
 export const cutSelection = (): CommandResult => {
   const picked = selectedNotes()
   if (!picked) return NOTHING_SELECTED
   useSelectionStore.getState().setClipboard(picked.notes)
-  return performEdit(deleteNotes, { noteIds: useSelectionStore.getState().selection }, [])
+  const first = earliestSelected()
+  const result = performEdit(deleteNotes, { noteIds: useSelectionStore.getState().selection }, [])
+  if (result.ok && first) {
+    useSelectionStore.getState().setInsertion({ tick: first.startTick, pitch: first.pitch })
+  }
+  return result
 }
 
-/** There is no playhead until slice 6, so with no insertion point paste goes to tick 0 (D23). */
+const earliestSelected = (): Note | null => {
+  const ids = new Set(useSelectionStore.getState().selection)
+  const notes = useProjectStore.getState().project?.tracks[0]?.notes ?? []
+  return notes
+    .filter((n) => ids.has(n.id))
+    .reduce<Note | null>((a, n) => (!a || n.startTick < a.startTick ? n : a), null)
+}
+
+/** Where the user is working (D23): the earliest selected note, else the insertion point. */
+export const targetTick = (): number | null =>
+  earliestSelected()?.startTick ?? shownInsertion(useSelectionStore.getState())?.tick ?? null
+
+/** There is no playhead until slice 6, so with no target paste goes to tick 0 (D23). */
 export const pasteClipboard = (): CommandResult => {
-  const { clipboard, insertion } = useSelectionStore.getState()
+  const { clipboard } = useSelectionStore.getState()
   const track = useProjectStore.getState().project?.tracks[0]
   if (!track || clipboard.length === 0) return NOTHING_TO_PASTE
   return performEdit(
     pasteNotes,
-    { trackId: track.id, clipboard, atTick: insertion?.tick ?? 0 },
+    { trackId: track.id, clipboard, atTick: targetTick() ?? 0 },
     'created',
   )
 }

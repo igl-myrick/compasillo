@@ -68,7 +68,7 @@ export function ProjectDrawer(): React.JSX.Element | null {
               <span>{blockerText(blockers, layout)}</span>
               <Button
                 onClick={() => {
-                  useSelectionStore.getState().setSelection(blockers.noteIds)
+                  useSelectionStore.getState().pickNotes(blockers.noteIds)
                 }}
               >
                 Select them

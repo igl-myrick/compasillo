@@ -136,13 +136,16 @@ describe('drawNotes', () => {
     expect(rect?.args.slice(0, 4)).toEqual([cell.x, cell.y, cell.width, cell.height])
   })
 
-  it('draws the insertion cell and its line', () => {
-    const project = withNotes([])
-    const calls = draw(frameFor('roll', project, { insertion: { tick: 480, pitch: 60 } }))
-    expect(calls.some((c) => c.op === 'roundRect')).toBe(true)
-    expect(calls).toContainEqual({ op: 'set:strokeStyle', args: [buildTheme().colors.insertion] })
-    expect(calls.filter((c) => c.op === 'stroke')).toHaveLength(2)
-  })
+  it.each(['falling', 'roll'] as const)(
+    'draws only the insertion cell in %s view',
+    (orientation) => {
+      const project = withNotes([])
+      const calls = draw(frameFor(orientation, project, { insertion: { tick: 480, pitch: 60 } }))
+      expect(calls.some((c) => c.op === 'roundRect')).toBe(true)
+      expect(calls).toContainEqual({ op: 'set:strokeStyle', args: [buildTheme().colors.insertion] })
+      expect(calls.filter((c) => c.op === 'stroke')).toHaveLength(1)
+    },
+  )
 
   it.each(['falling', 'roll'] as const)('places notes with noteRect in %s view', (orientation) => {
     const n = note({ id: 'a', pitch: 64, startTick: 240 })
