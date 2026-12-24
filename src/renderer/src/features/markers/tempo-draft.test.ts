@@ -13,6 +13,12 @@ describe('parseTempoDraft', () => {
     expect(parseTempoDraft(' 92.5 ', common)).toEqual({ ok: true, bpm: 92.5 })
   })
 
+  it('keeps the stored tempo when the displayed number is unchanged', () => {
+    // 100 shows as 66.67 in 6/8, which converts back to 100.01.
+    expect(parseTempoDraft('66.67', sixEight, 100)).toEqual({ ok: true, bpm: 100 })
+    expect(parseTempoDraft('60', sixEight, 100)).toEqual({ ok: true, bpm: 90 })
+  })
+
   it('states the limits in the displayed unit', () => {
     expect(parseTempoDraft('5', common)).toEqual({ ok: false, reason: 'Between 10 and 400' })
     expect(parseTempoDraft('401', common)).toEqual({ ok: false, reason: 'Between 10 and 400' })

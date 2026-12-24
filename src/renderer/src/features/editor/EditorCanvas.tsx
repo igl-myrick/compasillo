@@ -46,6 +46,7 @@ import { clampSplitPitch } from './split'
 import { refusalMessage } from './refusal'
 import {
   clearRefusalFlash,
+  flashRefusal,
   getRefusalFlash,
   messageAnchorIds,
   subscribeRefusalFlash,
@@ -439,10 +440,12 @@ export function EditorCanvas(): React.JSX.Element {
             },
             'created',
           )
-          // A refused placement changes nothing; showing the conflict comes later.
           if (result.ok) {
             selection.setInsertion(null)
             audition(result.createdIds)
+          } else {
+            // There was no drag to preview it, so the notes in the way flash (D10).
+            flashRefusal(result)
           }
           return
         }

@@ -69,6 +69,7 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `text.faint` | `#5d668c` | Measure numbers |
 | `accent` | `#45d3c4` | Primary buttons, focus rings, active rail icon, add tabs, toggles |
 | `accent.ink` | `#06201d` | Text on `accent` |
+| `accent.focus` | `rgba(69,211,196,.25)` | Focus ring around text fields |
 | `danger` | `#ff5d6c` | Conflicts and destructive actions only |
 | `danger.gap` | `#0a0f1e` | The dark line inside a conflict outline, so it shows on notes of any color |
 | `hand.right` | `#45d3c4` | Right-hand notes (default; per-project override) |
@@ -82,6 +83,9 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `grid.blackKeyLane` | `rgba(0,0,0,.18)` | Shading of black-key columns/rows |
 | `label.change` | `rgba(223,229,255,.55)` | Inline change labels |
 | `select.outline` | `#ffffff` | Selection outline, box-select border |
+| `select.box` | `rgba(255,255,255,.06)` | Box-select fill |
+| `note.hover` | `rgba(255,255,255,.14)` | Brightening of a hovered note |
+| `scrim` | `rgba(5,8,18,.7)` | Dimming behind a dialog |
 | `playhead` | `#ffffff` | Playhead line and cap |
 | `insertion` | `text.primary` | Insertion-point outline (dashed) |
 | `key.white` / `key.black` / `key.frame` | `#e8ebf3` / `#0f1426` / `#2a3360` | On-screen keyboard |
@@ -232,7 +236,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 - The grid value and snap state are saved as the D21 grid preference.
 - The Grid selector shows a vector note symbol plus the name ("♪ Eighth", "♪³ Eighth triplet").
 
-**Durations in musical terms:** the selection strip shows a selected note's length as musical values ("dotted quarter", "1 bar + eighth"). A length that matches no combination of grid values shows the nearest with "~" ("~ eighth"). With several notes of different lengths: "mixed".
+**Durations in musical terms:** the selection strip shows a selected note's length as musical values ("dotted quarter", "1 measure + eighth"). A length that matches no combination of grid values shows the nearest with "~" ("~ eighth"). With several notes of different lengths: "mixed".
 
 ### 6.4 Markers in the grid
 
@@ -259,7 +263,7 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |
 | Note on a black key | Filled with `hand.*.black` instead of the hand color |
 
-**Refused edits without a drag (call):** paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash the conflict outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for keyboard edits.
+**Refused edits without a drag (call):** a double-click that places a note, paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash the conflict outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for these edits.
 
 **Duplicate (call):** copies the selection and places the copies right after the selection's last end tick, same pitches and hands; the copies become the selection.
 
@@ -275,7 +279,7 @@ During playback the view follows the playhead when View › Follow Playhead is o
 
 ### 6.7 Zoom and scroll
 
-- **Time axis:** zoom with the bottom-bar − / + buttons, Ctrl+= / Ctrl+−, or Ctrl + mouse wheel (centered on the pointer). Scroll with the wheel (falling view) or Shift + wheel / horizontal wheel (piano roll). **Zoom to Fit** (Ctrl+0) fits the whole arrangement's length.
+- **Time axis:** zoom with the bottom-bar − / + buttons, Ctrl+= / Ctrl+−, or Ctrl + mouse wheel (centered on the pointer). Scroll with the wheel (falling view) or Shift + wheel / horizontal wheel (piano roll). Zooming out stops where notes are still readable, about 27 measures of 4/4 in the falling view at the default window size, so there is no "zoom to fit" command **(call: maintainer)**.
 - **Key axis, falling view:** always fits every key of the layout to the canvas width, like Showcase. No key-axis zoom or scroll. Notes fall in 12 even lanes per octave, like the back of a real piano's keys. White key fronts on the keyboard keep their full width, and black keys sit on their lanes (7⁄12 of a white key wide). The same holds in Showcase.
 - **Key axis, piano roll:** a fixed comfortable key height **(call: about 14px at 100% UI scale)**, scrolling vertically with the wheel. On open, it centers on the arrangement's pitch range (middle C when empty). If the whole layout fits at that height, there's no scrolling.
 - **Showcase:** always fits every key to the window width.
@@ -418,7 +422,7 @@ Ctrl means Cmd on macOS. Keys in *italics* are **position-based** (§10.2).
   - Note Length ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole, and when the length is not one grid value or its triplet; then no length is checked)
   - Grid ▸ 64th *Shift+1*, 32nd *Shift+2*, Sixteenth *Shift+3*, Eighth *Shift+4*, Quarter *Shift+5*, Half *Shift+6*, Whole *Shift+7*, Triplet *Ctrl+Shift+3* (unavailable on Whole)
   - Snap to Grid *G*
-- **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Zoom to Fit (Ctrl+0), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
+- **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
 - **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Preview Note Audio.
 - **Help:** Keyboard Shortcuts (Ctrl+/), Credits & Licenses; About on Windows/Linux.
 

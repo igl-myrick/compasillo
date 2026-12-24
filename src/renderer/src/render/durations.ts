@@ -54,10 +54,10 @@ const describeShort = (ticks: number): string => {
 }
 
 export const describeLength = (ticks: number, measureTicks: number): string => {
-  const bars = measureTicks > 0 ? Math.floor(ticks / measureTicks) : 0
-  if (bars === 0) return describeShort(ticks)
-  const whole = bars === 1 ? '1 bar' : `${String(bars)} bars`
-  const rest = ticks - bars * measureTicks
+  const measures = measureTicks > 0 ? Math.floor(ticks / measureTicks) : 0
+  if (measures === 0) return describeShort(ticks)
+  const whole = measures === 1 ? '1 measure' : `${String(measures)} measures`
+  const rest = ticks - measures * measureTicks
   return rest > 0 ? `${whole} + ${describeShort(rest)}` : whole
 }
 

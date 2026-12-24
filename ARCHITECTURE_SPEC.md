@@ -540,6 +540,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 8. More effects: sparks, ripple, smoke/mist, image backgrounds, custom gradients, combinations (D20).
 9. Update delivery and macOS signing (D22).
 10. Per-note spelling override (D27).
+11. An overview strip in the Editor that can be turned on or off, showing the whole arrangement at a glance (instead of a "zoom to fit" command).
 
 ## 10. Handed to the UI spec
 

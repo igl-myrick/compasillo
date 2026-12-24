@@ -71,3 +71,9 @@ export const GRID_IDS = [
   '64th',
   '64th-triplet',
 ] as const
+
+/** The longest file path accepted over IPC or from the settings file. */
+export const MAX_PATH_LENGTH = 4096
+
+/** The title of an arrangement whose title is blank, and of its file. */
+export const DEFAULT_TITLE = 'Untitled'

@@ -42,6 +42,14 @@ const openRecentMenu = (items: Item[]): Item => {
   return item
 }
 
+describe('View › Full Screen', () => {
+  it.each(['win32', 'linux', 'darwin'] as const)('works on %s with no page state', (platform) => {
+    // Electron's role does the work, so no page command has to turn it on.
+    const item = find(build(platform), 'view.fullScreen')
+    expect(item).toMatchObject({ role: 'togglefullscreen', enabled: true })
+  })
+})
+
 describe('File › Open Recent', () => {
   const recent = [
     { path: '/music/one.cmps', title: 'One' },

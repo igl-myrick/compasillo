@@ -132,6 +132,30 @@ test('a missing file is dimmed with Remove, and Remove lasts after a relaunch', 
   }
 })
 
+test('a file deleted while the app is open becomes missing when it fails to open', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recent-e2e-'))
+  const saved = join(folder, 'Deleted.cmps')
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await createArrangement(page, 'Deleted')
+    await answerSaveDialog(app, saved)
+    await pressAccelerator(app, 'S')
+    await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+    await page.getByRole('button', { name: 'Start' }).click()
+    const list = recentList(page)
+    await expect(list.getByRole('button', { name: 'Remove' })).toBeHidden()
+    rmSync(saved)
+    await answerMessageBoxes(app, 0)
+    await list.getByRole('button', { name: /Deleted/ }).click()
+    await expect.poll(() => messageBoxes(app)).toHaveLength(1)
+    await expect(list.getByRole('button', { name: 'Remove' })).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
 test('each recent file keeps its own title', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'recent-e2e-'))
   const first = join(folder, 'AAA.cmps')

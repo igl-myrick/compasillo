@@ -1,3 +1,4 @@
+import { inForce } from '../../model/time/changes'
 import { addMeterChange, changeMeterChange } from '../../model/commands/markers'
 import type { Meter } from '../../model/types'
 import { performEdit, tryEdit } from '../../state/editing'
@@ -22,7 +23,7 @@ export function MeterChangeDialog({
   const project = useProjectStore((s) => s.project)
   if (!project) return null
   const { tick, measure, existing } = popover
-  const initial: Meter = project.meterChanges.findLast((m) => m.tick <= tick) ?? {
+  const initial: Meter = inForce(project.meterChanges, tick) ?? {
     numerator: 4,
     denominator: 4,
   }

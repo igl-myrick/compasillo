@@ -1,10 +1,11 @@
+import { GRID_IDS } from '@shared/constants'
 import { runCommand } from '../../app/app-commands'
 import { Button } from '../../components/Button'
 import { Glyph } from '../../components/Glyph'
 import { Select, type SelectOption } from '../../components/Select'
 import type { GridId } from '../../model/grid'
 import { useViewStore } from '../../state/view-store'
-import { GRID_ORDER, gridLabel } from './grid-choice'
+import { gridLabel } from './grid-choice'
 import styles from './GridSelector.module.css'
 
 const GLYPH_SIZE = 18
@@ -25,7 +26,7 @@ function GridValue({ grid }: { grid: GridId }): React.JSX.Element {
   )
 }
 
-const OPTIONS: ReadonlyArray<SelectOption<GridId>> = GRID_ORDER.map((grid) => ({
+const OPTIONS: ReadonlyArray<SelectOption<GridId>> = GRID_IDS.map((grid) => ({
   value: grid,
   label: <GridValue grid={grid} />,
   text: gridLabel(grid).name,

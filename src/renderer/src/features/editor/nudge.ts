@@ -1,6 +1,7 @@
 // Arrow keys on the selection. This is the one place an arrow is mapped to an axis
 // (UI_SPEC §10.1): the falling view runs time vertically, the roll horizontally.
 import { GRID_TICKS, type GridId } from '../../model/grid'
+import { inForce } from '../../model/time/changes'
 import { measureLengthTicks } from '../../model/time/meter'
 import type { Project } from '../../model/types'
 import type { Orientation } from '../../render/transform'
@@ -36,10 +37,7 @@ export const farTimeStep = (project: Project, selection: readonly string[]): num
     t.notes.filter((n) => ids.has(n.id)).map((n) => n.startTick),
   )
   const earliest = starts.length > 0 ? Math.min(...starts) : 0
-  let meter = project.meterChanges[0]
-  for (const change of project.meterChanges) {
-    if (change.tick <= earliest) meter = change
-  }
+  const meter = inForce(project.meterChanges, earliest)
   return meter ? measureLengthTicks(meter) : 0
 }
 

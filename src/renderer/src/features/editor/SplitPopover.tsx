@@ -42,14 +42,15 @@ export function SplitPopover({ pitch }: { pitch: number }): React.JSX.Element {
       aria-label="Split by pitch"
       tabIndex={-1}
       onKeyDown={(e) => {
-        const handled =
-          e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === 'Escape'
+        // Enter on a button presses that button (Cancel must not apply).
+        const enter = e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)
+        const handled = e.key === 'ArrowUp' || e.key === 'ArrowDown' || enter || e.key === 'Escape'
         if (!handled) return
         e.preventDefault()
         e.stopPropagation()
         if (e.key === 'ArrowUp') step(1)
         else if (e.key === 'ArrowDown') step(-1)
-        else if (e.key === 'Enter') apply()
+        else if (enter) apply()
         else useUiStore.getState().closeSplit()
       }}
     >

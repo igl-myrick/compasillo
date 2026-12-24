@@ -92,11 +92,7 @@ export const createAudioController = (
       engine = contained(await deps.createEngine(), report)
       const info = await engine.loadSoundfont(file.bytes)
       if (import.meta.env.DEV) console.info('Soundfont key range', info.keyRange)
-      auditioner = createAuditioner(
-        engine,
-        () => performance.now(),
-        (cb, ms) => setTimeout(cb, ms),
-      )
+      auditioner = createAuditioner(engine, (cb, ms) => setTimeout(cb, ms))
       useAudioStore.setState({ status: 'ready', keyRange: info.keyRange })
     } catch (error) {
       report(error)

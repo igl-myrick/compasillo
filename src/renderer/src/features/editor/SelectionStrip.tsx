@@ -1,8 +1,9 @@
-// Floats beside the selection with its velocity and length. It follows the selection and
-// the view through narrow store subscriptions, never the draw loop.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+// Floats beside the selection with its velocity and length. React renders its contents;
+// its position follows the view through a store subscription that writes to the element,
+// so scrolling and zooming never re-render it.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LIMITS } from '@shared/constants'
-import type { Note } from '../../model/types'
+import type { Note, Project } from '../../model/types'
 import { changeVelocityBy, setVelocity } from '../../model/commands/notes'
 import { describeSelectionLength } from '../../render/durations'
 import { noteRect } from '../../render/transform'
@@ -68,10 +69,20 @@ const sharedVelocity = (notes: readonly Note[]): number | null => {
   return first && notes.every((n) => n.velocity === first.velocity) ? first.velocity : null
 }
 
-const selectedNotes = (): Note[] => {
-  const chosen = new Set(useSelectionStore.getState().selection)
-  const all = useProjectStore.getState().project?.tracks.flatMap((t) => t.notes) ?? []
-  return all.filter((n) => chosen.has(n.id))
+const notesIn = (project: Project | null, selection: readonly string[]): Note[] => {
+  const chosen = new Set(selection)
+  return project?.tracks.flatMap((t) => t.notes.filter((n) => chosen.has(n.id))) ?? []
+}
+
+const clampVelocity = (value: number): number =>
+  Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(value)))
+
+/** The number typed in the velocity field, or null when it holds none. */
+const typedVelocity = (text: string | null): number | null => {
+  const typed = text?.trim()
+  if (!typed) return null
+  const value = Number(typed)
+  return Number.isFinite(value) ? clampVelocity(value) : null
 }
 
 /**
@@ -80,14 +91,12 @@ const selectedNotes = (): Note[] => {
  * fires before the canvas can change the selection.
  */
 const commitVelocity = (typedText: string | null): void => {
-  const typed = typedText?.trim()
-  if (typed === undefined || typed === '') return
-  const value = Number(typed)
+  const velocity = typedVelocity(typedText)
   // Anything that isn't a number reverts to the shown value without an edit.
-  if (!Number.isFinite(value)) return
-  const velocity = Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(value)))
+  if (velocity === null) return
   const noteIds = useSelectionStore.getState().selection
-  if (velocity !== sharedVelocity(selectedNotes())) {
+  const notes = notesIn(useProjectStore.getState().project, noteIds)
+  if (velocity !== sharedVelocity(notes)) {
     performEdit(setVelocity, { noteIds, velocity })
   }
 }
@@ -105,15 +114,10 @@ export function SelectionStrip(): React.JSX.Element | null {
 function SelectionStripBody(): React.JSX.Element | null {
   const project = useProjectStore((s) => s.project)
   const selection = useSelectionStore((s) => s.selection)
-  const orientation = useViewStore((s) => s.orientation)
-  const pxPerTick = useViewStore((s) => s.pxPerTick)
-  const scrollTick = useViewStore((s) => s.scrollTick)
-  const pitchScrollPx = useViewStore((s) => s.pitchScrollPx)
-  const layout = useViewStore((s) => s.canvasLayout)
+  const hasLayout = useViewStore((s) => s.canvasLayout !== null)
   const split = useUiStore((s) => s.split)
 
   const ref = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState({ width: 0, height: 0 })
   // What the user is typing, until Enter or blur commits it; null shows the real value.
   const [draft, setDraft] = useState<string | null>(null)
   // Mirrors the draft synchronously: Enter and Escape blur the field inside their own
@@ -126,9 +130,8 @@ function SelectionStripBody(): React.JSX.Element | null {
 
   useReportTyping(draft !== null)
 
-  const chosen = new Set(selection)
-  const notes = (project?.tracks.flatMap((t) => t.notes) ?? []).filter((n) => chosen.has(n.id))
-  const visible = notes.length > 0 && project !== null && layout !== null
+  const notes = useMemo(() => notesIn(project, selection), [project, selection])
+  const visible = notes.length > 0 && project !== null && hasLayout
 
   // A press anywhere outside the strip applies a typed value first. Pressing the canvas
   // hides the strip before the field loses focus, so blur alone would drop the draft, and
@@ -148,31 +151,35 @@ function SelectionStripBody(): React.JSX.Element | null {
   })
 
   // Measured so the anchor can keep the whole strip inside the area; its text changes
-  // width as the velocity and length do, so it is watched rather than read once.
+  // width as the velocity and length do, so its size is watched.
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
-    const measure = (): void => {
-      const next = { width: el.offsetWidth, height: el.offsetHeight }
-      setSize((prev) => (prev.width === next.width && prev.height === next.height ? prev : next))
+    if (!el || !visible) return
+    const place = (): void => {
+      const state = useViewStore.getState()
+      const layout = state.canvasLayout
+      if (!layout) return
+      const view = viewParams(state, layout)
+      const anchor = stripAnchor(
+        view,
+        notes.map((n) => noteRect(view, n)),
+        { width: el.offsetWidth, height: el.offsetHeight },
+        view.viewport,
+      )
+      el.style.left = `${String(layout.noteArea.x + anchor.x)}px`
+      el.style.top = `${String(layout.noteArea.y + anchor.y)}px`
     }
-    measure()
-    const observer = new ResizeObserver(measure)
+    place()
+    const observer = new ResizeObserver(place)
     observer.observe(el)
+    const offView = useViewStore.subscribe(place)
     return () => {
       observer.disconnect()
+      offView()
     }
-  }, [visible])
+  }, [visible, notes])
 
   if (!visible) return null
-
-  const view = viewParams({ orientation, pxPerTick, scrollTick, pitchScrollPx }, layout)
-  const anchor = stripAnchor(
-    view,
-    notes.map((n) => noteRect(view, n)),
-    size,
-    view.viewport,
-  )
 
   const shared = sharedVelocity(notes)
   const shown = shared === null ? 'mixed' : String(shared)
@@ -187,17 +194,18 @@ function SelectionStripBody(): React.JSX.Element | null {
     commitVelocity(typed)
   }
   const nudge = (delta: number): void => {
+    const typed = typedVelocity(draftRef.current)
     changeDraft(null)
-    performEdit(changeVelocityBy, { noteIds: selection, delta })
+    // A number still being typed is where the step starts, in one undo step.
+    if (typed !== null) {
+      performEdit(setVelocity, { noteIds: selection, velocity: clampVelocity(typed + delta) })
+    } else {
+      performEdit(changeVelocityBy, { noteIds: selection, delta })
+    }
   }
 
   return (
-    <div
-      ref={ref}
-      className={styles.strip}
-      style={{ left: layout.noteArea.x + anchor.x, top: layout.noteArea.y + anchor.y }}
-      data-testid="selection-strip"
-    >
+    <div ref={ref} className={styles.strip} data-testid="selection-strip">
       <label className={styles.velocity}>
         <span className={styles.label}>Velocity</span>
         <input

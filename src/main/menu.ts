@@ -93,7 +93,8 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
     const result: Item = {
       id,
       label,
-      enabled: TEXT_COMMANDS.has(id) || enabled.has(id),
+      // An item with a role is Electron's own, so no page command turns it on.
+      enabled: extra.role !== undefined || TEXT_COMMANDS.has(id) || enabled.has(id),
       ...extra,
     }
     if (extra.type === 'checkbox' || extra.type === 'radio') result.checked = checked.has(id)
@@ -237,7 +238,6 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
       SEPARATOR,
       item('view.zoomIn', 'Zoom In'),
       item('view.zoomOut', 'Zoom Out'),
-      item('view.zoomFit', 'Zoom to Fit'),
       SEPARATOR,
       item('view.followPlayhead', 'Follow Playhead', { type: 'checkbox' }),
       SEPARATOR,

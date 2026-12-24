@@ -19,6 +19,11 @@ type Props<T extends string> = {
   className?: string | undefined
   /** Called when the selected segment is clicked again (More… opens its editor). */
   onReselect?: ((value: T) => void) | undefined
+  /**
+   * After a mouse click, drop focus, so window-level editor keys (arrows) work again.
+   * Keyboard choices keep focus on the group.
+   */
+  releaseFocusOnPointerChoice?: boolean
 }
 
 /** A radio group drawn as joined buttons. Arrow keys move and select; Tab leaves. */
@@ -30,6 +35,7 @@ export function Segmented<T extends string>({
   tooltip,
   className,
   onReselect,
+  releaseFocusOnPointerChoice = false,
 }: Props<T>): React.JSX.Element {
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   const enabled = options.filter((o) => !o.disabled)
@@ -74,9 +80,11 @@ export function Segmented<T extends string>({
             disabled={o.disabled}
             tabIndex={selected ? 0 : -1}
             className={selected ? `${styles.segment} ${styles.on}` : styles.segment}
-            onClick={() => {
+            onClick={(e) => {
               if (selected) onReselect?.(o.value)
               else onChange(o.value)
+              // A click made with a key has no click count.
+              if (releaseFocusOnPointerChoice && e.detail > 0) e.currentTarget.blur()
             }}
           >
             {o.label}

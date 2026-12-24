@@ -20,15 +20,11 @@ const setup = () => {
     }
     clock = target
   }
-  const auditioner = createAuditioner(
-    engine,
-    () => clock,
-    (cb, ms) => {
-      const t = { at: clock + ms, cb }
-      timers.push(t)
-      return t
-    },
-  )
+  const auditioner = createAuditioner(engine, (cb, ms) => {
+    const t = { at: clock + ms, cb }
+    timers.push(t)
+    return t
+  })
   return { engine, auditioner, advance }
 }
 

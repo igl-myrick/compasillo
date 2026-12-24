@@ -104,7 +104,7 @@ export const positionAt = (meters: readonly MeterChange[], tick: number): Musica
   return { measure: measuresBefore + index + 1, beat, tickInBeat: offset, measureStartTick }
 }
 
-/** Plain and dotted note values, whole down to 32nd, in ticks. */
+/** Plain and dotted note values, whole down to sixteenth, in ticks. */
 const NOTE_VALUE_TICKS = new Set([1920, 1440, 960, 720, 480, 360, 240, 120])
 
 /**

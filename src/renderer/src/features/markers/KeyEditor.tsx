@@ -1,3 +1,4 @@
+import { inForce } from '../../model/time/changes'
 import { useState, type KeyboardEvent } from 'react'
 import { Button } from '../../components/Button'
 import { Popover } from '../../components/Popover'
@@ -27,7 +28,7 @@ export function KeyEditor({ popover }: { popover: EditorPopover }): React.JSX.El
   const project = useProjectStore((s) => s.project)
   const { tick, measure, existing, anchor } = popover
   // The key in force here, which an import may have made a 7-sharp or 7-flat one.
-  const current = project?.keyChanges.findLast((k) => k.tick <= tick) ?? null
+  const current = (project && inForce(project.keyChanges, tick)) ?? null
   const [mode, setMode] = useState<Mode>(current?.mode ?? 'major')
   const [index, setIndex] = useState(() => {
     if (!current) return 0

@@ -42,6 +42,7 @@ export function TopBar(): React.JSX.Element {
         tooltip={viewTooltip}
         options={VIEWS}
         value={orientation}
+        releaseFocusOnPointerChoice
         onChange={(v) => {
           runCommand(v === 'falling' ? 'view.falling' : 'view.roll')
         }}

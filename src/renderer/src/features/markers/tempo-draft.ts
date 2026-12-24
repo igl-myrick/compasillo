@@ -3,7 +3,7 @@
 // the way in and its limits are stated in the unit the user sees.
 import { LIMITS } from '@shared/constants'
 import type { Meter } from '../../model/types'
-import { tempoLimitsInUnit, toStoredBpm } from '../../render/music-text'
+import { displayTempo, tempoLimitsInUnit, toStoredBpm } from '../../render/music-text'
 
 export type TempoDraftResult = { ok: true; bpm: number } | { ok: false; reason: string }
 
@@ -14,9 +14,17 @@ const readNumber = (text: string): number | null => {
   return NUMBER.test(trimmed) ? Number(trimmed) : null
 }
 
-export const parseTempoDraft = (text: string, meter: Meter): TempoDraftResult => {
+/**
+ * `current` is the stored tempo the field started from. The shown number is rounded, so
+ * converting it back can miss the stored one (100 shows as 66.67 in 6/8, which gives
+ * 100.01); a number still equal to the shown one keeps the stored tempo.
+ */
+export const parseTempoDraft = (text: string, meter: Meter, current?: number): TempoDraftResult => {
   const value = readNumber(text)
   if (value === null) return { ok: false, reason: 'Enter a number' }
+  if (current !== undefined && value === displayTempo(current, meter).value) {
+    return { ok: true, bpm: current }
+  }
   const bpm = toStoredBpm(value, meter)
   const [low, high] = LIMITS.bpm
   if (bpm < low || bpm > high) {

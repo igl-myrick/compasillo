@@ -1,6 +1,8 @@
 // Tempo, meter and key markers in the grid (UI_SPEC §6.4): what to draw in a tick
 // range, and where it sits on screen. Geometry comes from the transform's screen
 // points for a downbeat line, so nothing here knows which view is showing.
+import { inForce } from '../model/time/changes'
+import { PPQ } from '@shared/constants'
 import { measureStartsInRange, positionAt } from '../model/time/meter'
 import type { Meter, MeterChange, Project, TempoChange } from '../model/types'
 import {
@@ -48,7 +50,7 @@ type Point = { x: number; y: number }
 export type MarkerLine = { from: Point; to: Point }
 
 const meterAt = (meters: readonly MeterChange[], tick: number): Meter => {
-  const m = meters.findLast((c) => c.tick <= tick) ?? meters[0]
+  const m = inForce(meters, tick)
   if (!m) throw new Error('A project always has a meter at tick 0')
   return m
 }
@@ -169,7 +171,7 @@ const towardEarlier = (view: ViewParams, tick: number, along: Point): Point => {
   const at = (t: number) =>
     center(noteRect(view, { startTick: t, durationTicks: 0, pitch: view.pitch.low }))
   const now = at(tick)
-  const later = at(tick + 480)
+  const later = at(tick + PPQ)
   const normal = { x: -along.y, y: along.x }
   const toLater = (later.x - now.x) * normal.x + (later.y - now.y) * normal.y
   return toLater > 0 ? { x: -normal.x, y: -normal.y } : normal

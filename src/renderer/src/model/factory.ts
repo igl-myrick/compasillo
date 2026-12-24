@@ -1,4 +1,9 @@
-import { CURRENT_SCHEMA_VERSION, DEFAULT_BACKGROUND, PROJECT_FORMAT_ID } from '@shared/constants'
+import {
+  CURRENT_SCHEMA_VERSION,
+  DEFAULT_BACKGROUND,
+  PROJECT_FORMAT_ID,
+  DEFAULT_TITLE,
+} from '@shared/constants'
 import { projectSchemaV1 } from '@shared/project-schema'
 import type { IdGenerator } from './ids'
 import { roundBpm } from './time/tempo'
@@ -13,8 +18,6 @@ export type NewProjectOptions = {
   bpm?: number
   key?: Key
 }
-
-export const DEFAULT_TITLE = 'Untitled'
 
 /**
  * Text is trimmed (a blank title becomes "Untitled", a blank composer or arranger is

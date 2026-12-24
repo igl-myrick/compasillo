@@ -1,3 +1,4 @@
+import { inForce } from '../../model/time/changes'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '../../components/Button'
 import { Glyph } from '../../components/Glyph'
@@ -20,9 +21,6 @@ type TempoPopover = Extract<MarkerPopover, { existing: boolean }>
 const close = (): void => {
   useUiStore.getState().closeMarkerPopover()
 }
-
-const inForce = <T extends { tick: number }>(list: readonly T[], tick: number): T | undefined =>
-  list.findLast((m) => m.tick <= tick) ?? list[0]
 
 /** The unit follows the meter in force at the tick (D6). */
 const meterAt = (project: Project, tick: number): Meter =>
@@ -47,7 +45,7 @@ export function TempoEditor({ popover }: { popover: TempoPopover }): React.JSX.E
   const tapper = useRef<ReturnType<typeof createTapTempo> | null>(null)
   if (!project || !meter || !shown) return null
 
-  const result = parseTempoDraft(text, meter)
+  const result = parseTempoDraft(text, meter, startBpm)
   const title = `Tempo · ${positionText(project.meterChanges, tick)}`
 
   const apply = (): void => {

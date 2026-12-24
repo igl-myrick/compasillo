@@ -22,6 +22,10 @@ const ban = {
     group: ['electron/*', 'node:*'],
     message: 'Renderer and shared code reach Node and Electron only through the preload API.',
   },
+  mainAndPreload: {
+    group: ['**/main', '**/main/**', '**/preload', '**/preload/**'],
+    message: 'Renderer and shared code reach main only through the preload API.',
+  },
   modelOnly: {
     group: [
       'react',
@@ -54,15 +58,45 @@ const ban = {
   },
 }
 
-const restrict = (...entries) => [
-  'error',
-  {
-    paths: entries.flatMap(({ paths = [], message }) => paths.map((name) => ({ name, message }))),
-    patterns: entries
-      .map(({ paths: _paths, ...pattern }) => pattern)
-      .filter((pattern) => pattern.group || pattern.regex),
-  },
-]
+const noDefaultExport = { selector: 'ExportDefaultDeclaration', message: 'Use named exports.' }
+
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** A ban's names and patterns as one regular expression, for import(). */
+const asRegex = ({ paths = [], group = [], regex }) =>
+  regex ??
+  [
+    ...paths.map((name) => `^${escaped(name)}$`),
+    // The patterns used here are only 'name', 'name/*', '**/folder' and '**/folder/**'.
+    ...group.map((pattern) => {
+      const folder = pattern.startsWith('**/')
+      const name = pattern.replace(/^\*\*\//, '').replace(/\*+$/, '')
+      const open = pattern.endsWith('*')
+      return `${folder ? '(^|/)' : '^'}${escaped(name)}${open ? '' : '$'}`
+    }),
+  ].join('|')
+
+/** The bans for a folder. no-restricted-imports doesn't see import(), so each ban is stated twice. */
+const restrict = (...entries) => ({
+  'no-restricted-imports': [
+    'error',
+    {
+      paths: entries.flatMap(({ paths = [], message }) => paths.map((name) => ({ name, message }))),
+      patterns: entries
+        .map(({ paths: _paths, ...pattern }) => pattern)
+        .filter((pattern) => pattern.group || pattern.regex),
+    },
+  ],
+  'no-restricted-syntax': [
+    'error',
+    noDefaultExport,
+    ...entries.map((entry) => ({
+      // A selector's regular expression can't hold a plain slash.
+      selector: `ImportExpression[source.value=/${asRegex(entry).replaceAll('/', '\\u002F')}/]`,
+      message: entry.message,
+    })),
+  ],
+})
 
 export default tseslint.config(
   {
@@ -74,6 +108,8 @@ export default tseslint.config(
       '.superpowers/**',
       'test-results/**',
       'playwright-report/**',
+      // Agents' worktrees are checkouts of their own.
+      '.claude/**',
     ],
   },
   {
@@ -95,51 +131,38 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: ['**/*.config.*'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        { selector: 'ExportDefaultDeclaration', message: 'Use named exports.' },
-      ],
-    },
-  },
-  {
     files: ['src/renderer/**/*.tsx'],
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': restrict(ban.spessasynth, ban.tonejsMidi) },
+    rules: restrict(ban.spessasynth, ban.tonejsMidi),
   },
   {
     files: ['src/preload/**/*.ts'],
-    rules: { 'no-restricted-imports': restrict(ban.preloadOnly) },
+    rules: restrict(ban.preloadOnly),
   },
   {
     files: ['src/shared/**/*.ts', 'src/renderer/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': restrict(ban.spessasynth, ban.tonejsMidi, ban.nodeAndElectron),
-    },
+    rules: restrict(ban.spessasynth, ban.tonejsMidi, ban.nodeAndElectron, ban.mainAndPreload),
   },
   {
     files: ['src/renderer/src/audio/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': restrict(ban.tonejsMidi, ban.nodeAndElectron) },
+    rules: restrict(ban.tonejsMidi, ban.nodeAndElectron, ban.mainAndPreload),
   },
   {
     files: ['src/renderer/src/midi/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': restrict(ban.spessasynth, ban.nodeAndElectron) },
+    rules: restrict(ban.spessasynth, ban.nodeAndElectron, ban.mainAndPreload),
   },
   {
     files: ['src/renderer/src/model/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': restrict(
-        ban.spessasynth,
-        ban.tonejsMidi,
-        ban.nodeAndElectron,
-        ban.modelOnly,
-      ),
-    },
+    rules: restrict(
+      ban.spessasynth,
+      ban.tonejsMidi,
+      ban.nodeAndElectron,
+      ban.mainAndPreload,
+      ban.modelOnly,
+    ),
   },
 )
