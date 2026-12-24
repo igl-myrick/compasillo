@@ -91,13 +91,6 @@ const registerViewCommands = (): void => {
     },
     whenOpen,
   )
-  registerCommand(
-    'view.zoomFit',
-    () => {
-      view().zoomFit()
-    },
-    whenOpen,
-  )
 }
 
 export const registerAppCommands = (): void => {

@@ -279,7 +279,7 @@ During playback the view follows the playhead when View › Follow Playhead is o
 
 ### 6.7 Zoom and scroll
 
-- **Time axis:** zoom with the bottom-bar − / + buttons, Ctrl+= / Ctrl+−, or Ctrl + mouse wheel (centered on the pointer). Scroll with the wheel (falling view) or Shift + wheel / horizontal wheel (piano roll). **Zoom to Fit** (Ctrl+0) fits the whole arrangement's length.
+- **Time axis:** zoom with the bottom-bar − / + buttons, Ctrl+= / Ctrl+−, or Ctrl + mouse wheel (centered on the pointer). Scroll with the wheel (falling view) or Shift + wheel / horizontal wheel (piano roll). Zooming out stops where notes are still readable, about 27 measures of 4/4 in the falling view at the default window size, so there is no "zoom to fit" command **(call: maintainer)**.
 - **Key axis, falling view:** always fits every key of the layout to the canvas width, like Showcase. No key-axis zoom or scroll. Notes fall in 12 even lanes per octave, like the back of a real piano's keys. White key fronts on the keyboard keep their full width, and black keys sit on their lanes (7⁄12 of a white key wide). The same holds in Showcase.
 - **Key axis, piano roll:** a fixed comfortable key height **(call: about 14px at 100% UI scale)**, scrolling vertically with the wheel. On open, it centers on the arrangement's pitch range (middle C when empty). If the whole layout fits at that height, there's no scrolling.
 - **Showcase:** always fits every key to the window width.
@@ -422,7 +422,7 @@ Ctrl means Cmd on macOS. Keys in *italics* are **position-based** (§10.2).
   - Note Length ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole, and when the length is not one grid value or its triplet; then no length is checked)
   - Grid ▸ 64th *Shift+1*, 32nd *Shift+2*, Sixteenth *Shift+3*, Eighth *Shift+4*, Quarter *Shift+5*, Half *Shift+6*, Whole *Shift+7*, Triplet *Ctrl+Shift+3* (unavailable on Whole)
   - Snap to Grid *G*
-- **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Zoom to Fit (Ctrl+0), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
+- **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
 - **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Preview Note Audio.
 - **Help:** Keyboard Shortcuts (Ctrl+/), Credits & Licenses; About on Windows/Linux.
 

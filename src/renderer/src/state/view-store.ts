@@ -14,7 +14,6 @@ import {
   scrollTimeBy,
   timeExtentPx,
   zoomAt,
-  zoomToFit,
   type CanvasLayout,
   type ViewState,
 } from '../render/viewport'
@@ -42,7 +41,6 @@ interface ViewStore extends ViewState {
   setCanvasSize(size: Size): void
   resetForProject(project: Project): void
   zoomBy(factor: number, anchorPx?: number): void
-  zoomFit(): void
   scrollTime(px: number): void
   /** Scrolls only if `tick` is off screen or at its very edge, leaving it near the start. */
   revealTick(tick: number): void
@@ -117,13 +115,6 @@ export const useViewStore = create<ViewStore>()((set, get) => ({
     const anchor =
       anchorPx ?? (s.canvasLayout ? timeExtentPx(s.orientation, s.canvasLayout) / 2 : 0)
     set(zoomAt(viewState(s), factor, anchor, p))
-  },
-
-  zoomFit: () => {
-    const p = project()
-    const s = get()
-    if (!p || !s.canvasLayout) return
-    set(zoomToFit(viewState(s), p, s.canvasLayout))
   },
 
   scrollTime: (px) => {

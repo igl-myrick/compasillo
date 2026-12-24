@@ -17,7 +17,6 @@ import {
   viewParams,
   whiteKeyCount,
   zoomAt,
-  zoomToFit,
   type ViewState,
 } from './viewport'
 
@@ -153,18 +152,11 @@ describe('scrolling', () => {
   })
 })
 
-describe('zoomToFit', () => {
-  it('fits the content, from the start', () => {
-    const l = layoutCanvas('falling', { width: 1040, height: 800 }, R88)
-    const z = zoomToFit(state({ scrollTick: 5000 }), project(), l)
-    expect(timeExtentPx('falling', l)).toBe(700)
-    expect(z.pxPerTick).toBeCloseTo(700 / 15360)
-    expect(z.scrollTick).toBe(0)
-  })
-
-  it('falls back to the minimum zoom with no room', () => {
-    const l = layoutCanvas('falling', { width: 0, height: 0 }, R88)
-    expect(zoomToFit(state(), project(), l).pxPerTick).toBe(ZOOM_LIMITS.min)
+describe('timeExtentPx', () => {
+  it('is the note area along the time axis', () => {
+    expect(
+      timeExtentPx('falling', layoutCanvas('falling', { width: 1040, height: 800 }, R88)),
+    ).toBe(700)
   })
 })
 

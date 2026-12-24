@@ -56,7 +56,8 @@ test('slice smoke: create an arrangement, zoom, scroll and switch views', async 
     // 4. Zoom shortcuts.
     await pressAccelerator(app, '=')
     await expect(host).toHaveAttribute('data-zoom', '0.125')
-    await pressAccelerator(app, '0')
+    await pressAccelerator(app, '-')
+    await expect(host).toHaveAttribute('data-zoom', '0.1')
     await expect(host).toHaveAttribute('data-scroll', '0')
 
     // 5. Wheel up shows later music in falling view.

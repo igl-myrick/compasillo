@@ -123,16 +123,6 @@ export const zoomAt = (
   }
 }
 
-export const zoomToFit = (state: ViewState, project: Project, layout: CanvasLayout): ViewState => {
-  const extent = timeExtentPx(state.orientation, layout)
-  const fit = extent / contentEndTick(project)
-  return {
-    ...state,
-    pxPerTick: clamp(Number.isFinite(fit) ? fit : 0, ZOOM_LIMITS.min, ZOOM_LIMITS.max),
-    scrollTick: 0,
-  }
-}
-
 export const scrollTimeBy = (state: ViewState, px: number, project: Project): ViewState => ({
   ...state,
   scrollTick: clampScroll(

@@ -238,7 +238,6 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
       SEPARATOR,
       item('view.zoomIn', 'Zoom In'),
       item('view.zoomOut', 'Zoom Out'),
-      item('view.zoomFit', 'Zoom to Fit'),
       SEPARATOR,
       item('view.followPlayhead', 'Follow Playhead', { type: 'checkbox' }),
       SEPARATOR,
