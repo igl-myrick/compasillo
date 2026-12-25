@@ -131,3 +131,31 @@ On macOS and Linux:
 - [ ] The playhead meets each note as it sounds, also with Bluetooth headphones.
 - [ ] Playback carries on evenly while the window is minimized or covered, and after it comes back.
 - [ ] Unplugging or switching the audio device while playing doesn't stop the playhead, and sound comes back in step with it.
+
+## Slice 6: Showcase (branch `slice-6/showcase`)
+
+On macOS and Linux:
+
+- [ ] In Showcase, the Full screen button and Ctrl+Cmd+F (F11 on Linux) enter and leave full screen. Esc leaves full screen first, then Showcase.
+- [ ] Linux: the menu bar is hidden in full screen, its shortcuts still work there (Ctrl+S, F11), and it's back after leaving full screen.
+- [ ] The display stays awake while Showcase plays, and can sleep again once it's paused.
+- [ ] The controls and the mouse cursor hide while playing, and moving the mouse brings them back for about 2 seconds.
+- [ ] After clicking a button, switching to another app and back, Space still plays and pauses.
+
+## Showcase frame rate
+
+Run by hand, since CI machines have no real GPU. It plays a dense piece (40 notes a second) full screen for 20 seconds at the display's own size, then at 4K-equivalent, and fails if more than 1% of the frames at the display's own size take over 20 ms:
+
+```sh
+pnpm build
+pnpm exec playwright test -c playwright.perf.config.ts
+```
+
+| Date | Machine | Canvas | Median | 95% | 99% | Over 20 ms |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | Windows 11 laptop, Ryzen 7 7730U | 1920×1080 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
+| 2026-12-24 | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
+
+The runs so far are from before backgrounds, guide lines, note names, the title card and key glow were drawn. Run it again once they are.
+
+- [ ] Run it on a Linux desktop with a dedicated GPU.
