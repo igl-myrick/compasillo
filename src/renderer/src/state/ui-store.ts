@@ -2,7 +2,9 @@ import { create } from 'zustand'
 import type { AppPlatform } from '@shared/ipc'
 import type { Rect } from '../render/transform'
 
-export type Screen = 'start' | 'editor'
+export type Screen = 'start' | 'editor' | 'showcase'
+/** The screen Showcase was opened from, and goes back to. */
+export type ShowcaseFrom = 'editor' | 'start'
 export type DialogId = 'newArrangement' | 'settings' | 'goToMeasure'
 export type DrawerId = 'project' | 'look' | 'shortcuts'
 
@@ -31,6 +33,9 @@ export type Panel =
 
 interface UiState {
   screen: Screen
+  showcaseFrom: ShowcaseFrom
+  /** As main last reported it. */
+  fullScreen: boolean
   dialog: DialogId | null
   /** Read it through openDrawerOf, splitOf or markerPopoverOf. */
   panel: Panel | null
@@ -44,6 +49,9 @@ interface UiState {
   /** A one-line notice at the top of the editor, e.g. after a file was repaired. */
   banner: string | null
   setScreen(screen: Screen): void
+  /** Only shows it; open-showcase.ts sets up playback. */
+  openShowcase(from: ShowcaseFrom): void
+  setFullScreen(on: boolean): void
   /** Closes a popover under it, which would otherwise take the dialog's Esc. */
   openDialog(dialog: DialogId): void
   closeDialog(): void
@@ -62,6 +70,8 @@ interface UiState {
 
 export const useUiStore = create<UiState>()((set) => ({
   screen: 'start',
+  showcaseFrom: 'editor',
+  fullScreen: false,
   dialog: null,
   panel: null,
   platform: 'win32',
@@ -71,6 +81,12 @@ export const useUiStore = create<UiState>()((set) => ({
   banner: null,
   setScreen: (screen) => {
     set(screen === 'start' ? { screen, panel: null, banner: null } : { screen, panel: null })
+  },
+  openShowcase: (showcaseFrom) => {
+    set({ screen: 'showcase', showcaseFrom, panel: null, dialog: null })
+  },
+  setFullScreen: (fullScreen) => {
+    set({ fullScreen })
   },
   openDialog: (dialog) => {
     set((s) => ({ dialog, panel: s.panel?.kind === 'drawer' ? s.panel : null }))

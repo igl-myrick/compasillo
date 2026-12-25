@@ -1,9 +1,11 @@
 // Canvas 2D implementation of the Renderer. Everything it needs arrives in the
 // FrameInput; it never reads CSS or the DOM, so it runs against a recording context.
+import { drawBackground } from './draw-background'
+import { drawKeyboard } from './draw-keyboard'
 import { drawMarkers, labelWidth } from './draw-markers'
 import { drawNotes } from './draw-notes'
+import { drawShowcaseFrame } from './draw-showcase'
 import { planGridLines, type GridLine } from '../grid-lines'
-import { planKeyboard } from '../keyboard-keys'
 import { planMarkers, tabRect, type MarkerPlan } from '../markers'
 import { isBlackKey } from '../pitch-axis'
 import {
@@ -38,19 +40,6 @@ const snapLine = (c: number, dpr: number, extent: number): { at: number; width: 
   const centerDev = Math.round(c * dpr - half) + half
   const clamped = Math.min(Math.max(centerDev, half), extent * dpr - half)
   return { at: clamped / dpr, width: devWidth / dpr }
-}
-
-const drawBackground = (ctx: DrawContext, frame: FrameInput, size: Size): void => {
-  const { colors } = frame.theme
-  // The gradient runs along the time axis: away from the keyboard in both views.
-  const gradient =
-    frame.view.orientation === 'falling'
-      ? ctx.createLinearGradient(0, 0, 0, size.height)
-      : ctx.createLinearGradient(0, 0, size.width, 0)
-  gradient.addColorStop(0, colors['bg.gradientTop'])
-  gradient.addColorStop(1, colors['bg.gradientBottom'])
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, size.width, size.height)
 }
 
 const drawBlackKeyLanes = (ctx: DrawContext, frame: FrameInput, size: Size): void => {
@@ -188,38 +177,6 @@ const drawPlayhead = (ctx: DrawContext, frame: FrameInput): void => {
   ctx.fill()
 }
 
-const drawKeyboard = (ctx: DrawContext, frame: FrameInput): void => {
-  const { colors } = frame.theme
-  const kb = frame.layout.keyboard
-  const falling = frame.view.orientation === 'falling'
-  // The roll gives every pitch an equal row, so the white keys continue behind the
-  // black ones: the whole keyboard starts white there.
-  ctx.fillStyle = falling ? colors['key.frame'] : colors['key.white']
-  ctx.fillRect(kb.x, kb.y, kb.width, kb.height)
-  const keys = planKeyboard(frame.view, frame.layout)
-  ctx.fillStyle = colors['key.white']
-  for (const k of keys) {
-    if (!k.black) ctx.fillRect(k.rect.x, k.rect.y, k.rect.width, k.rect.height)
-  }
-  // 1px seams in the frame color where two white keys meet.
-  ctx.fillStyle = colors['key.frame']
-  for (const k of keys) {
-    if (falling) {
-      if (!k.black && k.rect.x > kb.x) ctx.fillRect(k.rect.x, k.rect.y, 1, k.rect.height)
-    } else if (k.black) {
-      // The white keys either side meet halfway across the black key's row.
-      const y = Math.round(k.rect.y + k.rect.height / 2)
-      ctx.fillRect(kb.x, y, kb.width - k.rect.width, 1)
-    } else if (!isBlackKey(k.pitch + 1)) {
-      ctx.fillRect(k.rect.x, k.rect.y, k.rect.width, 1)
-    }
-  }
-  ctx.fillStyle = colors['key.black']
-  for (const k of keys) {
-    if (k.black) ctx.fillRect(k.rect.x, k.rect.y, k.rect.width, k.rect.height)
-  }
-}
-
 export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Canvas 2D is not available')
@@ -249,7 +206,7 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
       ctx.clip()
       // View positions are relative to the note area's corner.
       ctx.translate(area.x, area.y)
-      drawBackground(ctx, frame, size)
+      drawBackground(ctx, frame.theme.colors, frame.view.orientation, size)
       drawBlackKeyLanes(ctx, frame, size)
       const markers = planMarkers(frame.project, visibleTickRange(frame.view))
       const downbeats = drawGrid(ctx, frame, size, dpr, markers)
@@ -259,7 +216,12 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
       drawPlayhead(ctx, frame)
       ctx.restore()
 
-      drawKeyboard(ctx, frame)
+      drawKeyboard(ctx, frame.view, frame.layout, frame.theme.colors)
+    },
+    drawShowcase: (frame) => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.clearRect(0, 0, cssSize.width, cssSize.height)
+      drawShowcaseFrame(ctx, frame)
     },
     measureLabel: (label) => labelWidth(ctx, label.parts),
     dispose: () => {

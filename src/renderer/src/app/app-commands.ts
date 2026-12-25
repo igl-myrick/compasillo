@@ -2,6 +2,7 @@
 // no single screen.
 import { ZOOM_STEP } from '../render/viewport'
 import { fileActions } from '../features/files/app-file-actions'
+import { openShowcase } from '../features/showcase/open-showcase'
 import { useAudioStore } from '../state/audio'
 import { settleView, useFollowStore } from '../state/follow'
 import { canPlay, playback } from '../state/playback'
@@ -14,6 +15,7 @@ import { createCommandRegistry, type CommandContext } from './commands'
 const context = (): CommandContext => ({
   hasArrangement: useProjectStore.getState().project !== null,
   dialogOpen: commandsBlocked(useUiStore.getState()),
+  showcase: useUiStore.getState().screen === 'showcase',
 })
 
 const registry = createCommandRegistry(context)
@@ -51,11 +53,13 @@ export const startCommandSync = (): (() => void) => {
 }
 
 const hasArrangement = (ctx: CommandContext): boolean => ctx.hasArrangement
+/** For what only the Editor has: its views, drawers and playhead. */
+const inEditor = (ctx: CommandContext): boolean => ctx.hasArrangement && !ctx.showcase
 
 const view = (): ReturnType<typeof useViewStore.getState> => useViewStore.getState()
 
 const registerViewCommands = (): void => {
-  const whenOpen = { isEnabled: hasArrangement }
+  const whenOpen = { isEnabled: inEditor }
   registerCommand(
     'view.falling',
     () => {
@@ -98,6 +102,16 @@ const registerViewCommands = (): void => {
   )
 }
 
+const registerShowcaseCommands = (): void => {
+  const open = (at: 'beginning' | 'playhead') => (): void => {
+    // Fields commit on blur, and a menu shortcut doesn't blur them.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    openShowcase('editor', at)
+  }
+  registerCommand('view.showcase', open('beginning'), { isEnabled: inEditor })
+  registerCommand('view.showcaseFromPlayhead', open('playhead'), { isEnabled: inEditor })
+}
+
 const registerPlaybackCommands = (): void => {
   registerCommand('playback.toggle', playback.toggle, {
     isEnabled: (ctx) => ctx.hasArrangement && canPlay(useProjectStore.getState().project),
@@ -106,7 +120,8 @@ const registerPlaybackCommands = (): void => {
     'playback.toStart',
     () => {
       playback.toStart()
-      view().revealTick(0)
+      // Showcase has its own picture; the Editor's view stays where it was.
+      if (useUiStore.getState().screen === 'editor') view().revealTick(0)
     },
     { isEnabled: hasArrangement },
   )
@@ -115,10 +130,10 @@ const registerPlaybackCommands = (): void => {
     () => {
       useUiStore.getState().openDialog('goToMeasure')
     },
-    { isEnabled: hasArrangement },
+    { isEnabled: inEditor },
   )
   registerCommand('view.followPlayhead', useFollowStore.getState().toggle, {
-    isEnabled: hasArrangement,
+    isEnabled: inEditor,
     isChecked: () => useFollowStore.getState().on,
   })
 }
@@ -162,22 +177,23 @@ export const registerAppCommands = (): void => {
     () => {
       useUiStore.getState().toggleDrawer('project')
     },
-    { isEnabled: hasArrangement },
+    { isEnabled: inEditor },
   )
   registerCommand(
     'view.look',
     () => {
       useUiStore.getState().toggleDrawer('look')
     },
-    { isEnabled: hasArrangement },
+    { isEnabled: inEditor },
   )
   registerCommand(
     'help.shortcuts',
     () => {
       useUiStore.getState().toggleDrawer('shortcuts')
     },
-    { isEnabled: hasArrangement },
+    { isEnabled: inEditor },
   )
   registerViewCommands()
+  registerShowcaseCommands()
   registerPlaybackCommands()
 }

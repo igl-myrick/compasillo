@@ -214,7 +214,11 @@ function createWindow(): void {
     reportFullScreen(true)
   })
   mainWindow.on('leave-full-screen', () => {
-    reportFullScreen(false)
+    // On Windows the event comes just before the window changes, which undoes anything
+    // done to the menu bar here.
+    setImmediate(() => {
+      if (!mainWindow.isDestroyed()) reportFullScreen(false)
+    })
   })
   mainWindow.webContents.on('render-process-gone', () => {
     windowMode.reset()

@@ -28,6 +28,9 @@ async function start(): Promise<void> {
   startSettingsSync(window.api)
   // Main changes the recent list itself after a save or an open.
   window.api.onSettingsChanged(applySettingsView)
+  window.api.onFullScreenChanged((on) => {
+    ui.setFullScreen(on)
+  })
   // File › Open Recent.
   window.api.onOpenPath((path) => {
     void fileActions.openPath(path)

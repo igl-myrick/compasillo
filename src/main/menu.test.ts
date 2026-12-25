@@ -217,3 +217,20 @@ describe('menu state schema', () => {
     expect(menuStateSchema.safeParse({ enabled: ['file.new'], checked: [] }).success).toBe(true)
   })
 })
+
+describe('View › Showcase', () => {
+  it('starts from the beginning or from the current location', () => {
+    const showcase = menuNamed(build('win32', ['view.showcase']), 'View').find(
+      (i) => i.label === 'Showcase',
+    )
+    expect(children(showcase)).toMatchObject([
+      { id: 'view.showcase', label: 'Start from Beginning', accelerator: 'F5', enabled: true },
+      {
+        id: 'view.showcaseFromPlayhead',
+        label: 'Start from Current Location',
+        accelerator: 'Shift+F5',
+        enabled: false,
+      },
+    ])
+  })
+})

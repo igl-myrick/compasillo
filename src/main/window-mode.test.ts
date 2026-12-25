@@ -43,10 +43,22 @@ describe('the menu bar', () => {
     expect(menuBar).toEqual([false, true])
   })
 
+  it('is shown again on leaving full screen even if Showcase closed first', () => {
+    // Electron puts back the visibility it saved on entering: hidden.
+    const { mode, menuBar } = setup()
+    mode.showcaseChanged({ active: true, playing: false })
+    mode.fullScreenChanged(true)
+    mode.showcaseChanged({ active: false, playing: false })
+    mode.fullScreenChanged(false)
+    expect(menuBar.at(-1)).toBe(true)
+    expect(menuBar.length).toBe(3)
+  })
+
   it('is never touched on macOS, whose menu bar the system hides', () => {
     const { mode, menuBar } = setup('darwin')
     mode.showcaseChanged({ active: true, playing: true })
     mode.fullScreenChanged(true)
+    mode.fullScreenChanged(false)
     mode.reset()
     expect(menuBar).toEqual([])
   })

@@ -41,6 +41,11 @@ export const createWindowMode = (deps: WindowModeDeps): WindowMode => {
   return {
     fullScreenChanged: (on) => {
       fullScreen = on
+      // Electron puts back the visibility it saved on entering, which may be hidden.
+      if (!on && deps.platform !== 'darwin') {
+        menuBarHidden = false
+        deps.setMenuBarVisible(true)
+      }
       apply()
     },
     showcaseChanged: (state) => {

@@ -59,6 +59,7 @@ export const COMMAND_IDS = [
   'view.project',
   'view.look',
   'view.showcase',
+  'view.showcaseFromPlayhead',
   'view.fullScreen',
   'playback.toggle',
   'playback.toStart',
@@ -285,8 +286,14 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
   {
     id: 'view.showcase',
     group: 'View',
-    label: 'Showcase',
+    label: 'Showcase from beginning',
     bindings: [{ kind: 'letter', key: 'F5' }],
+  },
+  {
+    id: 'view.showcaseFromPlayhead',
+    group: 'View',
+    label: 'Showcase from current location',
+    bindings: [{ kind: 'letter', key: 'F5', shift: true }],
   },
   {
     id: 'view.fullScreen',

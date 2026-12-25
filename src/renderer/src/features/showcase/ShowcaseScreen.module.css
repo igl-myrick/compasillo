@@ -1,0 +1,74 @@
+.screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-gradient-top);
+}
+
+.screen[data-controls='hidden'] {
+  cursor: none;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Hidden with opacity only, so Tab still reaches a control and brings them all back. */
+.floating {
+  position: absolute;
+  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
+  transition: opacity 0.2s;
+}
+
+.screen[data-controls='hidden'] .floating {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.back {
+  top: var(--space-4);
+  left: var(--space-4);
+}
+
+.fullScreen {
+  top: var(--space-4);
+  right: var(--space-4);
+}
+
+/* Above the keyboard, which is at most 140px tall. */
+.bar {
+  bottom: 156px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100% - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-popover);
+  box-shadow: var(--shadow-popover);
+  transform: translateX(-50%);
+}
+
+.icon {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.time {
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.scrubber {
+  flex: 1;
+  width: 280px;
+  min-width: 60px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}

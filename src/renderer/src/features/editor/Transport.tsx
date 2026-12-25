@@ -1,33 +1,13 @@
-import { useEffect, useState } from 'react'
 import { runCommand } from '../../app/app-commands'
 import { Button } from '../../components/Button'
 import { inForce } from '../../model/time/changes'
 import { displayTempo } from '../../render/music-text'
-import { canPlay, playback, usePlaybackStore } from '../../state/playback'
+import { canPlay, usePlaybackStore } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
+import { usePositionTick } from '../../state/use-position'
 import { LabelText } from '../markers/LabelText'
 import { positionParts } from './position-readout'
 import styles from './Transport.module.css'
-
-/** Often enough to read, far below the frame rate. */
-const READOUT_MS = 100
-
-/** The playhead's tick for React: on seeks, starts and stops, and in steps while playing. */
-const usePositionTick = (playing: boolean): number => {
-  const [tick, setTick] = useState(() => playback.positionTick())
-  useEffect(() => {
-    const update = (): void => {
-      setTick(Math.max(0, playback.positionTick()))
-    }
-    const off = playback.subscribe(update)
-    const timer = playing ? setInterval(update, READOUT_MS) : undefined
-    return () => {
-      off()
-      clearInterval(timer)
-    }
-  }, [playing])
-  return tick
-}
 
 /** Play controls, where the playhead is, and the tempo there. */
 export function Transport(): React.JSX.Element | null {
@@ -35,7 +15,7 @@ export function Transport(): React.JSX.Element | null {
   const playable = useProjectStore((s) => canPlay(s.project))
   const meters = useProjectStore((s) => s.project?.meterChanges)
   const tempos = useProjectStore((s) => s.project?.tempoChanges)
-  const tick = usePositionTick(status === 'playing')
+  const tick = Math.max(0, usePositionTick(status === 'playing'))
   if (!meters || !tempos) return null
   const meter = inForce(meters, tick)
   const tempo = inForce(tempos, tick)

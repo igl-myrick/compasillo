@@ -47,6 +47,16 @@ export function TopBar(): React.JSX.Element {
           runCommand(v === 'falling' ? 'view.falling' : 'view.roll')
         }}
       />
+      <Button
+        variant="primary"
+        tooltip="Showcase"
+        shortcut="view.showcase"
+        onClick={() => {
+          runCommand('view.showcase')
+        }}
+      >
+        Showcase <span aria-hidden="true">▶</span>
+      </Button>
     </header>
   )
 }

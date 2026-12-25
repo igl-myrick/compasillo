@@ -96,3 +96,17 @@ describe('commandsBlocked', () => {
     expect(commandsBlocked(ui())).toBe(false)
   })
 })
+
+describe('opening Showcase', () => {
+  it('closes what floats over the Editor and remembers where it came from', () => {
+    ui().toggleDrawer('look')
+    ui().openShowcase('editor')
+    expect(ui().screen).toBe('showcase')
+    expect(ui().showcaseFrom).toBe('editor')
+    expect(shown()).toEqual(NOTHING)
+    ui().openDialog('settings')
+    ui().openShowcase('start')
+    expect(ui().dialog).toBeNull()
+    expect(ui().showcaseFrom).toBe('start')
+  })
+})
