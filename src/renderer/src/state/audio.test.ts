@@ -122,3 +122,36 @@ describe('useAudioStore', () => {
     expect(useAudioStore.getState().previewNotes).toBe(false)
   })
 })
+
+describe('playbackEngine', () => {
+  it('still runs the position when the soundfont is missing', async () => {
+    const audio = createAudioController({
+      createEngine: () => Promise.resolve<AudioEngine>(createFakeEngine()),
+      readSoundfont: () => Promise.resolve({ ok: false, reason: 'missing' }),
+    })
+    const engine = await audio.playbackEngine()
+    engine.setSource({ notes: [], tempos: [{ tick: 0, bpm: 120 }], endTick: 9600 })
+    engine.play(0)
+    await vi.waitFor(() => {
+      expect(engine.positionTick()).toBeGreaterThan(20)
+    })
+    engine.pause()
+  })
+
+  it('gives the loaded engine, and notes are not previewed while it plays', async () => {
+    const engine = createFakeEngine()
+    const audio = createAudioController({
+      createEngine: () => Promise.resolve(engine),
+      readSoundfont: soundfont,
+    })
+    const id = placeNote(60)
+    const playing = await audio.playbackEngine()
+    playing.setSource({ notes: [], tempos: [{ tick: 0, bpm: 120 }], endTick: 9600 })
+    playing.play(0)
+    audio.audition([id])
+    expect(engine.events).toEqual([])
+    playing.pause()
+    audio.audition([id])
+    expect(engine.events).toEqual([['on', 60, 80]])
+  })
+})

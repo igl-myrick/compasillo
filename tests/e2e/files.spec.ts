@@ -43,7 +43,7 @@ test('slice smoke: save, reopen, the unsaved prompt and opening a non-project', 
     const page = await app.firstWindow()
     const host = page.getByTestId('editor-canvas')
     const dot = page.getByTestId('unsaved-dot')
-    const startButton = page.getByRole('button', { name: 'Start' })
+    const startButton = page.getByRole('button', { name: 'Start', exact: true })
     const newButton = page.getByRole('button', { name: 'New arrangement' })
 
     // 1. A new arrangement is unsaved; saving writes the file and clears the dot.
@@ -141,7 +141,7 @@ test('a project passed at launch opens in the editor', async () => {
   const { app, userData } = await launchApp({ args: [basicProject] })
   try {
     const page = await app.firstWindow()
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
     await expect.poll(() => windowTitle(app)).toBe(`Fixture — ${APP_NAME}`)
     await expect(page.getByTestId('unsaved-dot')).toBeHidden()
     // It joins the recent list like any other opened file.
@@ -162,7 +162,7 @@ test('macOS: a file handed over with open-file opens', async () => {
     await app.evaluate(({ app: electronApp }, path) => {
       electronApp.emit('open-file', { preventDefault: () => undefined }, path)
     }, basicProject)
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
     await expect.poll(() => windowTitle(app)).toBe(`Fixture — ${APP_NAME}`)
   } finally {
     await closeApp(app, userData)

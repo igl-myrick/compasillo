@@ -47,27 +47,27 @@ test('a saved file appears in the recent list and opens from it and from the men
       .poll(() => openRecentLabels(app))
       .toEqual({ enabled: true, labels: ['Recent one'] })
 
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
     const row = recentList(page).getByRole('button', { name: /Recent one/ })
     await expect(row).toBeVisible()
     await expect(row).toContainText('today')
     await expect(recentList(page).getByRole('button', { name: 'Showcase ▶' })).toBeDisabled()
 
     await row.click()
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
     await expect(page.getByTestId('unsaved-dot')).toBeHidden()
     await expect
       .poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getTitle()))
       .toContain('Recent one')
 
     // File › Open Recent, from the start screen.
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
     await app.evaluate(({ Menu }) => {
       const file = Menu.getApplicationMenu()?.items.find((i) => i.label === 'File')
       const recent = file?.submenu?.items.find((i) => i.label === 'Open Recent')
       recent?.submenu?.items[0]?.click()
     })
-    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
   } finally {
     await closeApp(app, userData)
     rmSync(folder, { recursive: true, force: true })
@@ -142,7 +142,7 @@ test('a file deleted while the app is open becomes missing when it fails to open
     await answerSaveDialog(app, saved)
     await pressAccelerator(app, 'S')
     await expect(page.getByTestId('unsaved-dot')).toBeHidden()
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
     const list = recentList(page)
     await expect(list.getByRole('button', { name: 'Remove' })).toBeHidden()
     rmSync(saved)
@@ -166,7 +166,7 @@ test('a file removed from the recent list comes back when it is opened again', a
     await answerSaveDialog(app, saved)
     await pressAccelerator(app, 'S')
     await expect(page.getByTestId('unsaved-dot')).toBeHidden()
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
     const list = recentList(page)
     // Only a missing file offers Remove, so it goes missing and comes back.
     const text = readFileSync(saved)
@@ -202,7 +202,7 @@ test('each recent file keeps its own title', async () => {
       await answerSaveDialog(app, path)
       await pressAccelerator(app, 'S')
       await expect(dot).toBeHidden()
-      await page.getByRole('button', { name: 'Start' }).click()
+      await page.getByRole('button', { name: 'Start', exact: true }).click()
     }
     await answerOpenDialog(app, first)
     await page.getByRole('button', { name: 'Open…' }).click()

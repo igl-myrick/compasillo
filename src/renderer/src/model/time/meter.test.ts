@@ -9,6 +9,7 @@ import {
   nextMeasureStartAtOrAfter,
   positionAt,
   tempoInBeatUnits,
+  tickOfMeasure,
   unitTicks,
 } from './meter'
 
@@ -119,5 +120,23 @@ describe('performance', () => {
     const tick = 29760 * 1_000_000 + 5
     expect(positionAt(meters, tick).measure).toBe(1_000_001)
     expect(nextMeasureStartAtOrAfter(meters, tick)).toBe(29760 * 1_000_001)
+  })
+})
+
+describe('tickOfMeasure', () => {
+  const meters: MeterChange[] = [
+    { tick: 0, ...m(4, 4) },
+    { tick: 3840, ...m(3, 4) },
+  ]
+  it('finds a measure’s start across meter changes', () => {
+    expect(tickOfMeasure(meters, 1)).toBe(0)
+    expect(tickOfMeasure(meters, 3)).toBe(3840)
+    expect(tickOfMeasure(meters, 4)).toBe(5280)
+  })
+  it('is the inverse of positionAt', () => {
+    for (let measure = 1; measure <= 20; measure++) {
+      const position = positionAt(meters, tickOfMeasure(meters, measure))
+      expect(position).toMatchObject({ measure, beat: 1, tickInBeat: 0 })
+    }
   })
 })

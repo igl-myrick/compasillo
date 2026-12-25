@@ -122,3 +122,12 @@ On macOS and Linux:
 - [ ] View → Full Screen (Ctrl+Cmd+F on macOS, F11 on Linux) enters and leaves full screen, on the start screen and in the Editor.
 - [ ] After clicking Falling, Roll, L or R with the mouse, the arrow keys move the selected notes.
 - [ ] With notes selected and Split… or the color picker open, Cmd+arrow (Ctrl+arrow on Linux) leaves the notes where they are.
+
+## Slice 6: Playback in the Editor (branch `slice-6/showcase`)
+
+On macOS and Linux:
+
+- [ ] Space plays and pauses, Home goes back to the start (Fn+Left on a Mac laptop), and Cmd+G (Ctrl+G on Linux) opens Go to Measure.
+- [ ] The playhead meets each note as it sounds, also with Bluetooth headphones.
+- [ ] Playback carries on evenly while the window is minimized or covered, and after it comes back.
+- [ ] Unplugging or switching the audio device while playing doesn't stop the playhead, and sound comes back in step with it.

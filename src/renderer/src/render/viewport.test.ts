@@ -9,6 +9,7 @@ import {
   ZOOM_LIMITS,
   centerPitchScroll,
   contentEndTick,
+  followScroll,
   layoutCanvas,
   maxScrollTick,
   scrollPitchBy,
@@ -177,5 +178,29 @@ describe('centerPitchScroll', () => {
     const p = project([{ pitch: 70 }, { pitch: 80, startTick: 960 }])
     // Midpoint 75 is lane 54 from A0, centered at 54 × 14 + 7 = 763; minus half of 600.
     expect(centerPitchScroll(p, layoutCanvas('roll', { width: 1000, height: 600 }, R88))).toBe(463)
+  })
+})
+
+describe('followScroll', () => {
+  const size = { width: 1072, height: 800 }
+  const falling = layoutCanvas('falling', size, R88)
+  // A 1000px note area shows 10,000 ticks at 0.1px per tick.
+  const roll = layoutCanvas('roll', size, R88)
+
+  it('keeps the playhead on the keyboard edge in falling', () => {
+    expect(followScroll(state(), falling, 1234.5)).toBe(1234.5)
+    expect(followScroll(state(), falling, -300)).toBe(0)
+  })
+
+  it('pages the roll when the playhead passes 90% of it', () => {
+    const at = (tick: number, scrollTick = 0): number =>
+      followScroll(state({ orientation: 'roll', scrollTick }), roll, tick)
+    expect(at(0)).toBe(0)
+    expect(at(8900)).toBe(0)
+    expect(at(9100)).toBe(8100)
+    // Off screen on either side.
+    expect(at(30000)).toBe(29000)
+    expect(at(4000, 20000)).toBe(3000)
+    expect(at(100, 20000)).toBe(0)
   })
 })

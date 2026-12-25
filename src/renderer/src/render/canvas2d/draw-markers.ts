@@ -4,7 +4,6 @@ import { DOT_ADVANCE, DOT_PATH, GLYPH_ADVANCE, GLYPH_PATHS } from '../glyphs'
 import {
   labelRect,
   lineDirection,
-  markerLine,
   notchRect,
   planMarkers,
   tabOutline,
@@ -14,7 +13,7 @@ import {
 } from '../markers'
 import type { DrawContext, FrameInput } from '../renderer'
 import { FONT_FAMILY, TYPE_SCALE } from '../tokens'
-import { visibleTickRange, type Rect } from '../transform'
+import { tickLine, visibleTickRange, type Rect } from '../transform'
 
 const TAB_ALPHA = 0.45
 const NOTCH_WIDTH = 2
@@ -86,7 +85,7 @@ const crisp = (c: number, extent: number): number =>
 const drawLabeledLine = (ctx: DrawContext, frame: FrameInput, box: Rect, tick: number): void => {
   const { width, height } = frame.view.viewport
   // Downbeat lines run along one screen axis; `s` is the distance along it.
-  const line = markerLine(frame.view, tick)
+  const line = tickLine(frame.view, tick)
   const horizontal = lineDirection(line).y === 0
   const across = horizontal ? crisp(line.from.y, height) : crisp(line.from.x, width)
   const at = (s: number) => (horizontal ? { x: s, y: across } : { x: across, y: s })

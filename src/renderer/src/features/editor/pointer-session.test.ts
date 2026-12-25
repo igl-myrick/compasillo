@@ -2,11 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import type { Note, Project } from '../../model/types'
+import { createFakeEngine } from '../../audio/fake-engine'
 import { notchRect, tabRect } from '../../render/markers'
-import { noteRect, type Orientation, type Rect, type ViewParams } from '../../render/transform'
+import { playheadCap } from '../../render/playhead'
+import {
+  noteRect,
+  timeDirection,
+  type Orientation,
+  type Rect,
+  type ViewParams,
+} from '../../render/transform'
 import { viewParams, type CanvasLayout } from '../../render/viewport'
 import { canUndoEdit, undoEdit } from '../../state/editing'
+import { liveView } from '../../state/follow'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
+import { createPlaybackController, playback, usePlaybackStore } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
 import { markerPopoverOf, openDrawerOf, splitOf, useUiStore } from '../../state/ui-store'
@@ -28,6 +38,15 @@ const note = (id: string, pitch: number, startTick: number): Note => ({
 
 let session: PointerSession
 let cursor = ''
+const sessionHost = {
+  playback,
+  labelWidth: () => 60,
+  width: () => 1000,
+  invalidate: () => undefined,
+  setCursor: (c: string) => {
+    cursor = c
+  },
+}
 
 const open = (
   notes: Note[],
@@ -96,14 +115,7 @@ beforeEach(() => {
   view.setNewNoteTicks(480)
   view.setActiveHand('right')
   useUiStore.getState().setScreen('editor')
-  session = createPointerSession({
-    labelWidth: () => 60,
-    width: () => 1000,
-    invalidate: () => undefined,
-    setCursor: (c) => {
-      cursor = c
-    },
-  })
+  session = createPointerSession(sessionHost)
 })
 afterEach(() => {
   session.dispose()
@@ -309,5 +321,140 @@ describe('split by pitch', () => {
     expect(press(key)).toBe('split-key')
     expect(splitOf(useUiStore.getState())?.pitch).toBe(64)
     expect(useUiStore.getState().gestureActive).toBe(false)
+  })
+})
+
+describe.each<Orientation>(['falling', 'roll'])('dragging the playhead (%s)', (orientation) => {
+  const cap = (): Point => middle(playheadCap(current().view, playback.positionTick()))
+  /** `tick` away along the time axis from a point. */
+  const later = (p: Point, ticks: number): Point => {
+    const { x, y } = timeDirection(current().view)
+    const px = ticks * current().view.time.pxPerTick
+    return { x: p.x + x * px, y: p.y + y * px }
+  }
+
+  beforeEach(() => {
+    playback.reset()
+  })
+
+  it('seeks, snapped, without an undo step or a change of selection', () => {
+    open([note('a', 60, 480)], orientation)
+    useSelectionStore.getState().pickNotes(['a'])
+    playback.seek(960)
+    const from = cap()
+    drag(from, later(from, 500))
+    expect(playback.positionTick()).toBe(1440)
+    expect(useUiStore.getState().gestureActive).toBe(true)
+    release(later(from, 500))
+    expect(playback.positionTick()).toBe(1440)
+    expect(useUiStore.getState().gestureActive).toBe(false)
+    expect(selection()).toEqual(['a'])
+    expect(canUndoEdit()).toBe(false)
+  })
+
+  it('lands between grid lines with snap off', () => {
+    open([], orientation)
+    useViewStore.getState().toggleSnap()
+    playback.seek(960)
+    const from = cap()
+    drag(from, later(from, 510))
+    expect(playback.positionTick()).toBeCloseTo(1470, -0.5)
+    useViewStore.getState().toggleSnap()
+  })
+
+  it('never goes before the start, and a cancelled drag goes back', () => {
+    open([], orientation)
+    playback.seek(960)
+    const from = cap()
+    drag(from, later(from, -3000))
+    expect(playback.positionTick()).toBe(0)
+    session.cancel()
+    expect(playback.positionTick()).toBe(960)
+  })
+
+  it('a press that doesn’t move leaves it where it is', () => {
+    open([], orientation)
+    playback.seek(1000)
+    click(cap())
+    expect(playback.positionTick()).toBe(1000)
+  })
+
+  it('shows its cap only while the pointer is near it or drags it', () => {
+    open([], orientation)
+    playback.seek(960)
+    const from = cap()
+    const shown = (): string => session.overlay().playhead
+    expect(shown()).toBe('idle')
+    session.move(ptr(at(3000, 60)))
+    expect(shown()).toBe('idle')
+    session.move(ptr(later(from, 120)))
+    expect(shown()).toBe('near')
+    drag(from, later(from, 1500))
+    expect(shown()).toBe('dragging')
+    release(later(from, 1500))
+    expect(shown()).toBe('near')
+    session.leave()
+    expect(shown()).toBe('idle')
+  })
+
+  it('shares measure 1’s corner with the add tab', () => {
+    open([], orientation)
+    const tab = middle(tabRect(current().view, 0))
+    const corner = cap()
+    click({ ...tab, ...(orientation === 'falling' ? { x: 20 } : { y: 20 }) })
+    expect(popover()?.kind).toBe('tab')
+    useUiStore.getState().closePanel('marker')
+    click(corner)
+    expect(popover()).toBeNull()
+  })
+})
+
+it('dragging the playhead while playing pauses, then carries on', async () => {
+  open([note('a', 60, 0), note('b', 60, 9600)])
+  const engine = createFakeEngine()
+  const player = createPlaybackController({ playbackEngine: () => Promise.resolve(engine) })
+  session.dispose()
+  session = createPointerSession({ ...sessionHost, playback: player })
+  await player.play()
+  const from = middle(playheadCap(current().view, 0))
+  drag(from, { x: from.x, y: from.y - 96 })
+  expect(usePlaybackStore.getState().status).toBe('stopped')
+  release({ x: from.x, y: from.y - 96 })
+  await vi.waitFor(() => {
+    expect(usePlaybackStore.getState().status).toBe('playing')
+  })
+  expect(player.positionTick()).toBe(960)
+  player.dispose()
+})
+
+describe('while the music plays', () => {
+  beforeEach(() => {
+    open([note('a', 60, 0), note('b', 64, 4800), note('c', 60, 48000)])
+    vi.spyOn(playback, 'positionTick').mockImplementation(() => 4320)
+    usePlaybackStore.setState({ status: 'playing' })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    usePlaybackStore.setState({ status: 'stopped' })
+  })
+  const live = (): Point => {
+    const state = liveView()
+    const layout = useViewStore.getState().canvasLayout
+    if (!layout) throw new Error('no layout')
+    return middle(
+      noteRect(viewParams(state, layout), { pitch: 64, startTick: 4800, durationTicks: 480 }),
+    )
+  }
+
+  it('a click selects the note drawn under the pointer', () => {
+    click(live())
+    expect(selection()).toEqual(['b'])
+  })
+
+  it('hovering a tab opens nothing', () => {
+    const layout = useViewStore.getState().canvasLayout
+    if (!layout) throw new Error('no layout')
+    session.move(ptr(middle(tabRect(viewParams(liveView(), layout), 5760))))
+    expect(popover()).toBeNull()
   })
 })

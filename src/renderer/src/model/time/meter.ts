@@ -104,6 +104,18 @@ export const positionAt = (meters: readonly MeterChange[], tick: number): Musica
   return { measure: measuresBefore + index + 1, beat, tickInBeat: offset, measureStartTick }
 }
 
+/** The start of a 1-based measure: the inverse of positionAt. */
+export const tickOfMeasure = (meters: readonly MeterChange[], measure: number): number => {
+  let left = Math.max(0, measure - 1)
+  for (let i = 0; ; i++) {
+    const seg = at(meters, i)
+    const len = measureLengthTicks(seg)
+    const measures = Math.ceil((segmentEnd(meters, i) - seg.tick) / len)
+    if (left < measures) return seg.tick + left * len
+    left -= measures
+  }
+}
+
 /** Plain and dotted note values, whole down to sixteenth, in ticks. */
 const NOTE_VALUE_TICKS = new Set([1920, 1440, 960, 720, 480, 360, 240, 120])
 

@@ -21,6 +21,8 @@ export interface ViewParams {
 
 export type Rect = { x: number; y: number; width: number; height: number }
 
+export type Point = { x: number; y: number }
+
 type Interval = { lo: number; hi: number }
 
 /**
@@ -64,6 +66,19 @@ export const noteRect = (
     },
     { lo: span.start - view.pitchScrollPx, hi: span.end - view.pitchScrollPx },
   )
+}
+
+/** Unit vector on screen toward later ticks. */
+export const timeDirection = (view: ViewParams): Point =>
+  view.orientation === 'falling' ? { x: 0, y: -1 } : { x: 1, y: 0 }
+
+/** The line at a tick across the whole note area; `from` is its end nearest the top-left corner. */
+export const tickLine = (view: ViewParams, tick: number): { from: Point; to: Point } => {
+  const { width, height } = view.viewport
+  const along = tickToPx(view, tick)
+  return view.orientation === 'falling'
+    ? { from: { x: 0, y: height - along }, to: { x: width, y: height - along } }
+    : { from: { x: along, y: 0 }, to: { x: along, y: height } }
 }
 
 /** The tick (fractional) and pitch under a screen point. */

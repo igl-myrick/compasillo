@@ -1,0 +1,28 @@
+.transport {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+}
+
+.icon {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* Wide enough for "128 · 4 · 4", so the bar doesn't shift while it counts. */
+.position {
+  min-width: 84px;
+  text-align: center;
+  font-size: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.tempo {
+  min-width: 60px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}

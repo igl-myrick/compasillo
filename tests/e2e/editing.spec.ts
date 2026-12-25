@@ -88,7 +88,7 @@ test('slice smoke: create notes, select, delete and undo in both views', async (
     await expect.poll(() => menuItem(app, 'edit.delete')).toMatchObject({ enabled: true })
     // The arrangement was never saved, so leaving asks first.
     await answerMessageBoxes(app, 1)
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
     await expect.poll(() => menuItem(app, 'edit.delete')).toMatchObject({ enabled: false })
   } finally {
