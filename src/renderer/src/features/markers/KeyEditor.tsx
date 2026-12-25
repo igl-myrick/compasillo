@@ -20,7 +20,7 @@ type EditorPopover = Extract<MarkerPopover, { existing: boolean }>
 type Mode = Key['mode']
 
 const close = (): void => {
-  useUiStore.getState().closeMarkerPopover()
+  useUiStore.getState().closePanel('marker')
 }
 
 /** The key editor (UI_SPEC §7.4): a grid of keys per mode, same index = relative key. */

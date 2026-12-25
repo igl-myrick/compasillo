@@ -20,10 +20,20 @@ export type MarkerPopover =
       anchor: Rect
     }
 
+/**
+ * What floats over the canvas. One at a time: a drawer, Split by pitch (UI_SPEC §6.6), or
+ * a marker's popover.
+ */
+export type Panel =
+  | { kind: 'drawer'; drawer: DrawerId }
+  | { kind: 'split'; pitch: number }
+  | { kind: 'marker'; popover: MarkerPopover }
+
 interface UiState {
   screen: Screen
   dialog: DialogId | null
-  drawer: DrawerId | null
+  /** Read it through openDrawerOf, splitOf or markerPopoverOf. */
+  panel: Panel | null
   /** From main at startup; never guessed from the user agent. */
   platform: AppPlatform
   version: string
@@ -33,14 +43,11 @@ interface UiState {
   gestureActive: boolean
   /** A one-line notice at the top of the editor, e.g. after a file was repaired. */
   banner: string | null
-  /** Split by pitch is open at this pitch (UI_SPEC §6.6). */
-  split: { pitch: number } | null
-  markerPopover: MarkerPopover | null
   setScreen(screen: Screen): void
+  /** Closes a popover under it, which would otherwise take the dialog's Esc. */
   openDialog(dialog: DialogId): void
   closeDialog(): void
   toggleDrawer(drawer: DrawerId): void
-  closeDrawer(): void
   setAppInfo(info: { platform: AppPlatform; version: string }): void
   setKeyLabels(labels: Readonly<Record<string, string>>): void
   setGestureActive(active: boolean): void
@@ -48,44 +55,31 @@ interface UiState {
   dismissBanner(): void
   openSplit(pitch: number): void
   setSplitPitch(pitch: number): void
-  closeSplit(): void
   openMarkerPopover(p: MarkerPopover): void
-  closeMarkerPopover(): void
+  /** Closes the open panel if it is of this kind. */
+  closePanel(kind: Panel['kind']): void
 }
 
 export const useUiStore = create<UiState>()((set) => ({
   screen: 'start',
   dialog: null,
-  drawer: null,
+  panel: null,
   platform: 'win32',
   version: '',
   keyLabels: {},
   gestureActive: false,
   banner: null,
-  split: null,
-  markerPopover: null,
   setScreen: (screen) => {
-    set(
-      screen === 'start'
-        ? { screen, drawer: null, banner: null, split: null, markerPopover: null }
-        : { screen, drawer: null, split: null, markerPopover: null },
-    )
+    set(screen === 'start' ? { screen, panel: null, banner: null } : { screen, panel: null })
   },
   openDialog: (dialog) => {
-    set({ dialog })
+    set((s) => ({ dialog, panel: s.panel?.kind === 'drawer' ? s.panel : null }))
   },
   closeDialog: () => {
     set({ dialog: null })
   },
   toggleDrawer: (drawer) => {
-    set((s) => ({
-      drawer: s.drawer === drawer ? null : drawer,
-      split: null,
-      markerPopover: null,
-    }))
-  },
-  closeDrawer: () => {
-    set({ drawer: null })
+    set((s) => ({ panel: openDrawerOf(s) === drawer ? null : { kind: 'drawer', drawer } }))
   },
   setAppInfo: ({ platform, version }) => {
     set({ platform, version })
@@ -103,20 +97,30 @@ export const useUiStore = create<UiState>()((set) => ({
     set({ banner: null })
   },
   openSplit: (pitch) => {
-    // One floating panel at a time: the split replaces an open drawer.
-    set({ split: { pitch }, drawer: null, markerPopover: null })
+    set({ panel: { kind: 'split', pitch } })
   },
   setSplitPitch: (pitch) => {
-    set((s) => (s.split ? { split: { pitch } } : {}))
+    set((s) => (s.panel?.kind === 'split' ? { panel: { kind: 'split', pitch } } : {}))
   },
-  closeSplit: () => {
-    set({ split: null })
+  openMarkerPopover: (popover) => {
+    set({ panel: { kind: 'marker', popover } })
   },
-  openMarkerPopover: (markerPopover) => {
-    // One floating panel at a time.
-    set({ markerPopover, split: null, drawer: null })
-  },
-  closeMarkerPopover: () => {
-    set({ markerPopover: null })
+  closePanel: (kind) => {
+    set((s) => (s.panel?.kind === kind ? { panel: null } : {}))
   },
 }))
+
+type PanelState = Pick<UiState, 'panel'>
+
+export const openDrawerOf = ({ panel }: PanelState): DrawerId | null =>
+  panel?.kind === 'drawer' ? panel.drawer : null
+
+export const splitOf = ({ panel }: PanelState): { pitch: number } | null =>
+  panel?.kind === 'split' ? panel : null
+
+export const markerPopoverOf = ({ panel }: PanelState): MarkerPopover | null =>
+  panel?.kind === 'marker' ? panel.popover : null
+
+/** Something modal is open: a dialog, or the meter editor, which is a dialog too. */
+export const commandsBlocked = (s: Pick<UiState, 'dialog' | 'panel'>): boolean =>
+  s.dialog !== null || markerPopoverOf(s)?.kind === 'meter'

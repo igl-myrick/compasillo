@@ -11,7 +11,7 @@ import { markerRefusalMessage } from './marker-refusal'
 type EditorPopover = Extract<MarkerPopover, { existing: boolean }>
 
 const close = (): void => {
-  useUiStore.getState().closeMarkerPopover()
+  useUiStore.getState().closePanel('marker')
 }
 
 /** The meter editor (UI_SPEC §7.3) for a change on a measure line. */

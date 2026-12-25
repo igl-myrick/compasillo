@@ -12,7 +12,7 @@ import { useReportTyping } from '../../state/document-store'
 import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
-import { useUiStore } from '../../state/ui-store'
+import { splitOf, useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import { runCommand } from '../../app/app-commands'
 import { useTooltip } from '../../components/Button'
@@ -94,11 +94,7 @@ const commitVelocity = (typedText: string | null): void => {
   const velocity = typedVelocity(typedText)
   // Anything that isn't a number reverts to the shown value without an edit.
   if (velocity === null) return
-  const noteIds = useSelectionStore.getState().selection
-  const notes = notesIn(useProjectStore.getState().project, noteIds)
-  if (velocity !== sharedVelocity(notes)) {
-    performEdit(setVelocity, { noteIds, velocity })
-  }
+  performEdit(setVelocity, { noteIds: useSelectionStore.getState().selection, velocity })
 }
 
 /**
@@ -115,7 +111,7 @@ function SelectionStripBody(): React.JSX.Element | null {
   const project = useProjectStore((s) => s.project)
   const selection = useSelectionStore((s) => s.selection)
   const hasLayout = useViewStore((s) => s.canvasLayout !== null)
-  const split = useUiStore((s) => s.split)
+  const split = useUiStore(splitOf)
 
   const ref = useRef<HTMLDivElement>(null)
   // What the user is typing, until Enter or blur commits it; null shows the real value.

@@ -36,12 +36,11 @@ import {
   showErrorSchema,
   textFocusSchema,
 } from '@shared/ipc-schemas'
-import { createCloseGuard, type CloseGuard } from './close-guard'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, WINDOWLESS_COMMANDS, buildMenuTemplate } from './menu'
 import { projectPathsFromArgv } from './launch-paths'
-import { createQuitIntent } from './quit-intent'
+import { createLeaving } from './leaving'
 import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
@@ -120,11 +119,15 @@ const PROJECT_FILTERS: FileFilter[] = [
   { name: 'All files', extensions: ['*'] },
 ]
 
-// The window's close guard. The app has one window; macOS may make a new one later.
-let closeGuard: CloseGuard | null = null
-
-// A close confirmed after the unsaved prompt carries on quitting if that's how it began.
-const quitIntent = createQuitIntent()
+const leaving = createLeaving({
+  closeWindow: () => {
+    // The app has one window.
+    for (const window of BrowserWindow.getAllWindows()) window.close()
+  },
+  quit: () => {
+    app.quit()
+  },
+})
 
 function windowTitle(info: DocumentInfo): string {
   return info ? `${info.title} — ${APP_NAME}` : APP_NAME
@@ -176,20 +179,17 @@ function createWindow(): void {
   })
   showDocumentState(mainWindow)
 
-  // With unsaved changes the close waits while the renderer asks Save / Don't Save / Cancel.
-  const guard = createCloseGuard({
+  leaving.windowOpened({
     // A crashed page can't ask or save any more, so holding the close would only trap the user.
     isDirty: () => !mainWindow.webContents.isCrashed() && (documentInfo?.dirty ?? false),
     ask: () => {
       mainWindow.webContents.send(IPC_CHANNELS.appCloseRequested)
     },
   })
-  closeGuard = guard
   mainWindow.on('close', (event) => {
-    guard.onClose(event)
+    leaving.closing(event)
   })
   mainWindow.on('closed', () => {
-    if (closeGuard === guard) closeGuard = null
     documentInfo = null
     // On macOS the menu bar outlives the window, and the page can't report for it now.
     if (process.platform === 'darwin') {
@@ -332,8 +332,11 @@ function registerFileHandlers(): void {
   })
   ipcMain.handle(IPC_CHANNELS.fileSave, async (event, payload: unknown) => {
     const { text, saveAs } = checked(event, saveFileSchema, payload)
+    // The title in the saved text: it may be edited again while the file is written.
+    const title = documentInfo?.title
     const result = await saveDocument(event, text, saveAs)
-    quitIntent.saveFinished(result.ok)
+    leaving.saveFinished(result.ok)
+    if (result.ok && title !== undefined) void rememberRecent(result.path, title)
     return result
   })
   ipcMain.handle(
@@ -349,8 +352,7 @@ function registerFileHandlers(): void {
         noLink: true,
       })
       const choice = UNSAVED_CHOICES[response] ?? 'cancel'
-      closeGuard?.settled()
-      quitIntent.answered(choice)
+      leaving.answered(choice)
       return choice
     },
   )
@@ -363,16 +365,16 @@ function registerFileHandlers(): void {
     if (!fromOwnPage(event) || !parsed.success) return
     const info = parsed.data
     if (info?.path && !paths.has(info.path)) return
+    const opened = info?.path !== documentInfo?.path
     documentInfo = info
     // The app has one window.
     for (const window of BrowserWindow.getAllWindows()) showDocumentState(window)
-    if (info?.path) void rememberRecent(info.path, info.title, info.dirty)
+    // Files that failed to open never get here: a path is reported once its arrangement is open.
+    if (info?.path && opened) void rememberRecent(info.path, info.title)
   })
   ipcMain.on(IPC_CHANNELS.appCloseConfirmed, (event, payload: unknown) => {
     if (!fromOwnPage(event) || payload !== undefined) return
-    closeGuard?.confirmed()
-    for (const window of BrowserWindow.getAllWindows()) window.close()
-    if (quitIntent.active()) app.quit()
+    leaving.confirmed()
   })
 }
 
@@ -421,19 +423,8 @@ if (!app.isPackaged && app.commandLine.hasSwitch('test-user-data')) {
   app.setPath('userData', app.commandLine.getSwitchValue('test-user-data'))
 }
 
-// The file last put at the top of the recent list, so repeated document updates (every
-// edit sends one) don't rewrite the settings file.
-let lastRecent: { path: string; title: string } | null = null
-
-/**
- * Puts the open file at the top of the recent list: when a different file is opened or
- * saved, and when a saved file's title changes. Files that failed to open never get
- * here, since the renderer reports a path only once the arrangement is open.
- */
-async function rememberRecent(path: string, title: string, dirty: boolean): Promise<void> {
-  const samePath = lastRecent?.path === path
-  if (samePath && (dirty || lastRecent?.title === title)) return
-  lastRecent = { path, title }
+/** Puts a file that was just opened or saved at the top of the recent list. */
+async function rememberRecent(path: string, title: string): Promise<void> {
   const store = await settings()
   try {
     await store.addRecent(path, title)
@@ -533,7 +524,7 @@ void app.whenReady().then(() => {
 })
 
 app.on('before-quit', () => {
-  quitIntent.requested()
+  leaving.quitting()
 })
 
 // macOS convention: closing the last window doesn't quit the app.

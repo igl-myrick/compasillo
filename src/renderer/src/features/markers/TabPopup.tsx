@@ -20,7 +20,7 @@ const ADD_LABELS: Record<MarkerKind, string> = {
 type TabPopover = Extract<MarkerPopover, { kind: 'tab' }>
 
 const close = (): void => {
-  useUiStore.getState().closeMarkerPopover()
+  useUiStore.getState().closePanel('marker')
 }
 
 /** The tab popup (UI_SPEC §7.1): this measure's changes first, then the ones it could add. */

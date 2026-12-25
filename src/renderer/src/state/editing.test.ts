@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { changeKeyChange } from '../model/commands/markers'
 import { addNotes, changeVelocityBy, moveNotes } from '../model/commands/notes'
 import { createProject } from '../model/factory'
 import { sequentialIds } from '../model/ids'
@@ -90,6 +91,18 @@ describe('performEdit', () => {
     const after = useProjectStore.getState()
     expect(after.project).toBe(state.project)
     expect(after.history).toBe(state.history)
+    expect(canRedoEdit()).toBe(true)
+  })
+
+  it('an edit that changes nothing makes no undo step and keeps the redo stack', () => {
+    const id = addOne()
+    performEdit(moveNotes, { noteIds: [id], deltaTick: 480, deltaPitch: 0 })
+    undoEdit()
+    const before = useProjectStore.getState().history
+    expect(performEdit(changeKeyChange, { tick: 0, key: { tonic: 'C', mode: 'major' } }).ok).toBe(
+      true,
+    )
+    expect(useProjectStore.getState().history).toBe(before)
     expect(canRedoEdit()).toBe(true)
   })
 

@@ -3,25 +3,26 @@ import { splitByPitch } from '../../model/commands/hands'
 import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
-import { useUiStore } from '../../state/ui-store'
+import { splitOf, useUiStore } from '../../state/ui-store'
 import { clampSplitPitch, splitLabel } from './split'
 import styles from './SplitPopover.module.css'
 
 const apply = (): void => {
-  const { split } = useUiStore.getState()
+  const split = splitOf(useUiStore.getState())
   if (!split) return
   performEdit(splitByPitch, {
     noteIds: useSelectionStore.getState().selection,
     pitch: split.pitch,
   })
-  useUiStore.getState().closeSplit()
+  useUiStore.getState().closePanel('split')
 }
 
 const step = (delta: number): void => {
   const ui = useUiStore.getState()
+  const split = splitOf(ui)
   const layout = useProjectStore.getState().project?.layout
-  if (!ui.split || !layout) return
-  ui.setSplitPitch(clampSplitPitch(ui.split.pitch + delta, layout))
+  if (!split || !layout) return
+  ui.setSplitPitch(clampSplitPitch(split.pitch + delta, layout))
 }
 
 /**
@@ -51,7 +52,7 @@ export function SplitPopover({ pitch }: { pitch: number }): React.JSX.Element {
         if (e.key === 'ArrowUp') step(1)
         else if (e.key === 'ArrowDown') step(-1)
         else if (enter) apply()
-        else useUiStore.getState().closeSplit()
+        else useUiStore.getState().closePanel('split')
       }}
     >
       <span className={styles.label} aria-live="polite">
@@ -86,7 +87,7 @@ export function SplitPopover({ pitch }: { pitch: number }): React.JSX.Element {
         type="button"
         className={styles.action}
         onClick={() => {
-          useUiStore.getState().closeSplit()
+          useUiStore.getState().closePanel('split')
         }}
       >
         Cancel

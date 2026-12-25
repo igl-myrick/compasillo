@@ -45,11 +45,10 @@ export function LookDrawer(): React.JSX.Element | null {
   const trackId = track.id
 
   const commit = (hand: HandColorKey, color: string | null): void => {
-    const override = track.handColors?.[hand]
-    // Choosing the color it already has isn't an edit.
-    const unchanged =
-      color === null ? override === undefined : color === (override ?? COLOR_TOKENS[`hand.${hand}`])
-    if (!unchanged) performEdit(setHandColor, { trackId, hand, color })
+    // Choosing the default color while it shows isn't an edit: it would only pin it.
+    const pinsDefault =
+      track.handColors?.[hand] === undefined && color === COLOR_TOKENS[`hand.${hand}`]
+    if (!pinsDefault) performEdit(setHandColor, { trackId, hand, color })
     useThemeStore.getState().setPreview(null)
   }
 
@@ -58,7 +57,7 @@ export function LookDrawer(): React.JSX.Element | null {
       <Drawer
         title="Look"
         onClose={() => {
-          useUiStore.getState().closeDrawer()
+          useUiStore.getState().closePanel('drawer')
         }}
       >
         <section>

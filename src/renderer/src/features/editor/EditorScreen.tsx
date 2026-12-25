@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useUiStore } from '../../state/ui-store'
+import { markerPopoverOf, openDrawerOf, useUiStore } from '../../state/ui-store'
 import { LookDrawer } from '../look/LookDrawer'
 import { KeyEditor } from '../markers/KeyEditor'
 import { MeterChangeDialog } from '../markers/MeterChangeDialog'
@@ -18,8 +18,8 @@ import { TopBar } from './TopBar'
 import styles from './EditorScreen.module.css'
 
 export function EditorScreen(): React.JSX.Element {
-  const drawer = useUiStore((s) => s.drawer)
-  const markerPopover = useUiStore((s) => s.markerPopover)
+  const drawer = useUiStore(openDrawerOf)
+  const markerPopover = useUiStore(markerPopoverOf)
   useEffect(() => registerEditCommands(), [])
   return (
     <main className={styles.screen}>

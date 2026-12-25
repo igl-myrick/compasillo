@@ -28,7 +28,7 @@ export function ProjectDrawer(): React.JSX.Element | null {
     <Drawer
       title="Project"
       onClose={() => {
-        useUiStore.getState().closeDrawer()
+        useUiStore.getState().closePanel('drawer')
       }}
     >
       <div className={styles.fields}>

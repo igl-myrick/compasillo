@@ -18,7 +18,7 @@ import {
 import { useAudioStore } from '../../state/audio'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
-import { useUiStore } from '../../state/ui-store'
+import { openDrawerOf, useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import { baseOf, gridForCommand, isTriplet } from './grid-choice'
 import { lengthForCommand, lengthGrid } from './length-choice'
@@ -189,7 +189,7 @@ const registerHandCommands = (): Array<() => void> => {
     ),
     // Split previews the current selection; any other selection closes it.
     useSelectionStore.subscribe((s, prev) => {
-      if (s.selection !== prev.selection) useUiStore.getState().closeSplit()
+      if (s.selection !== prev.selection) useUiStore.getState().closePanel('split')
     }),
     registerCommand(
       'hand.set.flip',
@@ -263,7 +263,7 @@ export const registerEditCommands = (): (() => void) => {
     // A drawer is closed before anything is deselected (D23).
     registerCommand('edit.deselect', () => {
       const ui = useUiStore.getState()
-      if (ui.drawer !== null) ui.closeDrawer()
+      if (openDrawerOf(ui) !== null) ui.closePanel('drawer')
       else useSelectionStore.getState().clear()
     }),
   ]

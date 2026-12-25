@@ -1,7 +1,7 @@
 import type { CommandId } from '@shared/shortcuts'
 import { runCommand } from '../../app/app-commands'
 import { useTooltip } from '../../components/Button'
-import { useUiStore, type DrawerId } from '../../state/ui-store'
+import { openDrawerOf, useUiStore, type DrawerId } from '../../state/ui-store'
 import styles from './Rail.module.css'
 
 function KeyboardIcon(): React.JSX.Element {
@@ -76,7 +76,7 @@ export function Rail(): React.JSX.Element {
 }
 
 function RailButton({ drawer, command, label, Icon }: (typeof ITEMS)[number]): React.JSX.Element {
-  const open = useUiStore((s) => s.drawer === drawer)
+  const open = useUiStore((s) => openDrawerOf(s) === drawer)
   const tooltip = useTooltip(label, command)
   return (
     <button

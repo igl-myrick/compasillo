@@ -5,18 +5,14 @@ import { fileActions } from '../features/files/app-file-actions'
 import { useAudioStore } from '../state/audio'
 import { useProjectStore } from '../state/project-store'
 import { useSelectionStore } from '../state/selection-store'
-import { useUiStore } from '../state/ui-store'
+import { commandsBlocked, useUiStore } from '../state/ui-store'
 import { useViewStore } from '../state/view-store'
 import { createCommandRegistry, type CommandContext } from './commands'
 
-const context = (): CommandContext => {
-  const { dialog, markerPopover } = useUiStore.getState()
-  return {
-    hasArrangement: useProjectStore.getState().project !== null,
-    // The meter editor is a modal dialog too, though it opens as a marker editor.
-    dialogOpen: dialog !== null || markerPopover?.kind === 'meter',
-  }
-}
+const context = (): CommandContext => ({
+  hasArrangement: useProjectStore.getState().project !== null,
+  dialogOpen: commandsBlocked(useUiStore.getState()),
+})
 
 const registry = createCommandRegistry(context)
 

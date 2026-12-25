@@ -518,6 +518,9 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - Showcase screen (D14, D19): full window, native full screen, hiding transport (play, pause, seek, restart), fall speed, one-screen lead-in, ending hold, lit keys, title card, note names spelled from the key (D27), guide lines, opt-in key glow, gradient backgrounds. The Look drawer's Showcase section and Preview button. Start-screen thumbnails.
 - The Editor play button with a playhead.
 - Engine scheduling and the position clock. Renderer performance requirements (§7).
+- First, two steps the new drawing builds on (architecture review, December 2026):
+  - The Editor and Showcase share one module for the canvas itself: its size, display scaling and draw loop. Each gives it its own frame to draw.
+  - The transform says which way time runs on screen, before the playhead and guide lines are drawn. Until then, callers work it out by measuring made-up notes.
 - **Done:** open an arrangement in Showcase and screen-record a clean video from start to finish.
 
 ### Slice 7: MIDI and release
