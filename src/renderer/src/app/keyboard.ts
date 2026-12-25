@@ -2,6 +2,7 @@
 // handled here, so typing in a text field never triggers them.
 import type { Platform } from '@shared/shortcuts'
 import { isCommandEnabled, runCommand } from './app-commands'
+import { reachedByKeyboard, trackClickedControl } from './keyboard-focus'
 import { matchEditKey, matchRendererKey, shouldHandleKey } from './keymap'
 import { isEditable } from './menu-bridge'
 
@@ -11,8 +12,7 @@ const inPopover = (el: EventTarget | null): boolean =>
 
 /** Reached with Tab, so Space presses it; one clicked with the mouse leaves Space to playback. */
 const spaceBelongsTo = (el: EventTarget | null): boolean =>
-  el instanceof Element &&
-  el.matches('button:focus-visible, [role="switch"]:focus-visible, select:focus-visible')
+  el instanceof Element && el.matches('button, [role="switch"], select') && reachedByKeyboard(el)
 
 export const startKeyboard = (platform: Platform): (() => void) => {
   const onKeyDown = (e: KeyboardEvent): void => {
@@ -30,8 +30,10 @@ export const startKeyboard = (platform: Platform): (() => void) => {
     if (id === 'playback.toggle' && e.repeat) return
     runCommand(id, { key: e.key })
   }
+  const stopTracking = trackClickedControl()
   window.addEventListener('keydown', onKeyDown)
   return () => {
+    stopTracking()
     window.removeEventListener('keydown', onKeyDown)
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { reachedByKeyboard } from '../../app/keyboard-focus'
 import { playback, usePlaybackStore } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
 import { commandsBlocked, useUiStore } from '../../state/ui-store'
@@ -107,7 +108,7 @@ export function ShowcaseScreen(): React.JSX.Element | null {
       }}
       onFocus={(e) => {
         // A mouse click focuses a button too; only the keyboard keeps the controls up.
-        controlsRef.current?.focusChanged(e.target.matches(':focus-visible'))
+        controlsRef.current?.focusChanged(reachedByKeyboard(e.target))
       }}
       onBlur={() => {
         controlsRef.current?.focusChanged(false)

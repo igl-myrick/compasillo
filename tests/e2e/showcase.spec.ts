@@ -165,6 +165,14 @@ test('full screen: the button enters it, and Esc leaves it before Showcase', asy
     await expect.poll(isFullScreen).toBe(true)
     await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeAttached()
     if (process.platform !== 'darwin') await expect.poll(menuBar).toBe(false)
+    // Entering it gives the window focus again; the clicked button must not take Space
+    // or keep the controls up.
+    await page.keyboard.press('Space')
+    await expect(showcase(page)).toHaveAttribute('data-playing', 'true')
+    await expect(showcase(page)).toHaveAttribute('data-controls', 'hidden')
+    expect(await isFullScreen()).toBe(true)
+    await page.keyboard.press('Space')
+    await expect(showcase(page)).toHaveAttribute('data-playing', 'false')
     await page.keyboard.press('Escape')
     await expect.poll(isFullScreen).toBe(false)
     await expect(showcase(page)).toBeVisible()

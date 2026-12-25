@@ -125,3 +125,31 @@ test('Go to Measure moves the playhead, and the view follows while playing', asy
     await closeApp(app, userData)
   }
 })
+
+test('a clicked button leaves Space to playback after the window regains focus', async () => {
+  // The CI display has no window manager to make a window full screen.
+  test.skip(process.platform === 'linux' && !!process.env['CI'], 'no window manager')
+  const { app, userData } = await launchApp()
+  const setFullScreen = (on: boolean) =>
+    app.evaluate(({ BrowserWindow }, on) => {
+      BrowserWindow.getAllWindows()[0]?.setFullScreen(on)
+    }, on)
+  const isFullScreen = () =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isFullScreen())
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    await place(page, 0.4, 0.7)
+    await place(page, 0.6, 0.1)
+    await page.getByRole('button', { name: 'Zoom in' }).click()
+    const zoom = await page.getByTestId('editor-canvas').getAttribute('data-zoom')
+    await setFullScreen(true)
+    await expect.poll(isFullScreen).toBe(true)
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Space')
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+    await expect(page.getByTestId('editor-canvas')).toHaveAttribute('data-zoom', zoom ?? '')
+  } finally {
+    await closeApp(app, userData)
+  }
+})
