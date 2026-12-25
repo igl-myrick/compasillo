@@ -8,6 +8,7 @@ import { visibleTickRange } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
 import { startAudio, useAudioStore } from '../../state/audio'
+import { liveView, settleView, stopFollowing } from '../../state/follow'
 import { playback, usePlaybackStore } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
 import { shownInsertion, useSelectionStore } from '../../state/selection-store'
@@ -47,7 +48,7 @@ export function EditorCanvas(): React.JSX.Element {
         newNoteTicks: view.newNoteTicks,
         theme: useThemeStore.getState().theme,
         overlay,
-        view: viewParams(view, layout),
+        view: viewParams(liveView(frameTime), layout),
         handBars: useSettingsStore.getState().handSideBars,
         playheadTick: playback.positionTick(frameTime),
       })
@@ -169,10 +170,14 @@ export function EditorCanvas(): React.JSX.Element {
           view.orientation === 'falling'
             ? area.y + area.height - (e.clientY - rect.top)
             : e.clientX - rect.left - area.x
+        settleView()
         view.zoomBy(action.factor, anchor)
         return
       }
-      if (action.timePx !== 0) view.scrollTime(action.timePx)
+      if (action.timePx !== 0) {
+        stopFollowing()
+        view.scrollTime(action.timePx)
+      }
       if (action.pitchPx !== 0) view.scrollPitch(action.pitchPx)
     }
 

@@ -8,6 +8,7 @@ import { tabRect } from '../../render/markers'
 import { visibleTickRange, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams, type CanvasLayout } from '../../render/viewport'
 import { performEdit, targetTick } from '../../state/editing'
+import { stopFollowing } from '../../state/follow'
 import { useProjectStore } from '../../state/project-store'
 import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
@@ -63,6 +64,8 @@ export const inStage = (layout: CanvasLayout, r: Rect): Rect => ({
 /** Edit › Add Tempo / Meter / Key Change…: the tab popup at addChangeTarget, scrolled into view. */
 export const openAddChange = (): void => {
   const project = useProjectStore.getState().project
+  // The popup is placed once, so the view must hold still under it.
+  stopFollowing()
   const before = useViewStore.getState()
   if (!project || !before.canvasLayout) return
   const target = addChangeTarget(project, targetTick(), viewParams(before, before.canvasLayout))

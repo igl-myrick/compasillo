@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { closeApp } from './app-helpers'
+import { closeApp, pressAccelerator } from './app-helpers'
 import { launchApp } from './launch-app'
 
 const newArrangement = async (page: Page): Promise<void> => {
@@ -71,6 +71,56 @@ test('Space plays and pauses, and Home goes back to the start', async () => {
     await page.keyboard.press('Space')
     await expect(page.getByTestId('editor-canvas')).toHaveAttribute('data-note-count', '1')
     await expect(play).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+  }
+})
+
+test('Go to Measure moves the playhead, and the view follows while playing', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    const host = page.getByTestId('editor-canvas')
+    const position = page.getByTestId('position')
+    const pause = page.getByRole('button', { name: 'Pause', exact: true })
+
+    await pressAccelerator(app, 'G')
+    const dialog = page.getByRole('dialog', { name: 'Go to measure' })
+    const field = dialog.getByRole('textbox', { name: 'Measure' })
+    await expect(field).toBeFocused()
+    await field.fill('999')
+    await expect(dialog.getByText(/^Measures 1–\d+$/)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Go', exact: true })).toBeDisabled()
+    await field.fill('5')
+    await field.press('Enter')
+    await expect(dialog).toBeHidden()
+    await expect(position).toHaveText('5 · 1 · 1')
+    await expect(host).toHaveAttribute('data-playhead', '7680')
+
+    // A note a little after measure 5, so it plays from there.
+    await place(page, 0.5, 0.1)
+    const number = async (name: string): Promise<number> =>
+      Number(await host.getAttribute(`data-${name}`))
+    for (const orientation of ['falling', 'roll']) {
+      if (orientation === 'roll') await pressAccelerator(app, 'F', true)
+      await expect(host).toHaveAttribute('data-orientation', orientation)
+      const area = await host.boundingBox()
+      if (!area) throw new Error('no canvas')
+      await page.mouse.move(area.x + area.width / 2, area.y + area.height / 3)
+      const before = await number('playhead')
+      await page.keyboard.press('Space')
+      await expect(pause).toBeVisible()
+      await page.waitForTimeout(500)
+      await page.keyboard.press('Space')
+      await expect(pause).toBeHidden()
+      const playhead = await number('playhead')
+      const scroll = await number('scroll')
+      expect(playhead).toBeGreaterThan(before)
+      expect(playhead).toBeGreaterThanOrEqual(scroll)
+      if (orientation === 'falling') expect(playhead).toBeCloseTo(scroll, 3)
+      expect((playhead - scroll) * (await number('zoom'))).toBeLessThan(area.width)
+    }
   } finally {
     await closeApp(app, userData)
   }

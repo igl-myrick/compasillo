@@ -116,6 +116,19 @@ export const zoomAt = (
   }
 }
 
+/** While following, the roll turns the page here, and puts the playhead there. */
+const PAGE_AT = 0.9
+const PAGE_TO = 0.1
+
+/** The scroll that keeps the playhead in view: on the keyboard's edge, or paging in the roll. */
+export const followScroll = (state: ViewState, layout: CanvasLayout, tick: number): number => {
+  if (state.orientation === 'falling') return Math.max(0, tick)
+  const width = timeExtentPx('roll', layout)
+  const at = (tick - state.scrollTick) * state.pxPerTick
+  if (at >= 0 && at <= PAGE_AT * width) return state.scrollTick
+  return Math.max(0, tick - (PAGE_TO * width) / state.pxPerTick)
+}
+
 export const scrollTimeBy = (state: ViewState, px: number, project: Project): ViewState => ({
   ...state,
   scrollTick: clampScroll(

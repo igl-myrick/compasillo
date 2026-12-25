@@ -3,6 +3,7 @@
 import { ZOOM_STEP } from '../render/viewport'
 import { fileActions } from '../features/files/app-file-actions'
 import { useAudioStore } from '../state/audio'
+import { settleView, useFollowStore } from '../state/follow'
 import { canPlay, playback } from '../state/playback'
 import { useProjectStore } from '../state/project-store'
 import { useSelectionStore } from '../state/selection-store'
@@ -36,6 +37,7 @@ export const startCommandSync = (): (() => void) => {
   const offView = useViewStore.subscribe(push)
   const offSelection = useSelectionStore.subscribe(push)
   // Preview Note Audio's check mark; the Settings dialog changes it too.
+  const offFollow = useFollowStore.subscribe(push)
   const offAudio = useAudioStore.subscribe(push)
   push()
   return () => {
@@ -44,6 +46,7 @@ export const startCommandSync = (): (() => void) => {
     offView()
     offSelection()
     offAudio()
+    offFollow()
   }
 }
 
@@ -56,6 +59,7 @@ const registerViewCommands = (): void => {
   registerCommand(
     'view.falling',
     () => {
+      settleView()
       view().setOrientation('falling')
     },
     { ...whenOpen, isChecked: () => view().orientation === 'falling' },
@@ -63,6 +67,7 @@ const registerViewCommands = (): void => {
   registerCommand(
     'view.roll',
     () => {
+      settleView()
       view().setOrientation('roll')
     },
     { ...whenOpen, isChecked: () => view().orientation === 'roll' },
@@ -70,6 +75,7 @@ const registerViewCommands = (): void => {
   registerCommand(
     'view.switch',
     () => {
+      settleView()
       view().setOrientation(view().orientation === 'falling' ? 'roll' : 'falling')
     },
     whenOpen,
@@ -77,6 +83,7 @@ const registerViewCommands = (): void => {
   registerCommand(
     'view.zoomIn',
     () => {
+      settleView()
       view().zoomBy(ZOOM_STEP)
     },
     whenOpen,
@@ -84,6 +91,7 @@ const registerViewCommands = (): void => {
   registerCommand(
     'view.zoomOut',
     () => {
+      settleView()
       view().zoomBy(1 / ZOOM_STEP)
     },
     whenOpen,
@@ -102,6 +110,17 @@ const registerPlaybackCommands = (): void => {
     },
     { isEnabled: hasArrangement },
   )
+  registerCommand(
+    'playback.goTo',
+    () => {
+      useUiStore.getState().openDialog('goToMeasure')
+    },
+    { isEnabled: hasArrangement },
+  )
+  registerCommand('view.followPlayhead', useFollowStore.getState().toggle, {
+    isEnabled: hasArrangement,
+    isChecked: () => useFollowStore.getState().on,
+  })
 }
 
 export const registerAppCommands = (): void => {

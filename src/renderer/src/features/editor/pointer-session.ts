@@ -31,6 +31,7 @@ import {
 import { viewParams, type CanvasLayout } from '../../render/viewport'
 import { audition } from '../../state/audio'
 import { performEdit, tryEdit } from '../../state/editing'
+import { liveView, stopFollowing } from '../../state/follow'
 import { usePlaybackStore, type PlaybackController } from '../../state/playback'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
@@ -197,7 +198,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
     if (!project || !layout) return null
     return {
       layout,
-      view: viewParams(view, layout),
+      view: viewParams(liveView(), layout),
       project,
       selection: useSelectionStore.getState().selection,
       grid: view.grid,
@@ -262,7 +263,8 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
     if (hoverTab !== null) tabHover.leave('tab')
     hoverTab = measure
     host.invalidate()
-    if (!tab) return
+    // Tabs pass under a still pointer while the music plays.
+    if (!tab || usePlaybackStore.getState().status === 'playing') return
     const popover = markerPopoverOf(useUiStore.getState())
     if (popover?.kind === 'tab' && popover.measure === tab.measure) {
       tabHover.enter('tab')
@@ -426,7 +428,9 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       case 'marker':
         // A clicked popup stays until Esc or a click outside.
         tabHover.disarm()
-        openMarker(intent.target, env)
+        // Its popup is placed once, so the view must hold still under it.
+        stopFollowing()
+        openMarker(intent.target, readEnv() ?? env)
         return
       case 'drag':
         applyDrag(intent, p, env)

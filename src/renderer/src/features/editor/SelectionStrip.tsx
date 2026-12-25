@@ -10,6 +10,7 @@ import { noteRect } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { useReportTyping } from '../../state/document-store'
 import { performEdit } from '../../state/editing'
+import { usePlaybackStore } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
 import { splitOf, useUiStore } from '../../state/ui-store'
@@ -98,13 +99,14 @@ const commitVelocity = (typedText: string | null): void => {
 }
 
 /**
- * Gate: the strip's body only mounts when something is selected and no drag is running,
+ * Gate: the strip's body only mounts when something is selected no drag is running and nothing plays,
  * so the per-pointermove selection changes of a box select re-render nothing here.
  */
 export function SelectionStrip(): React.JSX.Element | null {
   const gestureActive = useUiStore((s) => s.gestureActive)
   const hasSelection = useSelectionStore((s) => s.selection.length > 0)
-  return hasSelection && !gestureActive ? <SelectionStripBody /> : null
+  const playing = usePlaybackStore((s) => s.status === 'playing')
+  return hasSelection && !gestureActive && !playing ? <SelectionStripBody /> : null
 }
 
 function SelectionStripBody(): React.JSX.Element | null {

@@ -14,6 +14,7 @@ import {
 } from '../../render/transform'
 import { viewParams, type CanvasLayout } from '../../render/viewport'
 import { canUndoEdit, undoEdit } from '../../state/editing'
+import { liveView } from '../../state/follow'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { createPlaybackController, playback, usePlaybackStore } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
@@ -406,4 +407,36 @@ it('dragging the playhead while playing pauses, then carries on', async () => {
   })
   expect(player.positionTick()).toBe(960)
   player.dispose()
+})
+
+describe('while the music plays', () => {
+  beforeEach(() => {
+    open([note('a', 60, 0), note('b', 64, 4800), note('c', 60, 48000)])
+    vi.spyOn(playback, 'positionTick').mockImplementation(() => 4320)
+    usePlaybackStore.setState({ status: 'playing' })
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    usePlaybackStore.setState({ status: 'stopped' })
+  })
+  const live = (): Point => {
+    const state = liveView()
+    const layout = useViewStore.getState().canvasLayout
+    if (!layout) throw new Error('no layout')
+    return middle(
+      noteRect(viewParams(state, layout), { pitch: 64, startTick: 4800, durationTicks: 480 }),
+    )
+  }
+
+  it('a click selects the note drawn under the pointer', () => {
+    click(live())
+    expect(selection()).toEqual(['b'])
+  })
+
+  it('hovering a tab opens nothing', () => {
+    const layout = useViewStore.getState().canvasLayout
+    if (!layout) throw new Error('no layout')
+    session.move(ptr(middle(tabRect(viewParams(liveView(), layout), 5760))))
+    expect(popover()).toBeNull()
+  })
 })

@@ -3,7 +3,7 @@ import type { AppPlatform } from '@shared/ipc'
 import type { Rect } from '../render/transform'
 
 export type Screen = 'start' | 'editor'
-export type DialogId = 'newArrangement' | 'settings'
+export type DialogId = 'newArrangement' | 'settings' | 'goToMeasure'
 export type DrawerId = 'project' | 'look' | 'shortcuts'
 
 /**
