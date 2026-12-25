@@ -94,11 +94,7 @@ const commitVelocity = (typedText: string | null): void => {
   const velocity = typedVelocity(typedText)
   // Anything that isn't a number reverts to the shown value without an edit.
   if (velocity === null) return
-  const noteIds = useSelectionStore.getState().selection
-  const notes = notesIn(useProjectStore.getState().project, noteIds)
-  if (velocity !== sharedVelocity(notes)) {
-    performEdit(setVelocity, { noteIds, velocity })
-  }
+  performEdit(setVelocity, { noteIds: useSelectionStore.getState().selection, velocity })
 }
 
 /**
