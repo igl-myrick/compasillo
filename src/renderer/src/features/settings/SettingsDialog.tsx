@@ -1,43 +1,16 @@
-import { useId } from 'react'
 import { Dialog } from '../../components/Dialog'
+import { Toggle } from '../../components/Toggle'
 import { useAudioStore } from '../../state/audio'
 import { useSettingsStore } from '../../state/settings-store'
 import { useUiStore } from '../../state/ui-store'
 import styles from './SettingsDialog.module.css'
-
-/** An on/off switch: a native checkbox, so the keyboard and screen readers know it. */
-function Toggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (on: boolean) => void
-}): React.JSX.Element {
-  const id = useId()
-  return (
-    <div className={styles.toggleRow}>
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        className={styles.switch}
-        checked={checked}
-        onChange={(e) => {
-          onChange(e.target.checked)
-        }}
-      />
-    </div>
-  )
-}
 
 // UI_SPEC §12. The Sound section arrives with user soundfonts in slice 7. Grid and snap
 // are remembered without a control here (D21).
 export function SettingsDialog(): React.JSX.Element {
   const previewNotes = useAudioStore((s) => s.previewNotes)
   const handSideBars = useSettingsStore((s) => s.handSideBars)
+  const showcaseAutoplay = useSettingsStore((s) => s.showcaseAutoplay)
   return (
     <Dialog
       title="Settings"
@@ -55,6 +28,18 @@ export function SettingsDialog(): React.JSX.Element {
           checked={previewNotes}
           onChange={(on) => {
             useAudioStore.setState({ previewNotes: on })
+          }}
+        />
+      </section>
+      <section className={styles.section} aria-labelledby="settings-showcase">
+        <h3 id="settings-showcase" className={styles.heading}>
+          Showcase
+        </h3>
+        <Toggle
+          label="Auto-play when Showcase opens"
+          checked={showcaseAutoplay}
+          onChange={(on) => {
+            useSettingsStore.getState().setShowcaseAutoplay(on)
           }}
         />
       </section>

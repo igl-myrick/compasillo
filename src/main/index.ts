@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  powerSaveBlocker,
   session,
   type FileFilter,
   type IpcMainEvent,
@@ -26,6 +27,7 @@ import {
 import {
   confirmUnsavedSchema,
   documentInfoSchema,
+  fullScreenSchema,
   keyLabelsSchema,
   menuStateSchema,
   noPayloadSchema,
@@ -34,6 +36,7 @@ import {
   saveFileSchema,
   settingsPatchSchema,
   showErrorSchema,
+  showcaseStateSchema,
   textFocusSchema,
 } from '@shared/ipc-schemas'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
@@ -44,6 +47,7 @@ import { createLeaving } from './leaving'
 import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
+import { createWindowMode } from './window-mode'
 
 const rendererIndexFile = join(__dirname, '../renderer/index.html')
 const devServerUrl = !app.isPackaged ? process.env['ELECTRON_RENDERER_URL'] : undefined
@@ -129,6 +133,19 @@ const leaving = createLeaving({
   },
 })
 
+const windowMode = createWindowMode({
+  platform: appPlatform(),
+  // Hiding the bar keeps its shortcuts working; removing the menu would not.
+  setMenuBarVisible: (on) => {
+    // The app has one window.
+    for (const window of BrowserWindow.getAllWindows()) window.setMenuBarVisibility(on)
+  },
+  startBlocker: () => powerSaveBlocker.start('prevent-display-sleep'),
+  stopBlocker: (id) => {
+    powerSaveBlocker.stop(id)
+  },
+})
+
 function windowTitle(info: DocumentInfo): string {
   return info ? `${info.title} — ${APP_NAME}` : APP_NAME
 }
@@ -189,7 +206,22 @@ function createWindow(): void {
   mainWindow.on('close', (event) => {
     leaving.closing(event)
   })
+  const reportFullScreen = (on: boolean): void => {
+    windowMode.fullScreenChanged(on)
+    mainWindow.webContents.send(IPC_CHANNELS.windowFullScreenChanged, on)
+  }
+  mainWindow.on('enter-full-screen', () => {
+    reportFullScreen(true)
+  })
+  mainWindow.on('leave-full-screen', () => {
+    reportFullScreen(false)
+  })
+  mainWindow.webContents.on('render-process-gone', () => {
+    windowMode.reset()
+  })
   mainWindow.on('closed', () => {
+    windowMode.reset()
+    windowMode.fullScreenChanged(false)
     documentInfo = null
     // On macOS the menu bar outlives the window, and the page can't report for it now.
     if (process.platform === 'darwin') {
@@ -385,6 +417,16 @@ function registerIpcHandlers(): void {
     if (!fromOwnPage(event) || !parsed.success) return
     menuInputs.state = parsed.data
     rebuildMenu()
+  })
+  ipcMain.on(IPC_CHANNELS.windowSetFullScreen, (event, payload: unknown) => {
+    const parsed = fullScreenSchema.safeParse(payload)
+    if (!fromOwnPage(event) || !parsed.success) return
+    BrowserWindow.fromWebContents(event.sender)?.setFullScreen(parsed.data)
+  })
+  ipcMain.on(IPC_CHANNELS.windowSetShowcase, (event, payload: unknown) => {
+    const parsed = showcaseStateSchema.safeParse(payload)
+    if (!fromOwnPage(event) || !parsed.success) return
+    windowMode.showcaseChanged(parsed.data)
   })
   ipcMain.on(IPC_CHANNELS.menuSetKeyLabels, (event, payload: unknown) => {
     const parsed = keyLabelsSchema.safeParse(payload)

@@ -11,6 +11,7 @@ const baseView: SettingsView = {
   snap: true,
   auditionNotes: true,
   handSideBars: false,
+  showcaseAutoplay: false,
 }
 
 const recentEntry = {
@@ -59,6 +60,7 @@ describe('applySettingsView', () => {
       snap: false,
       auditionNotes: false,
       handSideBars: true,
+      showcaseAutoplay: true,
       recent: [recentEntry],
     })
     expect(useViewStore.getState().grid).toBe('quarter')
@@ -66,6 +68,7 @@ describe('applySettingsView', () => {
     expect(useViewStore.getState().newNoteTicks).toBe(720)
     expect(useAudioStore.getState().previewNotes).toBe(false)
     expect(useSettingsStore.getState().handSideBars).toBe(true)
+    expect(useSettingsStore.getState().showcaseAutoplay).toBe(true)
     expect(useSettingsStore.getState().recent).toEqual([recentEntry])
   })
 })
@@ -78,11 +81,13 @@ describe('startSettingsSync', () => {
     useViewStore.getState().toggleSnap()
     useAudioStore.getState().togglePreview()
     useSettingsStore.getState().setHandSideBars(true)
+    useSettingsStore.getState().setShowcaseAutoplay(true)
     expect(sent).toEqual([
       { grid: '16th' },
       { snap: false },
       { auditionNotes: false },
       { handSideBars: true },
+      { showcaseAutoplay: true },
     ])
   })
 

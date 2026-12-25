@@ -9,19 +9,29 @@ import { useViewStore } from './view-store'
 interface SettingsStore {
   /** The Editor's non-color hand cue (UI_SPEC §6.5). */
   handSideBars: boolean
+  showcaseAutoplay: boolean
   recent: SettingsView['recent']
   setHandSideBars(on: boolean): void
+  setShowcaseAutoplay(on: boolean): void
   applyView(view: SettingsView): void
 }
 
 export const useSettingsStore = create<SettingsStore>()((set) => ({
   handSideBars: false,
+  showcaseAutoplay: false,
   recent: [],
   setHandSideBars: (handSideBars) => {
     set({ handSideBars })
   },
+  setShowcaseAutoplay: (showcaseAutoplay) => {
+    set({ showcaseAutoplay })
+  },
   applyView: (view) => {
-    set({ handSideBars: view.handSideBars, recent: view.recent })
+    set({
+      handSideBars: view.handSideBars,
+      showcaseAutoplay: view.showcaseAutoplay,
+      recent: view.recent,
+    })
   },
 }))
 
@@ -31,6 +41,7 @@ const current = () => ({
   snap: useViewStore.getState().snap,
   auditionNotes: useAudioStore.getState().previewNotes,
   handSideBars: useSettingsStore.getState().handSideBars,
+  showcaseAutoplay: useSettingsStore.getState().showcaseAutoplay,
 })
 
 // What main last saw. A store change that matches it (main's own view being applied,
@@ -44,6 +55,7 @@ export const applySettingsView = (view: SettingsView): void => {
     snap: view.snap,
     auditionNotes: view.auditionNotes,
     handSideBars: view.handSideBars,
+    showcaseAutoplay: view.showcaseAutoplay,
   }
   useViewStore.setState({ grid: view.grid, snap: view.snap })
   useAudioStore.setState({ previewNotes: view.auditionNotes })
@@ -60,6 +72,9 @@ export const startSettingsSync = (api: Pick<PreloadApi, 'updateSettings'>): (() 
     if (now.snap !== known.snap) patch.snap = now.snap
     if (now.auditionNotes !== known.auditionNotes) patch.auditionNotes = now.auditionNotes
     if (now.handSideBars !== known.handSideBars) patch.handSideBars = now.handSideBars
+    if (now.showcaseAutoplay !== known.showcaseAutoplay) {
+      patch.showcaseAutoplay = now.showcaseAutoplay
+    }
     if (Object.keys(patch).length === 0) return
     known = now
     api.updateSettings(patch).then(

@@ -85,6 +85,12 @@ export interface IpcEvents {
   'file:open-path': string
   /** main → renderer: main changed the settings itself (the recent list after a save or an open) */
   'settings:changed': SettingsView
+  /** renderer → main */
+  'window:set-full-screen': boolean
+  /** renderer → main: whether Showcase is open and playing, for the menu bar and display sleep */
+  'window:set-showcase': { active: boolean; playing: boolean }
+  /** main → renderer: by the button, the menu, a shortcut or the system */
+  'window:full-screen-changed': boolean
 }
 
 export const IPC_CHANNELS = {
@@ -108,6 +114,9 @@ export const IPC_CHANNELS = {
   fileTakeLaunchPaths: 'file:take-launch-paths',
   fileOpenPath: 'file:open-path',
   settingsChanged: 'settings:changed',
+  windowSetFullScreen: 'window:set-full-screen',
+  windowSetShowcase: 'window:set-showcase',
+  windowFullScreenChanged: 'window:full-screen-changed',
 } as const satisfies Record<string, keyof IpcChannels | keyof IpcEvents>
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -136,4 +145,8 @@ export interface PreloadApi {
   onOpenPath(cb: (path: string) => void): () => void
   /** Returns a function that stops listening. */
   onSettingsChanged(cb: (view: SettingsView) => void): () => void
+  setFullScreen(on: boolean): void
+  setShowcase(state: IpcEvents['window:set-showcase']): void
+  /** Returns a function that stops listening. */
+  onFullScreenChanged(cb: (on: boolean) => void): () => void
 }

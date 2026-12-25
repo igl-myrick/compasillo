@@ -13,6 +13,10 @@ export const menuStateSchema = z.strictObject({
 
 export const textFocusSchema = z.boolean()
 
+export const fullScreenSchema = z.boolean()
+
+export const showcaseStateSchema = z.strictObject({ active: z.boolean(), playing: z.boolean() })
+
 /** Only codes used by position bindings are kept; each label is one short character. */
 export const keyLabelsSchema = z
   .record(z.string(), z.string().max(4))

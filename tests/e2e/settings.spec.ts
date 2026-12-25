@@ -49,12 +49,21 @@ test('the grid, snap and preview audio are remembered after a relaunch', async (
     await preview.click()
     await expect(preview).not.toBeChecked()
     await settings.getByRole('switch', { name: 'Hand side bars' }).click()
+    const autoplay = settings.getByRole('switch', { name: 'Auto-play when Showcase opens' })
+    await expect(autoplay).not.toBeChecked()
+    await autoplay.click()
     await page.keyboard.press('Escape')
     await expect(settings).toBeHidden()
 
     await expect
       .poll(() => JSON.parse(readFileSync(join(userData, 'settings.json'), 'utf8')) as unknown)
-      .toMatchObject({ grid: 'quarter', snap: false, auditionNotes: false, handSideBars: true })
+      .toMatchObject({
+        grid: 'quarter',
+        snap: false,
+        auditionNotes: false,
+        handSideBars: true,
+        showcaseAutoplay: true,
+      })
   } finally {
     await closeApp(first.app)
   }
@@ -75,6 +84,9 @@ test('the grid, snap and preview audio are remembered after a relaunch', async (
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await expect(settings.getByRole('switch', { name: 'Preview note audio' })).not.toBeChecked()
     await expect(settings.getByRole('switch', { name: 'Hand side bars' })).toBeChecked()
+    await expect(
+      settings.getByRole('switch', { name: 'Auto-play when Showcase opens' }),
+    ).toBeChecked()
     await settings.getByRole('button', { name: 'Close' }).click()
     await expect(settings).toBeHidden()
   } finally {

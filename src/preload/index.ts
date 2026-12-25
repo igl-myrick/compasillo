@@ -85,6 +85,21 @@ const api: PreloadApi = {
       ipcRenderer.removeListener(IPC_CHANNELS.settingsChanged, listener)
     }
   },
+  setFullScreen: (on) => {
+    ipcRenderer.send(IPC_CHANNELS.windowSetFullScreen, on)
+  },
+  setShowcase: (state) => {
+    ipcRenderer.send(IPC_CHANNELS.windowSetShowcase, state)
+  },
+  onFullScreenChanged: (cb) => {
+    const listener = (_event: IpcRendererEvent, on: unknown): void => {
+      if (typeof on === 'boolean') cb(on)
+    }
+    ipcRenderer.on(IPC_CHANNELS.windowFullScreenChanged, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.windowFullScreenChanged, listener)
+    }
+  },
   confirmClose: () => {
     ipcRenderer.send(IPC_CHANNELS.appCloseConfirmed)
   },
