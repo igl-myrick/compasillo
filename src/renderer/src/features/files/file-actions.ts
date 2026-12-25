@@ -10,6 +10,7 @@ import {
   startArrangement,
   useDocumentStore,
 } from '../../state/document-store'
+import { playback } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
 import { useUiStore } from '../../state/ui-store'
 import { IO_OPEN_MESSAGE, SAVE_FAILED_MESSAGE, loadErrorMessage } from './load-messages'
@@ -113,6 +114,7 @@ export const createFileActions = (
     close: () =>
       queued(async () => {
         if (!(await confirmLeaveNow())) return
+        playback.reset()
         useProjectStore.getState().closeProject()
         useDocumentStore.getState().reset()
         useUiStore.getState().setScreen('start')

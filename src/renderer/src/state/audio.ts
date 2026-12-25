@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import type { IpcChannels } from '@shared/ipc'
 import { createAuditioner } from '../audio/audition'
 import type { AudioEngine, SoundfontInfo } from '../audio/engine'
+import { createSilentEngine } from '../audio/silent-engine'
 import { useProjectStore } from './project-store'
 
 export type AudioStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'failed'
@@ -73,9 +74,16 @@ const contained = (engine: AudioEngine, report: (error: unknown) => void): Audio
   }
 }
 
-export const createAudioController = (
-  deps: AudioDeps,
-): { startAudio: () => Promise<void>; audition: (ids: readonly string[]) => void } => {
+export type AudioController = {
+  startAudio: () => Promise<void>
+  /** The loaded engine, or a silent one if there's no sound to be had. */
+  playbackEngine: () => Promise<AudioEngine>
+  audition: (ids: readonly string[]) => void
+}
+
+export const createAudioController = (deps: AudioDeps): AudioController => {
+  let loaded: AudioEngine | null = null
+  let silent: AudioEngine | null = null
   let started: Promise<void> | null = null
   let auditioner: ReturnType<typeof createAuditioner> | null = null
   let reported = false
@@ -104,6 +112,7 @@ export const createAudioController = (
       const info = await engine.loadSoundfont(file.bytes)
       if (import.meta.env.DEV) console.info('Soundfont key range', info.keyRange)
       auditioner = createAuditioner(engine, (cb, ms) => setTimeout(cb, ms))
+      loaded = engine
       useAudioStore.setState({ status: 'ready', keyRange: info.keyRange })
     } catch (error) {
       report(error)
@@ -113,10 +122,16 @@ export const createAudioController = (
     }
   }
 
+  const startAudio = (): Promise<void> => {
+    started ??= load()
+    return started
+  }
+
   return {
-    startAudio: () => {
-      started ??= load()
-      return started
+    startAudio,
+    playbackEngine: async () => {
+      await startAudio()
+      return loaded ?? (silent ??= createSilentEngine())
     },
     audition: (ids) => {
       const { status, previewNotes } = useAudioStore.getState()
@@ -124,6 +139,8 @@ export const createAudioController = (
       if (status !== 'ready' || !previewNotes || !auditioner || !project || ids.length === 0) {
         return
       }
+      // A preview over the music would be confusing.
+      if (loaded?.playing) return
       try {
         const wanted = new Set(ids)
         const notes = project.tracks.flatMap((t) => t.notes).filter((n) => wanted.has(n.id))
@@ -143,5 +160,6 @@ const controller = createAudioController({
 
 /** Loads the built-in soundfont; call it from a user gesture. Later calls reuse the first. */
 export const startAudio = controller.startAudio
+export const playbackEngine = controller.playbackEngine
 /** Plays the given notes briefly, when audio is ready and Preview Note Audio is on. */
 export const audition = controller.audition

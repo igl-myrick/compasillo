@@ -1,6 +1,7 @@
 // Canvas layout, zoom and scroll. This module and the transform are the only places
 // that know which screen axis is time; everything else works in (tick, pitch).
 import { MAX_TICK } from '@shared/constants'
+import { lastNoteEnd } from '../model/last-note-end'
 import { inForce } from '../model/time/changes'
 import { measureLengthTicks, nextMeasureStartAtOrAfter } from '../model/time/meter'
 import type { MeterChange, Project } from '../model/types'
@@ -77,14 +78,6 @@ const meterAt = (meters: readonly MeterChange[], tick: number): MeterChange => {
   const current = inForce(meters, tick)
   if (!current) throw new RangeError('A project always has a meter at tick 0')
   return current
-}
-
-const lastNoteEnd = (project: Project): number => {
-  let end = 0
-  for (const track of project.tracks) {
-    for (const n of track.notes) end = Math.max(end, n.startTick + n.durationTicks)
-  }
-  return end
 }
 
 export const contentEndTick = (project: Project): number => {

@@ -3,6 +3,7 @@
 import { ZOOM_STEP } from '../render/viewport'
 import { fileActions } from '../features/files/app-file-actions'
 import { useAudioStore } from '../state/audio'
+import { canPlay, playback } from '../state/playback'
 import { useProjectStore } from '../state/project-store'
 import { useSelectionStore } from '../state/selection-store'
 import { commandsBlocked, useUiStore } from '../state/ui-store'
@@ -89,6 +90,20 @@ const registerViewCommands = (): void => {
   )
 }
 
+const registerPlaybackCommands = (): void => {
+  registerCommand('playback.toggle', playback.toggle, {
+    isEnabled: (ctx) => ctx.hasArrangement && canPlay(useProjectStore.getState().project),
+  })
+  registerCommand(
+    'playback.toStart',
+    () => {
+      playback.toStart()
+      view().revealTick(0)
+    },
+    { isEnabled: hasArrangement },
+  )
+}
+
 export const registerAppCommands = (): void => {
   registerCommand('file.new', () => {
     // Asks about unsaved work before the New dialog opens, not after it.
@@ -145,4 +160,5 @@ export const registerAppCommands = (): void => {
     { isEnabled: hasArrangement },
   )
   registerViewCommands()
+  registerPlaybackCommands()
 }
