@@ -19,6 +19,8 @@ export type FrameInput = {
   overlay: EditorOverlay
   /** The accessibility hand cue: a dark bar on each note's hand side (UI_SPEC §6.5). */
   handBars: boolean
+  /** Null draws none. */
+  playheadTick: number | null
 }
 
 export interface Renderer {

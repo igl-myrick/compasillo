@@ -19,10 +19,19 @@ import {
   type MarkerTarget,
 } from '../../render/markers'
 import type { EditorOverlay } from '../../render/overlay'
-import { noteRect, timeDirection, type Rect, type ViewParams } from '../../render/transform'
+import { onPlayheadCap } from '../../render/playhead'
+import { snapStartTick } from '../../render/snapping'
+import {
+  musicAt,
+  noteRect,
+  timeDirection,
+  type Rect,
+  type ViewParams,
+} from '../../render/transform'
 import { viewParams, type CanvasLayout } from '../../render/viewport'
 import { audition } from '../../state/audio'
 import { performEdit, tryEdit } from '../../state/editing'
+import { usePlaybackStore, type PlaybackController } from '../../state/playback'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
 import { shownInsertion, useSelectionStore } from '../../state/selection-store'
@@ -32,6 +41,7 @@ import { tabHover } from '../markers/hover-close'
 import { inStage } from '../markers/marker-actions'
 import {
   createGestureController,
+  DRAG_THRESHOLD_PX,
   type GestureEnv,
   type Intent,
   type PointerInput,
@@ -61,6 +71,7 @@ export type PointerSessionHost = {
   invalidate(): void
   /** A CSS cursor, or '' for the default. */
   setCursor(cursor: string): void
+  playback: Pick<PlaybackController, 'play' | 'pause' | 'seek' | 'positionTick'>
 }
 
 // Function properties, not methods, so they can be passed around unbound.
@@ -151,6 +162,15 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   // The selection when a box drag began, for shift-drag to add to.
   let boxBase: readonly string[] | null = null
   let dragging = false
+  // The playhead's cap is being dragged. `offsetTick` keeps the grabbed spot under the pointer.
+  let playheadDrag: {
+    x: number
+    y: number
+    fromTick: number
+    offsetTick: number
+    moved: boolean
+    wasPlaying: boolean
+  } | null = null
   // A move or resize drag shown at its would-be place, accepted or refused.
   let preview: EditorOverlay['preview'] = null
   // The cursor the pointer's hover picked; a refused preview overrides it.
@@ -444,6 +464,38 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
     return true
   }
 
+  const onCap = (p: PointerInput, env: Env): boolean =>
+    onPlayheadCap(env.view, host.playback.positionTick(), p.x, p.y)
+
+  const grabPlayhead = (p: PointerInput, env: Env): void => {
+    const wasPlaying = usePlaybackStore.getState().status !== 'stopped'
+    // Held still under the pointer, and silent, while it's dragged.
+    if (wasPlaying) host.playback.pause()
+    const fromTick = host.playback.positionTick()
+    playheadDrag = {
+      x: p.x,
+      y: p.y,
+      fromTick,
+      offsetTick: fromTick - musicAt(env.view, p.x, p.y).tick,
+      moved: false,
+      wasPlaying,
+    }
+  }
+  const dragPlayhead = (p: PointerInput, env: Env): void => {
+    if (!playheadDrag) return
+    playheadDrag.moved ||=
+      Math.hypot(p.x - playheadDrag.x, p.y - playheadDrag.y) > DRAG_THRESHOLD_PX
+    if (!playheadDrag.moved) return
+    const tick = musicAt(env.view, p.x, p.y).tick + playheadDrag.offsetTick
+    const to = snapStartTick(env.project.meterChanges, tick, env.gridSetting)
+    if (to !== host.playback.positionTick()) host.playback.seek(to)
+  }
+  const dropPlayhead = (): void => {
+    const resume = playheadDrag?.wasPlaying === true
+    playheadDrag = null
+    if (resume) void host.playback.play()
+  }
+
   const endGesture = (): void => {
     dragging = false
     useUiStore.getState().setGestureActive(false)
@@ -451,6 +503,11 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   const cancel = (): void => {
     if (!dragging) return
     endGesture()
+    if (playheadDrag) {
+      if (playheadDrag.moved) host.playback.seek(playheadDrag.fromTick)
+      dropPlayhead()
+      return
+    }
     controller.cancel()
     box = null
     boxBase = null
@@ -487,7 +544,8 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       dragging = true
       useUiStore.getState().setGestureActive(true)
       const p = inNoteArea(at, env)
-      apply(controller.down(p, env), p, env)
+      if (onCap(p, env)) grabPlayhead(p, env)
+      else apply(controller.down(p, env), p, env)
       return 'gesture'
     },
     move: (at) => {
@@ -495,15 +553,21 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       if (!env) return
       const p = inNoteArea(at, env)
       if (dragging) {
+        if (playheadDrag) {
+          dragPlayhead(p, env)
+          return
+        }
         apply(controller.move(p, env), p, env)
         return
       }
-      const target = controller.hover(p, env)
+      // The cap is over whatever is under it.
+      const cap = onCap(p, env)
+      const target = cap ? null : controller.hover(p, env)
       const marker = target?.kind === 'marker' ? target.target : null
       setHover(target?.kind === 'note' ? target.id : null)
       setHoverTab(marker, env)
       setHint(marker, env)
-      hoverCursor = cursorAt(p, env)
+      hoverCursor = cap ? resizeCursor(env.view) : cursorAt(p, env)
       applyCursor()
     },
     up: (at) => {
@@ -515,6 +579,11 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       }
       endGesture()
       const p = inNoteArea(at, env)
+      if (playheadDrag) {
+        dragPlayhead(p, env)
+        dropPlayhead()
+        return
+      }
       apply(controller.up(p, env), p, env)
     },
     cancel,

@@ -6,8 +6,11 @@ import type { Command, CommandResult } from '../model/commands/types'
 import type { Note } from '../model/types'
 import { canRedo, canUndo, record, redo, undo } from '../model/history'
 import { randomId } from './ids'
+import { playback } from './playback'
 import { useProjectStore } from './project-store'
+import { snapStartTick } from '../render/snapping'
 import { shownInsertion, useSelectionStore } from './selection-store'
+import { useViewStore } from './view-store'
 
 const NO_PROJECT: CommandResult = { ok: false, reason: 'invalid', detail: 'No project is open' }
 
@@ -90,16 +93,19 @@ const earliestSelected = (): Note | null => {
 export const targetTick = (): number | null =>
   earliestSelected()?.startTick ?? shownInsertion(useSelectionStore.getState())?.tick ?? null
 
-/** There is no playhead until slice 6, so with no target paste goes to tick 0 (D23). */
+/** Where a paste goes (D23): where the user is working, else the playhead. */
+export const pasteTick = (): number => {
+  const target = useSelectionStore.getState().atPlayhead ? null : targetTick()
+  if (target !== null) return target
+  const meters = useProjectStore.getState().project?.meterChanges ?? []
+  return snapStartTick(meters, playback.positionTick(), useViewStore.getState().gridSetting())
+}
+
 export const pasteClipboard = (): CommandResult => {
   const { clipboard } = useSelectionStore.getState()
   const track = useProjectStore.getState().project?.tracks[0]
   if (!track || clipboard.length === 0) return NOTHING_TO_PASTE
-  return performEdit(
-    pasteNotes,
-    { trackId: track.id, clipboard, atTick: targetTick() ?? 0 },
-    'created',
-  )
+  return performEdit(pasteNotes, { trackId: track.id, clipboard, atTick: pasteTick() }, 'created')
 }
 
 /** Pastes a copy of the selection right after its last end tick; the copies are selected. */

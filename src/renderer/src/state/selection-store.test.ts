@@ -28,3 +28,28 @@ describe('the insertion point and the selection', () => {
     expect(shownInsertion(store())).toBeNull()
   })
 })
+
+describe('whether the playhead is the current place', () => {
+  beforeEach(() => {
+    store().clear()
+  })
+
+  it('is, until the user picks notes or clicks an empty spot', () => {
+    expect(store().atPlayhead).toBe(true)
+    store().pickNotes(['a'])
+    expect(store().atPlayhead).toBe(false)
+    store().moveToPlayhead()
+    expect(store()).toMatchObject({ atPlayhead: true, insertion: null, selection: ['a'] })
+    store().setInsertion(SPOT)
+    expect(store().atPlayhead).toBe(false)
+    store().clear()
+    expect(store().atPlayhead).toBe(true)
+  })
+
+  it('stays through the app’s own selecting and copying', () => {
+    store().setSelection(['a'])
+    store().setClipboard([])
+    store().setInsertion(null)
+    expect(store().atPlayhead).toBe(true)
+  })
+})

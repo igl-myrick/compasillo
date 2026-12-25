@@ -90,13 +90,9 @@ export const createPlaybackController = (deps: {
   const positionTick = (frameTimeMs?: number): number =>
     engine && status() === 'playing' ? engine.positionTick(frameTimeMs) : restTick
 
-  const forgetInsertion = (): void => {
-    useSelectionStore.getState().setInsertion(null)
-  }
-
   const play = async (): Promise<void> => {
     if (status() !== 'stopped' || !canPlay(useProjectStore.getState().project)) return
-    forgetInsertion()
+    useSelectionStore.getState().moveToPlayhead()
     const mine = ++attempt
     settle('starting')
     const next = await deps.playbackEngine()
@@ -115,7 +111,7 @@ export const createPlaybackController = (deps: {
   }
 
   const seek = (tick: number): void => {
-    forgetInsertion()
+    useSelectionStore.getState().moveToPlayhead()
     const { startTick, endTick } = currentRange()
     const to = Math.max(startTick, tick)
     if (status() === 'playing' && to >= endTick) {

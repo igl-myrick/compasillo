@@ -41,7 +41,7 @@ test('the grid, snap and preview audio are remembered after a relaunch', async (
     // Preview audio is turned off from the Settings dialog, opened from the start screen.
     // The untitled arrangement is unsaved, so leaving it asks first: Don't Save.
     await answerMessageBoxes(first.app, 1)
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
     await page.getByRole('button', { name: 'Settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     const preview = settings.getByRole('switch', { name: 'Preview note audio' })
@@ -70,7 +70,7 @@ test('the grid, snap and preview audio are remembered after a relaunch', async (
       'false',
     )
     await answerMessageBoxes(second.app, 1)
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
     await page.getByRole('button', { name: 'Settings' }).click()
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await expect(settings.getByRole('switch', { name: 'Preview note audio' })).not.toBeChecked()

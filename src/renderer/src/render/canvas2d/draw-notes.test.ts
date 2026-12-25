@@ -36,6 +36,7 @@ const frameFor = (
     grid: 'eighth',
     newNoteTicks: 240,
     handBars: false,
+    playheadTick: null,
     theme: buildTheme(),
     overlay: { ...EMPTY_OVERLAY, ...overlay },
     view: viewParams({ orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0 }, layout),

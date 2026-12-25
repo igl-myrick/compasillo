@@ -8,6 +8,7 @@ import { visibleTickRange } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
 import { startAudio, useAudioStore } from '../../state/audio'
+import { playback, usePlaybackStore } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
 import { shownInsertion, useSelectionStore } from '../../state/selection-store'
 import { useSettingsStore } from '../../state/settings-store'
@@ -33,7 +34,7 @@ export function EditorCanvas(): React.JSX.Element {
       surface?.invalidate()
     }
 
-    const draw = (renderer: Renderer): void => {
+    const draw = (renderer: Renderer, frameTime: number): void => {
       const project = useProjectStore.getState().project
       const view = useViewStore.getState()
       const layout = view.canvasLayout
@@ -48,6 +49,7 @@ export function EditorCanvas(): React.JSX.Element {
         overlay,
         view: viewParams(view, layout),
         handBars: useSettingsStore.getState().handSideBars,
+        playheadTick: playback.positionTick(frameTime),
       })
       // A flash ends by the clock, not by any store change, so keep drawing until then.
       if (overlay.flash && performance.now() < overlay.flash.until) invalidate()
@@ -57,6 +59,7 @@ export function EditorCanvas(): React.JSX.Element {
       labelWidth: (label) => surface?.renderer.measureLabel(label) ?? 0,
       width: () => host.clientWidth,
       invalidate,
+      playback,
       setCursor: (cursor) => {
         host.style.cursor = cursor
       },
@@ -109,6 +112,8 @@ export function EditorCanvas(): React.JSX.Element {
               .labels.map((l) => labelText(l.parts))
               .join(' | ')
           : ''
+      // Kept up to date on seeks, starts and stops, not while playing.
+      host.dataset['playhead'] = String(playback.positionTick())
       host.dataset['scroll'] = String(view.scrollTick)
       const area = view.canvasLayout?.noteArea
       if (area) host.dataset['noteArea'] = [area.x, area.y, area.width, area.height].join(',')
@@ -193,6 +198,12 @@ export function EditorCanvas(): React.JSX.Element {
     const offTheme = useThemeStore.subscribe(invalidate)
     const offSettings = useSettingsStore.subscribe(invalidate)
     const offView = useViewStore.subscribe(redraw)
+    const offPlayback = playback.subscribe(redraw)
+    const drawWhilePlaying = (): void => {
+      surface.setContinuous(usePlaybackStore.getState().status === 'playing')
+    }
+    const offStatus = usePlaybackStore.subscribe(drawWhilePlaying)
+    drawWhilePlaying()
     const offAudio = useAudioStore.subscribe(syncAttributes)
     // The split preview follows the popover's pitch.
     // So does the lit tab of an open tab popup.
@@ -222,6 +233,8 @@ export function EditorCanvas(): React.JSX.Element {
       offTheme()
       offView()
       offAudio()
+      offPlayback()
+      offStatus()
       window.removeEventListener('keydown', onKeyDown, { capture: true })
       session.dispose()
     }

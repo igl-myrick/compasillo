@@ -27,6 +27,7 @@ const setup = (orientation: 'falling' | 'roll', size: { width: number; height: n
     grid: 'eighth',
     newNoteTicks: 240,
     handBars: false,
+    playheadTick: null,
     theme: buildTheme(),
     overlay: EMPTY_OVERLAY,
     view: viewParams(
@@ -187,5 +188,38 @@ describe('Canvas 2D renderer', () => {
       const { x, y, width, height } = k.rect
       expect(rects).toContain(JSON.stringify([x, y, width, height]))
     }
+  })
+})
+
+describe('the playhead', () => {
+  const size = { width: 1040, height: 800 }
+  const color = buildTheme().colors.playhead
+  const paints = (ctx: RecordingContext): number[] =>
+    ctx.calls.flatMap((c, i) =>
+      (c.op === 'set:fillStyle' || c.op === 'set:strokeStyle') && c.args[0] === color ? [i] : [],
+    )
+
+  it('is drawn over the notes', () => {
+    const { ctx, renderer, frame } = setup('falling', size)
+    renderer.resize(size, 1)
+    const base = frame()
+    const track = base.project.tracks[0]
+    if (!track) throw new Error('no track')
+    track.notes = [
+      { id: 'a', pitch: 60, startTick: 0, durationTicks: 480, velocity: 80, hand: 'left' },
+    ]
+    renderer.draw({ ...base, playheadTick: 480 })
+    const [first] = paints(ctx)
+    const lastNote = ctx.calls.findLastIndex((c) => c.op === 'roundRect')
+    expect(lastNote).toBeGreaterThan(-1)
+    expect(first).toBeGreaterThan(lastNote)
+  })
+
+  it('isn’t drawn when there is none or it is off screen', () => {
+    const { ctx, renderer, frame } = setup('roll', size)
+    renderer.resize(size, 1)
+    renderer.draw({ ...frame(), playheadTick: null })
+    renderer.draw({ ...frame({ scrollTick: 960 }), playheadTick: 480 })
+    expect(paints(ctx)).toEqual([])
   })
 })

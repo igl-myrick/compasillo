@@ -6,6 +6,7 @@ import { planGridLines, type GridLine } from '../grid-lines'
 import { planKeyboard } from '../keyboard-keys'
 import { planMarkers, tabRect, type MarkerPlan } from '../markers'
 import { isBlackKey } from '../pitch-axis'
+import { PLAYHEAD_WIDTH, playheadCap, playheadLine } from '../playhead'
 import type { CanvasLike, DrawContext, FrameInput, Renderer } from '../renderer'
 import { FONT_FAMILY, TYPE_SCALE } from '../tokens'
 import { visibleTickRange, type ViewParams } from '../transform'
@@ -151,6 +152,32 @@ const drawMeasureNumbers = (
   }
 }
 
+const drawPlayhead = (ctx: DrawContext, frame: FrameInput): void => {
+  if (frame.playheadTick === null) return
+  const line = playheadLine(frame.view, frame.playheadTick)
+  if (!line) return
+  const color = frame.theme.colors.playhead
+  ctx.strokeStyle = color
+  ctx.lineWidth = PLAYHEAD_WIDTH
+  ctx.beginPath()
+  ctx.moveTo(line.from.x, line.from.y)
+  ctx.lineTo(line.to.x, line.to.y)
+  ctx.stroke()
+  // The cap points along the line.
+  const { x, y, width, height } = playheadCap(frame.view, frame.playheadTick)
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.moveTo(x, y)
+  if (frame.view.orientation === 'falling') {
+    ctx.lineTo(x + width, y + height / 2)
+    ctx.lineTo(x, y + height)
+  } else {
+    ctx.lineTo(x + width, y)
+    ctx.lineTo(x + width / 2, y + height)
+  }
+  ctx.fill()
+}
+
 const drawKeyboard = (ctx: DrawContext, frame: FrameInput): void => {
   const { colors } = frame.theme
   const kb = frame.layout.keyboard
@@ -219,6 +246,7 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
       drawMeasureNumbers(ctx, frame, size, downbeats)
       drawMarkers(ctx, frame, markers)
       drawNotes(ctx, frame)
+      drawPlayhead(ctx, frame)
       ctx.restore()
 
       drawKeyboard(ctx, frame)
