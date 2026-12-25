@@ -86,7 +86,8 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `select.box` | `rgba(255,255,255,.06)` | Box-select fill |
 | `note.hover` | `rgba(255,255,255,.14)` | Brightening of a hovered note |
 | `scrim` | `rgba(5,8,18,.7)` | Dimming behind a dialog |
-| `playhead` | `#ffffff` | Playhead line and cap |
+| `playhead` | `#ffffff` | Playhead handle, and its line while dragged |
+| `playhead.quiet` | `rgba(255,255,255,.32)` | Playhead line at rest |
 | `insertion` | `text.primary` | Insertion-point outline (dashed) |
 | `key.white` / `key.black` / `key.frame` | `#e8ebf3` / `#0f1426` / `#2a3360` | On-screen keyboard |
 
@@ -258,7 +259,7 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Selected | 2px white outline inside the note. The fill keeps its hand color |
 | Box select | Dashed white rectangle, white fill at 6%. Notes highlight as soon as the box touches them |
 | Insertion point (D23) | Dashed `insertion` outline at (tick, pitch), as long as a new note. Not drawn while any note is selected, so only one place looks current. No line across the grid: that is the playhead's **(call: maintainer, slice 5)** |
-| Playhead | Solid white 1.5px line across the grid with a small cap at the left end (top in roll). Dragging the cap seeks, snapped when snap is on |
+| Playhead | A quiet 1px line across the grid (`playhead.quiet`). In the falling view it isn't drawn while the playhead is at the keyboard, whose edge shows the same thing **(call: maintainer, slice 6)**. With the pointer near its left end (top in roll) a small white cap appears. Dragging the cap seeks, snapped when snap is on, and the line turns solid white, 1.5px, meanwhile |
 | **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color. Both get the conflict outline: 2px `danger` with a 2px `danger.gap` line just inside it (thinner on small notes), so it shows on red notes too **(call: maintainer, slice 5)**. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |
 | Note on a black key | Filled with `hand.*.black` instead of the hand color |

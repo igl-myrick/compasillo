@@ -193,13 +193,32 @@ describe('Canvas 2D renderer', () => {
 
 describe('the playhead', () => {
   const size = { width: 1040, height: 800 }
-  const color = buildTheme().colors.playhead
+  const { playhead: bright, 'playhead.quiet': quiet } = buildTheme().colors
   const paints = (ctx: RecordingContext): number[] =>
     ctx.calls.flatMap((c, i) =>
-      (c.op === 'set:fillStyle' || c.op === 'set:strokeStyle') && c.args[0] === color ? [i] : [],
+      (c.op === 'set:fillStyle' || c.op === 'set:strokeStyle') &&
+      (c.args[0] === bright || c.args[0] === quiet)
+        ? [i]
+        : [],
     )
+  /** The colors it is painted in: the line's, then the cap's. */
+  const colors = (
+    orientation: 'falling' | 'roll',
+    playheadTick: number | null,
+    playhead: 'idle' | 'near' | 'dragging' = 'idle',
+    scrollTick = 0,
+  ): unknown[] => {
+    const { ctx, renderer, frame } = setup(orientation, size)
+    renderer.resize(size, 1)
+    renderer.draw({
+      ...frame({ scrollTick }),
+      playheadTick,
+      overlay: { ...EMPTY_OVERLAY, playhead },
+    })
+    return paints(ctx).map((i) => ctx.calls[i]?.args[0])
+  }
 
-  it('is drawn over the notes', () => {
+  it('is a quiet line over the notes', () => {
     const { ctx, renderer, frame } = setup('falling', size)
     renderer.resize(size, 1)
     const base = frame()
@@ -213,13 +232,27 @@ describe('the playhead', () => {
     const lastNote = ctx.calls.findLastIndex((c) => c.op === 'roundRect')
     expect(lastNote).toBeGreaterThan(-1)
     expect(first).toBeGreaterThan(lastNote)
+    expect(colors('falling', 480)).toEqual([quiet])
+    expect(colors('roll', 480)).toEqual([quiet])
+  })
+
+  it('isn’t drawn at the keyboard in falling, but is in the roll', () => {
+    expect(colors('falling', 960, 'idle', 960)).toEqual([])
+    expect(colors('roll', 960, 'idle', 960)).toEqual([quiet])
+  })
+
+  it('shows its cap when the pointer is near, also at the keyboard', () => {
+    expect(colors('falling', 960, 'near', 960)).toEqual([bright])
+    expect(colors('roll', 480, 'near')).toEqual([quiet, bright])
+  })
+
+  it('is bright while dragged, also at the keyboard', () => {
+    expect(colors('falling', 960, 'dragging', 960)).toEqual([bright, bright])
+    expect(colors('roll', 480, 'dragging')).toEqual([bright, bright])
   })
 
   it('isn’t drawn when there is none or it is off screen', () => {
-    const { ctx, renderer, frame } = setup('roll', size)
-    renderer.resize(size, 1)
-    renderer.draw({ ...frame(), playheadTick: null })
-    renderer.draw({ ...frame({ scrollTick: 960 }), playheadTick: 480 })
-    expect(paints(ctx)).toEqual([])
+    expect(colors('roll', null)).toEqual([])
+    expect(colors('roll', 480, 'near', 960)).toEqual([])
   })
 })

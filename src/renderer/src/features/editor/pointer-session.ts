@@ -19,7 +19,7 @@ import {
   type MarkerTarget,
 } from '../../render/markers'
 import type { EditorOverlay } from '../../render/overlay'
-import { onPlayheadCap } from '../../render/playhead'
+import { nearPlayheadCap, onPlayheadCap } from '../../render/playhead'
 import { snapStartTick } from '../../render/snapping'
 import {
   musicAt,
@@ -163,6 +163,10 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   // The selection when a box drag began, for shift-drag to add to.
   let boxBase: readonly string[] | null = null
   let dragging = false
+  /** Where the pointer last was on the canvas; null when it is elsewhere. */
+  let pointerAt: PointerInput | null = null
+  /** As last drawn. */
+  let shownPlayhead: EditorOverlay['playhead'] = 'idle'
   // The playhead's cap is being dragged. `offsetTick` keeps the grabbed spot under the pointer.
   let playheadDrag: {
     x: number
@@ -468,6 +472,20 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
     return true
   }
 
+  /** Worked out for each frame, since the playhead can move under a still pointer. */
+  const playheadState = (): EditorOverlay['playhead'] => {
+    if (playheadDrag) return 'dragging'
+    if (!pointerAt || dragging) return 'idle'
+    const env = readEnv()
+    if (!env) return 'idle'
+    const p = inNoteArea(pointerAt, env)
+    return nearPlayheadCap(env.view, host.playback.positionTick(), p.x, p.y) ? 'near' : 'idle'
+  }
+  const trackPointer = (at: PointerInput | null): void => {
+    pointerAt = at
+    if (playheadState() !== shownPlayhead) host.invalidate()
+  }
+
   const onCap = (p: PointerInput, env: Env): boolean =>
     onPlayheadCap(env.view, host.playback.positionTick(), p.x, p.y)
 
@@ -548,11 +566,14 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       dragging = true
       useUiStore.getState().setGestureActive(true)
       const p = inNoteArea(at, env)
-      if (onCap(p, env)) grabPlayhead(p, env)
-      else apply(controller.down(p, env), p, env)
+      if (onCap(p, env)) {
+        grabPlayhead(p, env)
+        host.invalidate()
+      } else apply(controller.down(p, env), p, env)
       return 'gesture'
     },
     move: (at) => {
+      trackPointer(at)
       const env = readEnv()
       if (!env) return
       const p = inNoteArea(at, env)
@@ -586,6 +607,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       if (playheadDrag) {
         dragPlayhead(p, env)
         dropPlayhead()
+        trackPointer(at)
         return
       }
       apply(controller.up(p, env), p, env)
@@ -593,6 +615,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
     cancel,
     leave: () => {
       if (dragging) return
+      trackPointer(null)
       setHover(null)
       clearHint()
       if (hoverTab !== null) {
@@ -619,6 +642,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
         flashSource = flash
         flashOverlay = flash ? { ids: flash.ids, until: flash.until } : null
       }
+      shownPlayhead = playheadState()
       return {
         selection: selectionSet.set,
         hoverId,
@@ -628,6 +652,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
         flash: flashOverlay,
         split: splitOf(useUiStore.getState()),
         hoverTab: openTabMeasure() ?? hoverTab,
+        playhead: shownPlayhead,
       }
     },
     dispose: () => {

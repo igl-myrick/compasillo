@@ -3,7 +3,10 @@
 import { tickLine, timeDirection, type Point, type Rect, type ViewParams } from './transform'
 
 export const PLAYHEAD_WIDTH = 1.5
+export const QUIET_PLAYHEAD_WIDTH = 1
 const CAP_PX = 12
+/** How far around the cap the pointer brings it out. */
+const NEAR_PX = 12
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 
@@ -32,9 +35,24 @@ export const playheadCap = (view: ViewParams, tick: number): Rect => {
   }
 }
 
-/** Whether a note-area point is on the cap of a playhead that's on screen. */
-export const onPlayheadCap = (view: ViewParams, tick: number, x: number, y: number): boolean => {
+/** The falling view's playhead is on the keyboard's edge, where a line would add nothing. */
+export const atKeyboard = (view: ViewParams, tick: number): boolean =>
+  view.orientation === 'falling' && (tick - view.scrollTick) * view.time.pxPerTick < 1
+
+const withinCap = (view: ViewParams, tick: number, x: number, y: number, margin: number) => {
   if (!playheadLine(view, tick)) return false
   const cap = playheadCap(view, tick)
-  return x >= cap.x && x < cap.x + cap.width && y >= cap.y && y < cap.y + cap.height
+  return (
+    x >= cap.x - margin &&
+    x < cap.x + cap.width + margin &&
+    y >= cap.y - margin &&
+    y < cap.y + cap.height + margin
+  )
 }
+
+/** Whether a note-area point is on the cap of a playhead that's on screen. */
+export const onPlayheadCap = (view: ViewParams, tick: number, x: number, y: number): boolean =>
+  withinCap(view, tick, x, y, 0)
+
+export const nearPlayheadCap = (view: ViewParams, tick: number, x: number, y: number): boolean =>
+  withinCap(view, tick, x, y, NEAR_PX)

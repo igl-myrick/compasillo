@@ -6,7 +6,13 @@ import { planGridLines, type GridLine } from '../grid-lines'
 import { planKeyboard } from '../keyboard-keys'
 import { planMarkers, tabRect, type MarkerPlan } from '../markers'
 import { isBlackKey } from '../pitch-axis'
-import { PLAYHEAD_WIDTH, playheadCap, playheadLine } from '../playhead'
+import {
+  atKeyboard,
+  PLAYHEAD_WIDTH,
+  playheadCap,
+  playheadLine,
+  QUIET_PLAYHEAD_WIDTH,
+} from '../playhead'
 import type { CanvasLike, DrawContext, FrameInput, Renderer } from '../renderer'
 import { FONT_FAMILY, TYPE_SCALE } from '../tokens'
 import { visibleTickRange, type ViewParams } from '../transform'
@@ -156,16 +162,20 @@ const drawPlayhead = (ctx: DrawContext, frame: FrameInput): void => {
   if (frame.playheadTick === null) return
   const line = playheadLine(frame.view, frame.playheadTick)
   if (!line) return
-  const color = frame.theme.colors.playhead
-  ctx.strokeStyle = color
-  ctx.lineWidth = PLAYHEAD_WIDTH
-  ctx.beginPath()
-  ctx.moveTo(line.from.x, line.from.y)
-  ctx.lineTo(line.to.x, line.to.y)
-  ctx.stroke()
+  const { colors } = frame.theme
+  const dragging = frame.overlay.playhead === 'dragging'
+  if (dragging || !atKeyboard(frame.view, frame.playheadTick)) {
+    ctx.strokeStyle = dragging ? colors.playhead : colors['playhead.quiet']
+    ctx.lineWidth = dragging ? PLAYHEAD_WIDTH : QUIET_PLAYHEAD_WIDTH
+    ctx.beginPath()
+    ctx.moveTo(line.from.x, line.from.y)
+    ctx.lineTo(line.to.x, line.to.y)
+    ctx.stroke()
+  }
+  if (frame.overlay.playhead === 'idle') return
   // The cap points along the line.
   const { x, y, width, height } = playheadCap(frame.view, frame.playheadTick)
-  ctx.fillStyle = color
+  ctx.fillStyle = colors.playhead
   ctx.beginPath()
   ctx.moveTo(x, y)
   if (frame.view.orientation === 'falling') {

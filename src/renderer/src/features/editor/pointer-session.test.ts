@@ -379,6 +379,24 @@ describe.each<Orientation>(['falling', 'roll'])('dragging the playhead (%s)', (o
     expect(playback.positionTick()).toBe(1000)
   })
 
+  it('shows its cap only while the pointer is near it or drags it', () => {
+    open([], orientation)
+    playback.seek(960)
+    const from = cap()
+    const shown = (): string => session.overlay().playhead
+    expect(shown()).toBe('idle')
+    session.move(ptr(at(3000, 60)))
+    expect(shown()).toBe('idle')
+    session.move(ptr(later(from, 120)))
+    expect(shown()).toBe('near')
+    drag(from, later(from, 1500))
+    expect(shown()).toBe('dragging')
+    release(later(from, 1500))
+    expect(shown()).toBe('near')
+    session.leave()
+    expect(shown()).toBe('idle')
+  })
+
   it('shares measure 1’s corner with the add tab', () => {
     open([], orientation)
     const tab = middle(tabRect(current().view, 0))
