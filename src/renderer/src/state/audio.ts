@@ -59,6 +59,17 @@ const contained = (engine: AudioEngine, report: (error: unknown) => void): Audio
     dispose: guard(() => {
       engine.dispose()
     }),
+    get playing() {
+      return engine.playing
+    },
+    setSource: guard(engine.setSource),
+    play: guard(engine.play),
+    pause: guard(engine.pause),
+    seek: guard(engine.seek),
+    setMuted: guard(engine.setMuted),
+    holdAt: guard(engine.holdAt),
+    positionTick: engine.positionTick,
+    onEnded: engine.onEnded,
   }
 }
 
