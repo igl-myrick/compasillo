@@ -1,9 +1,9 @@
 // The note canvas. React mounts it once; after that the stores drive drawing through
 // the draw loop, so scrolling and zooming never re-render React.
 import { useEffect, useRef } from 'react'
-import { createCanvas2DRenderer } from '../../render/canvas2d/canvas2d-renderer'
-import { createDrawLoop } from '../../render/draw-loop'
+import { createCanvasSurface, type CanvasSurface } from '../../render/canvas-surface'
 import { labelText, planMarkers } from '../../render/markers'
+import type { Renderer } from '../../render/renderer'
 import { visibleTickRange } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
@@ -27,10 +27,13 @@ export function EditorCanvas(): React.JSX.Element {
     const host = hostRef.current
     const canvas = canvasRef.current
     if (!host || !canvas) return
-    const renderer = createCanvas2DRenderer(canvas)
-    let dpr = window.devicePixelRatio
+    // Null only while the surface draws its first frame.
+    let surface: CanvasSurface | null = null
+    const invalidate = (): void => {
+      surface?.invalidate()
+    }
 
-    const draw = (): void => {
+    const draw = (renderer: Renderer): void => {
       const project = useProjectStore.getState().project
       const view = useViewStore.getState()
       const layout = view.canvasLayout
@@ -47,14 +50,13 @@ export function EditorCanvas(): React.JSX.Element {
         handBars: useSettingsStore.getState().handSideBars,
       })
       // A flash ends by the clock, not by any store change, so keep drawing until then.
-      if (overlay.flash && performance.now() < overlay.flash.until) loop.invalidate()
+      if (overlay.flash && performance.now() < overlay.flash.until) invalidate()
     }
-    const loop = createDrawLoop({ draw })
 
     const session = createPointerSession({
-      labelWidth: (label) => renderer.measureLabel(label),
+      labelWidth: (label) => surface?.renderer.measureLabel(label) ?? 0,
       width: () => host.clientWidth,
-      invalidate: loop.invalidate,
+      invalidate,
       setCursor: (cursor) => {
         host.style.cursor = cursor
       },
@@ -137,29 +139,6 @@ export function EditorCanvas(): React.JSX.Element {
       host.dataset['selectionPitch'] = earliest ? String(earliest.pitch) : ''
     }
 
-    const measure = (): void => {
-      const size = { width: canvas.clientWidth, height: canvas.clientHeight }
-      renderer.resize(size, dpr)
-      useViewStore.getState().setCanvasSize(size)
-      // Drawn now, not next frame: a resized canvas is blank until redrawn, and the
-      // observer runs just before paint.
-      draw()
-    }
-
-    // A media query matches one ratio only, so it is replaced each time the ratio
-    // changes (dragging the window to a display with other scaling).
-    let dprQuery: MediaQueryList | null = null
-    const onDprChange = (): void => {
-      dpr = window.devicePixelRatio
-      watchDpr()
-      measure()
-    }
-    function watchDpr(): void {
-      dprQuery?.removeEventListener('change', onDprChange)
-      dprQuery = window.matchMedia(`(resolution: ${String(window.devicePixelRatio)}dppx)`)
-      dprQuery.addEventListener('change', onDprChange)
-    }
-
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault()
       const view = useViewStore.getState()
@@ -192,9 +171,12 @@ export function EditorCanvas(): React.JSX.Element {
       if (action.pitchPx !== 0) view.scrollPitch(action.pitchPx)
     }
 
-    const resizeObserver = new ResizeObserver(measure)
-    resizeObserver.observe(canvas)
-    watchDpr()
+    surface = createCanvasSurface(canvas, {
+      draw,
+      onResize: (size) => {
+        useViewStore.getState().setCanvasSize(size)
+      },
+    })
     host.addEventListener('wheel', onWheel, { passive: false })
     canvas.addEventListener('pointerdown', onPointerDown)
     canvas.addEventListener('pointermove', onPointerMove)
@@ -204,18 +186,18 @@ export function EditorCanvas(): React.JSX.Element {
     canvas.addEventListener('dblclick', onDoubleClick)
     const redraw = (): void => {
       syncAttributes()
-      loop.invalidate()
+      invalidate()
     }
     const offProject = useProjectStore.subscribe(redraw)
     const offSelection = useSelectionStore.subscribe(redraw)
-    const offTheme = useThemeStore.subscribe(loop.invalidate)
-    const offSettings = useSettingsStore.subscribe(loop.invalidate)
+    const offTheme = useThemeStore.subscribe(invalidate)
+    const offSettings = useSettingsStore.subscribe(invalidate)
     const offView = useViewStore.subscribe(redraw)
     const offAudio = useAudioStore.subscribe(syncAttributes)
     // The split preview follows the popover's pitch.
     // So does the lit tab of an open tab popup.
     const offSplit = useUiStore.subscribe((ui, prev) => {
-      if (ui.panel !== prev.panel) loop.invalidate()
+      if (ui.panel !== prev.panel) invalidate()
     })
     // A key press is a user gesture too, and may come before any click.
     const onKeyDown = (): void => {
@@ -223,14 +205,9 @@ export function EditorCanvas(): React.JSX.Element {
     }
     window.addEventListener('keydown', onKeyDown, { capture: true })
     syncAttributes()
-    measure()
-    // Measure numbers are drawn in Manrope, which may still be loading.
-    void document.fonts.ready.then(loop.invalidate)
 
     return () => {
-      loop.stop()
-      resizeObserver.disconnect()
-      dprQuery?.removeEventListener('change', onDprChange)
+      surface.dispose()
       host.removeEventListener('wheel', onWheel)
       canvas.removeEventListener('pointerdown', onPointerDown)
       canvas.removeEventListener('pointermove', onPointerMove)
@@ -247,7 +224,6 @@ export function EditorCanvas(): React.JSX.Element {
       offAudio()
       window.removeEventListener('keydown', onKeyDown, { capture: true })
       session.dispose()
-      renderer.dispose()
     }
   }, [])
 

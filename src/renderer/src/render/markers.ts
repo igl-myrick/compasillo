@@ -2,7 +2,6 @@
 // range, and where it sits on screen. Geometry comes from the transform's screen
 // points for a downbeat line, so nothing here knows which view is showing.
 import { inForce } from '../model/time/changes'
-import { PPQ } from '@shared/constants'
 import { measureStartsInRange, positionAt } from '../model/time/meter'
 import type { Meter, MeterChange, Project, TempoChange } from '../model/types'
 import {
@@ -12,7 +11,14 @@ import {
   splitAccidentals,
   type NoteValue,
 } from './music-text'
-import { noteRect, visibleTickRange, type Rect, type ViewParams } from './transform'
+import {
+  tickLine,
+  timeDirection,
+  visibleTickRange,
+  type Point,
+  type Rect,
+  type ViewParams,
+} from './transform'
 
 export type LabelPart = { text: string } | { glyph: 'sharp' | 'flat' } | { noteValue: NoteValue }
 export type MarkerLabel = { tick: number; measure: number; parts: LabelPart[] }
@@ -45,7 +51,6 @@ const NOTCH_SIZE = 8
 /** A label's box across the line; its width is the drawn text's. */
 export const LABEL_HEIGHT = 14
 
-type Point = { x: number; y: number }
 /** The visible part of a downbeat line; `from` is its end nearest the top-left corner. */
 export type MarkerLine = { from: Point; to: Point }
 
@@ -136,18 +141,6 @@ export const planMarkers = (project: Project, range: { from: number; to: number 
   return plan
 }
 
-const center = (r: Rect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })
-
-export const markerLine = (view: ViewParams, tick: number): MarkerLine => {
-  // Two points on the line, where it crosses the lowest and highest lanes.
-  const a = center(noteRect(view, { startTick: tick, durationTicks: 0, pitch: view.pitch.low }))
-  const b = center(noteRect(view, { startTick: tick, durationTicks: 0, pitch: view.pitch.high }))
-  const { width, height } = view.viewport
-  return a.y === b.y
-    ? { from: { x: 0, y: a.y }, to: { x: width, y: a.y } }
-    : { from: { x: a.x, y: 0 }, to: { x: a.x, y: height } }
-}
-
 /** Unit vector along the line, from its top-left end. */
 export const lineDirection = (line: MarkerLine): Point => {
   const dx = line.to.x - line.from.x
@@ -166,17 +159,6 @@ const inside = (view: ViewParams, r: Rect): Rect => {
   }
 }
 
-/** Unit vector across the line toward earlier ticks: down in falling, left in the roll. */
-const towardEarlier = (view: ViewParams, tick: number, along: Point): Point => {
-  const at = (t: number) =>
-    center(noteRect(view, { startTick: t, durationTicks: 0, pitch: view.pitch.low }))
-  const now = at(tick)
-  const later = at(tick + PPQ)
-  const normal = { x: -along.y, y: along.x }
-  const toLater = (later.x - now.x) * normal.x + (later.y - now.y) * normal.y
-  return toLater > 0 ? { x: -normal.x, y: -normal.y } : normal
-}
-
 const boundsOf = (points: readonly Point[]): Rect => {
   const xs = points.map((p) => p.x)
   const ys = points.map((p) => p.y)
@@ -192,9 +174,11 @@ const boundsOf = (points: readonly Point[]): Rect => {
  * stays past the edge, clipped, so the tab still meets its line (maintainer's call).
  */
 export const tabOutline = (view: ViewParams, tick: number): Point[] => {
-  const line = markerLine(view, tick)
+  const line = tickLine(view, tick)
   const d = lineDirection(line)
-  const e = towardEarlier(view, tick, d)
+  const later = timeDirection(view)
+  // Toward earlier ticks.
+  const e = { x: -later.x, y: -later.y }
   const h = TAB_ACROSS / 2
   const local: [number, number][] = [
     [0, -h],
@@ -223,7 +207,7 @@ const visibleSpan = (start: number, size: number, extent: number): [number, numb
 
 /** A rect starting at the line's top-left end, `along` long, centered across it. */
 const rectAtStart = (view: ViewParams, tick: number, along: number, across: number): Rect => {
-  const line = markerLine(view, tick)
+  const line = tickLine(view, tick)
   const d = lineDirection(line)
   const ax = Math.abs(d.x)
   const ay = Math.abs(d.y)
@@ -254,7 +238,7 @@ export const notchRect = (view: ViewParams, tick: number): Rect =>
  * line's start, notes cross it less often than mid-line (maintainer's call).
  */
 export const labelRect = (view: ViewParams, tick: number, width: number): Rect => {
-  const line = markerLine(view, tick)
+  const line = tickLine(view, tick)
   const d = lineDirection(line)
   const start = { x: line.from.x, y: line.from.y }
   const s = TAB_ALONG + LABEL_GAP

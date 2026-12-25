@@ -19,7 +19,7 @@ import {
   type MarkerTarget,
 } from '../../render/markers'
 import type { EditorOverlay } from '../../render/overlay'
-import { noteRect, type Rect, type ViewParams } from '../../render/transform'
+import { noteRect, timeDirection, type Rect, type ViewParams } from '../../render/transform'
 import { viewParams, type CanvasLayout } from '../../render/viewport'
 import { audition } from '../../state/audio'
 import { performEdit, tryEdit } from '../../state/editing'
@@ -131,14 +131,8 @@ const dragPreview = (
   return { notes, refused: !result.ok, hitIds }
 }
 
-// Which screen axis time runs along comes from the transform: a longer copy of a note
-// grows along it. Nothing here names an orientation.
-const resizeCursor = (view: ViewParams): string => {
-  const probe = { startTick: 0, durationTicks: 1, pitch: 60 }
-  const short = noteRect(view, probe)
-  const long = noteRect(view, { ...probe, durationTicks: 1000 })
-  return long.width > short.width ? 'ew-resize' : 'ns-resize'
-}
+const resizeCursor = (view: ViewParams): string =>
+  timeDirection(view).x === 0 ? 'ns-resize' : 'ew-resize'
 
 // The tab whose popup is open stays lit, like a hovered one.
 const openTabMeasure = (): number | null => {
