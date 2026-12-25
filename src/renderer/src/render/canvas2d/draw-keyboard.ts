@@ -11,6 +11,8 @@ export const drawKeyboard = (
   view: ViewParams,
   layout: CanvasLayout,
   colors: Theme['colors'],
+  /** Pressed keys' colors, by pitch. */
+  lit: ReadonlyMap<number, string>,
 ): void => {
   const kb = layout.keyboard
   const falling = view.orientation === 'falling'
@@ -19,9 +21,10 @@ export const drawKeyboard = (
   ctx.fillStyle = falling ? colors['key.frame'] : colors['key.white']
   ctx.fillRect(kb.x, kb.y, kb.width, kb.height)
   const keys = planKeyboard(view, layout)
-  ctx.fillStyle = colors['key.white']
   for (const k of keys) {
-    if (!k.black) ctx.fillRect(k.rect.x, k.rect.y, k.rect.width, k.rect.height)
+    if (k.black) continue
+    ctx.fillStyle = lit.get(k.pitch) ?? colors['key.white']
+    ctx.fillRect(k.rect.x, k.rect.y, k.rect.width, k.rect.height)
   }
   // 1px seams in the frame color where two white keys meet.
   ctx.fillStyle = colors['key.frame']
@@ -36,8 +39,9 @@ export const drawKeyboard = (
       ctx.fillRect(k.rect.x, k.rect.y, k.rect.width, 1)
     }
   }
-  ctx.fillStyle = colors['key.black']
   for (const k of keys) {
-    if (k.black) ctx.fillRect(k.rect.x, k.rect.y, k.rect.width, k.rect.height)
+    if (!k.black) continue
+    ctx.fillStyle = lit.get(k.pitch) ?? colors['key.black']
+    ctx.fillRect(k.rect.x, k.rect.y, k.rect.width, k.rect.height)
   }
 }

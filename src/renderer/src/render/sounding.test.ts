@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { createProject } from '../model/factory'
+import { sequentialIds } from '../model/ids'
+import type { Note, Project } from '../model/types'
+import { noteIndexOf } from './sounding'
+
+const note = (id: string, startTick: number, durationTicks: number, pitch = 60): Note => ({
+  id,
+  pitch,
+  startTick,
+  durationTicks,
+  velocity: 80,
+  hand: null,
+})
+const withNotes = (notes: Note[]): Project => {
+  const base = createProject({}, sequentialIds('p'))
+  return { ...base, tracks: base.tracks.map((t) => ({ ...t, notes })) }
+}
+const ids = (notes: readonly Note[]): string[] => notes.map((n) => n.id).sort()
+
+describe('noteIndexOf', () => {
+  it('finds a long note that starts well before the range', () => {
+    const index = noteIndexOf(
+      withNotes([
+        note('long', 0, 10_000),
+        note('short', 100, 100),
+        note('in', 5000, 100),
+        note('after', 6000, 100),
+      ]),
+    )
+    expect(ids(index.visible(5000, 6000))).toEqual(['in', 'long'])
+  })
+
+  it('a note sounds from its start up to its end', () => {
+    const index = noteIndexOf(withNotes([note('a', 0, 480), note('b', 480, 480)]))
+    expect(ids(index.soundingAt(0))).toEqual(['a'])
+    expect(ids(index.soundingAt(479.9))).toEqual(['a'])
+    expect(ids(index.soundingAt(480))).toEqual(['b'])
+    expect(index.soundingAt(960)).toEqual([])
+    expect(index.soundingAt(-1)).toEqual([])
+  })
+
+  it('puts black keys last, to be drawn on top', () => {
+    const index = noteIndexOf(withNotes([note('black', 0, 480, 61), note('white', 10, 480, 60)]))
+    expect(index.visible(0, 100).map((n) => n.id)).toEqual(['white', 'black'])
+  })
+
+  it('is kept for the same project', () => {
+    const project = withNotes([note('a', 0, 480)])
+    expect(noteIndexOf(project)).toBe(noteIndexOf(project))
+  })
+
+  it('matches a plain filter over many notes', () => {
+    let seed = 42
+    const random = (max: number): number => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648
+      return seed % max
+    }
+    const notes = Array.from({ length: 500 }, (_, i) =>
+      note(`n${String(i)}`, random(20_000), 1 + random(random(10) === 0 ? 8000 : 500), random(128)),
+    )
+    const index = noteIndexOf(withNotes(notes))
+    for (let from = -500; from < 30_000; from += 333) {
+      const to = from + 1500
+      expect(ids(index.visible(from, to))).toEqual(
+        ids(notes.filter((n) => n.startTick < to && n.startTick + n.durationTicks > from)),
+      )
+      expect(ids(index.soundingAt(from))).toEqual(
+        ids(notes.filter((n) => n.startTick <= from && n.startTick + n.durationTicks > from)),
+      )
+    }
+  })
+})

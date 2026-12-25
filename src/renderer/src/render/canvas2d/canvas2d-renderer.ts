@@ -24,6 +24,9 @@ const ROLL_LABEL_TOP = 12
 /** Measure numbers sit just past the add tab, across the line from it. */
 const NUMBER_GAP = 3
 
+/** The Editor's keyboard never lights up. */
+const NO_KEYS_LIT: ReadonlyMap<number, string> = new Map()
+
 type Size = { width: number; height: number }
 
 /** Distance from the time axis's origin edge, in CSS px. */
@@ -216,7 +219,7 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
       drawPlayhead(ctx, frame)
       ctx.restore()
 
-      drawKeyboard(ctx, frame.view, frame.layout, frame.theme.colors)
+      drawKeyboard(ctx, frame.view, frame.layout, frame.theme.colors, NO_KEYS_LIT)
     },
     drawShowcase: (frame) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

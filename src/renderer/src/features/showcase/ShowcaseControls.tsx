@@ -112,6 +112,11 @@ export function ShowcaseControls({
         <input
           type="range"
           className={styles.scrubber}
+          style={
+            {
+              '--played': `${String(total > 0 ? (elapsed / total) * 100 : 0)}%`,
+            } as React.CSSProperties
+          }
           aria-label="Position"
           aria-valuetext={timeText(elapsed)}
           min={0}
