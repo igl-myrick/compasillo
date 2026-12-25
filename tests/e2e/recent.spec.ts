@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -150,6 +150,36 @@ test('a file deleted while the app is open becomes missing when it fails to open
     await list.getByRole('button', { name: /Deleted/ }).click()
     await expect.poll(() => messageBoxes(app)).toHaveLength(1)
     await expect(list.getByRole('button', { name: 'Remove' })).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('a file removed from the recent list comes back when it is opened again', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recent-e2e-'))
+  const saved = join(folder, 'Back again.cmps')
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await createArrangement(page, 'Back again')
+    await answerSaveDialog(app, saved)
+    await pressAccelerator(app, 'S')
+    await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+    await page.getByRole('button', { name: 'Start' }).click()
+    const list = recentList(page)
+    // Only a missing file offers Remove, so it goes missing and comes back.
+    const text = readFileSync(saved)
+    rmSync(saved)
+    await answerMessageBoxes(app, 0)
+    await list.getByRole('button', { name: /Back again/ }).click()
+    await list.getByRole('button', { name: 'Remove' }).click()
+    await expect(list).toBeHidden()
+    writeFileSync(saved, text)
+    await answerOpenDialog(app, saved)
+    await page.getByRole('button', { name: 'Open…' }).click()
+    await expect(page.getByRole('heading', { name: 'Back again' })).toBeVisible()
+    await expect.poll(async () => (await openRecentLabels(app)).labels).toEqual(['Back again'])
   } finally {
     await closeApp(app, userData)
     rmSync(folder, { recursive: true, force: true })
