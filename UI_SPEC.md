@@ -125,7 +125,7 @@ Teal is both the accent and the default right-hand color. That's why selection, 
 | Screen | Reached from | Leaves to |
 |---|---|---|
 | Start screen | App launch; Close Arrangement (Ctrl+W); ‹ Start in Editor | Editor (New, Open, Import, a recent file); Showcase (a recent file's Showcase ▶; opening a MIDI file straight into Showcase, D14) |
-| Editor | Start screen; ‹ Editor in Showcase | Showcase (top-bar button, F5, Look drawer's Preview); Start screen |
+| Editor | Start screen; ‹ Editor in Showcase | Showcase (top-bar button, View › Showcase ▸ Start from Beginning F5 or Start from Current Location Shift+F5, Look drawer's Preview); Start screen |
 | Showcase | Editor; Start screen | Wherever it was opened from (the back button reads "‹ Editor" or "‹ Start") **(call)** |
 
 **Opening a MIDI file straight into Showcase (call):** the start screen's Import MIDI… button has a small ▾ with "Import into Showcase". The import lives in memory as an unsaved project (D14). From that Showcase, "‹ Editor" opens it in the Editor; "‹ Start" (Esc) leaves it, and since it was never saved this asks Save / Don't Save / Cancel like any new arrangement.
@@ -158,7 +158,7 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
 - Three large actions. Recent list rows: thumbnail, title, path, date, and **Showcase ▶**. Clicking the row opens the Editor.
 - Missing files (D21) are dimmed and show **Remove** instead of Showcase.
 - Footer: Settings · Credits · version.
-- The thumbnail is a small render of the arrangement's opening in falling-notes style **(call: generated on save and stored in the app's cache folder, not in the project file)**.
+- The thumbnail is a small render of the arrangement's opening in falling-notes style **(call: generated when a file is saved or opened, and stored in the app's cache folder, not in the project file)**.
 - Until slice 6, rows show a plain placeholder icon instead of the thumbnail, and Showcase ▶ is disabled.
 
 ### 5.1 New-arrangement dialog
@@ -199,9 +199,9 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 ```
 
 - **Top bar (slim):** ‹ Start, title with an unsaved dot, Falling | Roll switch, Showcase button.
-- **Bottom bar, next to the keyboard:** transport (back to start, play/pause), position readout (measure · beat · subdivision), current tempo, Grid selector with the snap button, new-note length, active hand L | R, undo/redo, zoom.
+- **Bottom bar, next to the keyboard:** transport (back to start, play/pause), position readout (measure · beat · subdivision), current tempo, Grid selector with the snap button, new-note length, active hand L | R, undo/redo, zoom. The readout's third number is the sixteenth within the beat.
 - **Right icon rail (40px):** Project, Look, Shortcuts. Each opens a **drawer that slides over the canvas** (about 330px). Clicking the icon again or Esc closes it. Only one drawer at a time.
-- **Selection strip:** floats just above (falling) or beside (roll) the selection, without covering it: velocity, hand L | R | –, Split…. It hides while dragging.
+- **Selection strip:** floats just above (falling) or beside (roll) the selection, without covering it: velocity, hand L | R | –, Split…. It hides while dragging and during playback.
 - In piano roll the keyboard is on the left and the bars are the same.
 
 ### 6.2 Input model (modeless)
@@ -258,7 +258,7 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Selected | 2px white outline inside the note. The fill keeps its hand color |
 | Box select | Dashed white rectangle, white fill at 6%. Notes highlight as soon as the box touches them |
 | Insertion point (D23) | Dashed `insertion` outline at (tick, pitch), as long as a new note. Not drawn while any note is selected, so only one place looks current. No line across the grid: that is the playhead's **(call: maintainer, slice 5)** |
-| Playhead | Solid white 1.5px line across the grid with a small cap at the left end (top in roll). Dragging the cap seeks |
+| Playhead | Solid white 1.5px line across the grid with a small cap at the left end (top in roll). Dragging the cap seeks, snapped when snap is on |
 | **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color. Both get the conflict outline: 2px `danger` with a 2px `danger.gap` line just inside it (thinner on small notes), so it shows on red notes too **(call: maintainer, slice 5)**. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |
 | Note on a black key | Filled with `hand.*.black` instead of the hand color |
@@ -269,7 +269,14 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 
 Notes are **not** shaded by velocity; shading would compete with hand colors.
 
-During playback the view follows the playhead when View › Follow Playhead is on (default on) **(call: falling view keeps the playhead at the keyboard edge; piano roll pages when the playhead nears the right edge)**.
+During playback the view follows the playhead when View › Follow Playhead is on (default on) **(call: falling view keeps the playhead at the keyboard edge; piano roll pages when the playhead nears the right edge)**. Scrolling by hand stops the view following until the next play.
+
+**Playback in the Editor (calls):**
+- It stops at the end of the last note. Play at or past that point starts from the beginning. With no notes, Play is disabled.
+- Playing from the middle of a held note restarts that note.
+- Editing while playing is allowed. Note previews are silent, and hovering a tab doesn't open its popup.
+- If the soundfont is missing or audio fails, playback still runs, silently.
+- Space presses a button that was focused with the keyboard. Otherwise it plays or pauses.
 
 ### 6.6 Selection strip
 
@@ -353,7 +360,7 @@ A dialog, 360px wide, opened from More… in the new-arrangement dialog and from
 
 ### 7.5 Other dialogs
 
-- **Go to Measure** (Ctrl+G): one number field; Enter moves the playhead and view.
+- **Go to Measure** (Ctrl+G): one number field; Enter moves the playhead and view. A number outside the scrollable measures disables Go, with the range in its place.
 - **Unsaved changes:** native Save / Don't Save / Cancel (§4).
 
 ---
@@ -395,12 +402,14 @@ A read-only list of every shortcut, grouped (Hands, Grid, Editing, Playback, Vie
 
 Mockup: [`showcase.html`](docs/ui-mockups/showcase.html). Full window; native full screen through the button or F11.
 
+- **Opening:** Showcase waits on its first frame with the controls showing, unless "Auto-play when Showcase opens" is on (§12). It starts from the beginning, or from the Editor's playhead with Start from Current Location, which skips the title card and lead-in. Restart, Home and the scrubber still reach the beginning. Leaving puts the Editor's playhead back where it was, and leaves full screen if Showcase entered it.
+- A file whose overlaps were repaired on loading opens in the Editor instead, so its notice is seen **(call)**.
 - **Title card** (when on): centered on the background, with the keyboard already visible below. Title in Manrope 800; a short `accent` rule (about 44px at 1080p, scaling with window); composer; "arranged by …". Only filled-in fields appear. It holds **3 s, then fades out over 0.6 s (call)**, then the one-screen lead-in starts (D19).
-- **Notes:** same shape, radius and sheen as the Editor, in the project's hand colors. **Guide lines** (when on): `grid.beat` color, 1px, at B|C and E|F boundaries and every downbeat (D19). Change labels, add tabs, measure numbers and the playhead are never drawn.
+- **Notes:** same shape, radius and sheen as the Editor, in the project's hand colors. **Guide lines** (when on): `grid.beat` color, 1px, at B|C and E|F boundaries and every downbeat (D19). The pitch lines fade in as the title card fades out. Change labels, add tabs, measure numbers and the playhead are never drawn.
 - **Note names** (when on): inside each note near its leading edge (the end that reaches the keys first), Manrope 700, in the hand's ink color, sized from the key width. ♯/♭ drawn as vectors. Hidden on notes too short to fit the name **(call: when the note is shorter than 1.6 × the text height)**.
 - **Hand side bars** (when on): as in §6.5.
 - **Key glow** (when on): a soft radial bloom in the hand color rising from each pressed key. Pressed keys are tinted in the hand color whether glow is on or off.
-- **Controls:** hidden while playing. Moving the mouse shows a floating bottom bar (restart, play/pause, current time, scrubber, total time), **‹ Editor** (or ‹ Start) top-left and **Full screen** top-right. They fade after 2 s without movement, and as soon as playback resumes. The cursor hides with them. Space, Home and Esc work with nothing showing (Esc leaves full screen first, then Showcase).
+- **Controls:** hidden while playing. Moving the mouse shows a floating bottom bar (restart, play/pause, current time, scrubber, total time), **‹ Editor** (or ‹ Start) top-left and **Full screen** top-right. They fade after 2 s without movement, playing or not, and as soon as playback resumes; keyboard focus on a control keeps them up. Dragging the scrubber pauses the sound while the picture follows, then carries on if it was playing. The cursor hides with them. Space, Home and Esc work with nothing showing (Esc leaves full screen first, then Showcase).
 - **Ending:** after the last note, 2 s of empty screen with unlit keys, then playback stops and the controls appear.
 - Opening Showcase never dirties the project (D14).
 
@@ -422,7 +431,7 @@ Ctrl means Cmd on macOS. Keys in *italics* are **position-based** (§10.2).
   - Note Length ▸ 64th *1*, 32nd *2*, Sixteenth *3*, Eighth *4*, Quarter *5*, Half *6*, Whole *7*, Triplet *Ctrl+3* (unavailable on Whole, and when the length is not one grid value or its triplet; then no length is checked)
   - Grid ▸ 64th *Shift+1*, 32nd *Shift+2*, Sixteenth *Shift+3*, Eighth *Shift+4*, Quarter *Shift+5*, Half *Shift+6*, Whole *Shift+7*, Triplet *Ctrl+Shift+3* (unavailable on Whole)
   - Snap to Grid *G*
-- **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Follow Playhead, Project…, Look…, Showcase (F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
+- **View:** Falling Notes / Piano Roll (switch: Ctrl+Shift+F), Zoom In (Ctrl+=), Zoom Out (Ctrl+−), Follow Playhead, Project…, Look…, Showcase ▸ Start from Beginning (F5), Start from Current Location (Shift+F5), Full Screen (F11; Ctrl+Cmd+F on macOS).
 - **Playback:** Play/Pause (Space), Back to Start (Home), Go to Measure… (Ctrl+G), Preview Note Audio.
 - **Help:** Keyboard Shortcuts (Ctrl+/), Credits & Licenses; About on Windows/Linux.
 
@@ -469,6 +478,7 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 **Settings** (dialog; File › Settings… or the macOS app menu, and the start-screen footer):
 - **Sound:** soundfont name, Choose…, Use built-in.
 - **Editing:** Preview note audio (on/off, default on).
+- **Showcase:** Auto-play when Showcase opens (off by default).
 - **Accessibility:** Hand side bars (off by default). Applies in the Editor; Showcase uses its own per-project toggle, since a video's viewers can't change the creator's settings.
 - Grid value and snap are remembered automatically (D21) and have no control here.
 

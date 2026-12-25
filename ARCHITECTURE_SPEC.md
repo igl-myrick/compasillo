@@ -242,7 +242,7 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
 ### D21. Start screen and settings
 
 - **Decision:** The app opens to a start screen: New, Open, Import MIDI, and a list of recent files. From there, an arrangement opens in Editor or Showcase.
-- **Settings (call):** stored by main as one JSON file in the app's user-data folder. It holds the recent-files list, the soundfont path, the grid preference (grid value and `snap`), `auditionNotes` and `handSideBars` (`UI_SPEC.md` §12). Missing or moved recent files are shown as unavailable and can be removed. The settings file is validated with Zod on read, and invalid content falls back to defaults.
+- **Settings (call):** stored by main as one JSON file in the app's user-data folder. It holds the recent-files list, the soundfont path, the grid preference (grid value and `snap`), `auditionNotes`, `showcaseAutoplay` and `handSideBars` (`UI_SPEC.md` §12). Missing or moved recent files are shown as unavailable and can be removed. The settings file is validated with Zod on read, and invalid content falls back to defaults.
 
 ### D22. Scaffolding dependencies
 
@@ -255,7 +255,7 @@ Each entry: **Decision**, then alternatives, why and consequences where useful.
 ### D23. Paste target (call)
 
 - **Decision:** The Editor keeps an **insertion point** `(tick, pitch)`, set by clicking an empty spot (snapped to the grid). Paste places the clipboard's earliest note at the start of the earliest selected note, else at the insertion point's tick, else at the playhead. Pitches are never changed by paste, and a paste that would overlap a same-pitch note is refused as a whole (so pasting straight after a copy is refused; Duplicate covers that).
-- **Lifecycle (maintainer chose this over two separate paste commands or a per-view preference):** the insertion point is cleared when playback starts, on seek, and on Escape. After that, the playhead is the paste target again, even if notes are still selected (to build with the playhead in slice 6).
+- **Lifecycle (maintainer chose this over two separate paste commands or a per-view preference):** the insertion point is cleared when playback starts, on seek, and on Escape. After that, the playhead is the paste target again, even if notes are still selected, until the user selects notes or clicks an empty spot. A paste at the playhead snaps to the grid when snap is on.
 - **Selecting notes (maintainer, slice 5):** selecting notes yourself forgets the insertion point. A paste or an undo that selects notes only hides it, so paste, undo, paste lands in the same place. Cut moves it to where the notes were, so cut then paste puts them back.
 - **Why:** The rule is the same in both views, as `CLAUDE.md` requires: editing logic must not assume an orientation. It covers both "paste where I clicked" and "paste at the playhead".
 - **Consequences:** The insertion point is the cursor that step entry will need later; a selected note can serve as the starting point too, as in MuseScore.
@@ -516,7 +516,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 
 ### Slice 6: Showcase
 - Showcase screen (D14, D19): full window, native full screen, hiding transport (play, pause, seek, restart), fall speed, one-screen lead-in, ending hold, lit keys, title card, note names spelled from the key (D27), guide lines, opt-in key glow, gradient backgrounds. The Look drawer's Showcase section and Preview button. Start-screen thumbnails.
-- The Editor play button with a playhead.
+- The Editor play button with a playhead, Follow Playhead and Go to Measure.
 - Engine scheduling and the position clock. Renderer performance requirements (§7).
 - First, two steps the new drawing builds on (architecture review, December 2026):
   - The Editor and Showcase share one module for the canvas itself: its size, display scaling and draw loop. Each gives it its own frame to draw.
