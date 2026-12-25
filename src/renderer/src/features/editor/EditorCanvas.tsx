@@ -215,7 +215,7 @@ export function EditorCanvas(): React.JSX.Element {
     // The split preview follows the popover's pitch.
     // So does the lit tab of an open tab popup.
     const offSplit = useUiStore.subscribe((ui, prev) => {
-      if (ui.split !== prev.split || ui.markerPopover !== prev.markerPopover) loop.invalidate()
+      if (ui.panel !== prev.panel) loop.invalidate()
     })
     // A key press is a user gesture too, and may come before any click.
     const onKeyDown = (): void => {

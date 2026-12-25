@@ -26,7 +26,7 @@ import { performEdit, tryEdit } from '../../state/editing'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
 import { shownInsertion, useSelectionStore } from '../../state/selection-store'
-import { useUiStore } from '../../state/ui-store'
+import { markerPopoverOf, openDrawerOf, splitOf, useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import { tabHover } from '../markers/hover-close'
 import { inStage } from '../markers/marker-actions'
@@ -142,7 +142,7 @@ const resizeCursor = (view: ViewParams): string => {
 
 // The tab whose popup is open stays lit, like a hovered one.
 const openTabMeasure = (): number | null => {
-  const popover = useUiStore.getState().markerPopover
+  const popover = markerPopoverOf(useUiStore.getState())
   return popover?.kind === 'tab' ? popover.measure : null
 }
 
@@ -249,14 +249,14 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
     hoverTab = measure
     host.invalidate()
     if (!tab) return
-    const popover = useUiStore.getState().markerPopover
+    const popover = markerPopoverOf(useUiStore.getState())
     if (popover?.kind === 'tab' && popover.measure === tab.measure) {
       tabHover.enter('tab')
       return
     }
     if (popover && popover.kind !== 'tab') return
     // Passing over a tab must not close a drawer that is being used; a click does.
-    if (useUiStore.getState().drawer !== null) return
+    if (openDrawerOf(useUiStore.getState()) !== null) return
     openMarker(tab, env)
     tabHover.arm()
   }
@@ -280,7 +280,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   }
   // A hovered tempo notch says what it is, beside it. Its editor says the same.
   const setHint = (target: MarkerTarget | null, env: Env): void => {
-    if (target?.kind !== 'notch' || useUiStore.getState().markerPopover !== null) {
+    if (target?.kind !== 'notch' || markerPopoverOf(useUiStore.getState()) !== null) {
       clearHint()
       return
     }
@@ -443,7 +443,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   /** While Split is open, a key on the on-screen keyboard picks the split pitch. */
   const pickSplitKey = (p: PointerInput, { view, layout, project }: Env): boolean => {
     const ui = useUiStore.getState()
-    if (!ui.split) return false
+    if (!splitOf(ui)) return false
     const pitch = keyAt(planKeyboard(view, layout), p.x, p.y)
     if (pitch === null) return false
     ui.setSplitPitch(clampSplitPitch(pitch, project.layout))
@@ -478,7 +478,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       s.canvasSize !== prev.canvasSize
     if (!moved) return
     clearHint()
-    if (useUiStore.getState().markerPopover) useUiStore.getState().closeMarkerPopover()
+    useUiStore.getState().closePanel('marker')
   })
 
   return {
@@ -559,7 +559,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
         insertion: shownInsertion(selected),
         preview,
         flash: flashOverlay,
-        split: useUiStore.getState().split,
+        split: splitOf(useUiStore.getState()),
         hoverTab: openTabMeasure() ?? hoverTab,
       }
     },

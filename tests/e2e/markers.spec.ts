@@ -261,3 +261,23 @@ test('hovering a mid-measure tempo change shows what it is', async () => {
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('Settings over a tempo editor closes the editor, and one Esc closes Settings', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page)
+    const popup = await openTab(page, 1920, 2)
+    await popup.getByRole('button', { name: '+ Tempo change' }).click()
+    const editor = page.getByRole('dialog', { name: 'Tempo · measure 2' })
+    await expect(editor).toBeVisible()
+    await pressAccelerator(app, ',')
+    const settings = page.getByRole('dialog', { name: 'Settings' })
+    await expect(settings).toBeVisible()
+    await expect(editor).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(settings).toBeHidden()
+  } finally {
+    await closeApp(app, userData)
+  }
+})

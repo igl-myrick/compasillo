@@ -19,7 +19,7 @@ import styles from './MarkerEditor.module.css'
 type TempoPopover = Extract<MarkerPopover, { existing: boolean }>
 
 const close = (): void => {
-  useUiStore.getState().closeMarkerPopover()
+  useUiStore.getState().closePanel('marker')
 }
 
 /** The unit follows the meter in force at the tick (D6). */

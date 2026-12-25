@@ -11,7 +11,7 @@ export function ShortcutsDrawer(): React.JSX.Element {
     <Drawer
       title="Keyboard shortcuts"
       onClose={() => {
-        useUiStore.getState().closeDrawer()
+        useUiStore.getState().closePanel('drawer')
       }}
     >
       {groups.map(({ group, rows }) => (

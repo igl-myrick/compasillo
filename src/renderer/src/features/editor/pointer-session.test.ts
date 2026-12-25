@@ -9,7 +9,7 @@ import { canUndoEdit, undoEdit } from '../../state/editing'
 import { usePointerMessageStore } from '../../state/pointer-message-store'
 import { useProjectStore } from '../../state/project-store'
 import { useSelectionStore } from '../../state/selection-store'
-import { useUiStore } from '../../state/ui-store'
+import { markerPopoverOf, openDrawerOf, splitOf, useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import type { PointerInput } from './gestures'
 import { createPointerSession, type PointerSession } from './pointer-session'
@@ -50,7 +50,7 @@ const notes = (): readonly Note[] => useProjectStore.getState().project?.tracks[
 const byId = (id: string): Note | undefined => notes().find((n) => n.id === id)
 const selection = (): readonly string[] => useSelectionStore.getState().selection
 const message = (): string | undefined => usePointerMessageStore.getState().message?.text
-const popover = () => useUiStore.getState().markerPopover
+const popover = () => markerPopoverOf(useUiStore.getState())
 
 const current = (): { view: ViewParams; layout: CanvasLayout } => {
   const state = useViewStore.getState()
@@ -283,7 +283,7 @@ describe('markers', () => {
     open([])
     useUiStore.getState().toggleDrawer('look')
     session.move(ptr(tab()))
-    expect(useUiStore.getState().drawer).toBe('look')
+    expect(openDrawerOf(useUiStore.getState())).toBe('look')
     expect(popover()).toBeNull()
   })
 
@@ -307,7 +307,7 @@ describe('split by pitch', () => {
     release(key)
     useUiStore.getState().openSplit(60)
     expect(press(key)).toBe('split-key')
-    expect(useUiStore.getState().split).toEqual({ pitch: 64 })
+    expect(splitOf(useUiStore.getState())?.pitch).toBe(64)
     expect(useUiStore.getState().gestureActive).toBe(false)
   })
 })

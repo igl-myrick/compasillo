@@ -57,7 +57,7 @@ export function LookDrawer(): React.JSX.Element | null {
       <Drawer
         title="Look"
         onClose={() => {
-          useUiStore.getState().closeDrawer()
+          useUiStore.getState().closePanel('drawer')
         }}
       >
         <section>

@@ -1,6 +1,6 @@
 // A tab popup opened by hovering closes once the pointer has left both the tab and
 // the popup for a moment, so the pointer can cross the gap between them.
-import { useUiStore } from '../../state/ui-store'
+import { markerPopoverOf, useUiStore } from '../../state/ui-store'
 
 export const HOVER_CLOSE_MS = 250
 
@@ -53,5 +53,5 @@ export const createHoverClose = (close: () => void, delayMs = HOVER_CLOSE_MS): H
 
 export const tabHover = createHoverClose(() => {
   const ui = useUiStore.getState()
-  if (ui.markerPopover?.kind === 'tab') ui.closeMarkerPopover()
+  if (markerPopoverOf(ui)?.kind === 'tab') ui.closePanel('marker')
 })
