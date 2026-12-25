@@ -1,0 +1,313 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createProject } from '../../model/factory'
+import { sequentialIds } from '../../model/ids'
+import type { Note, Project } from '../../model/types'
+import { notchRect, tabRect } from '../../render/markers'
+import { noteRect, type Orientation, type Rect, type ViewParams } from '../../render/transform'
+import { viewParams, type CanvasLayout } from '../../render/viewport'
+import { canUndoEdit, undoEdit } from '../../state/editing'
+import { usePointerMessageStore } from '../../state/pointer-message-store'
+import { useProjectStore } from '../../state/project-store'
+import { useSelectionStore } from '../../state/selection-store'
+import { useUiStore } from '../../state/ui-store'
+import { useViewStore } from '../../state/view-store'
+import type { PointerInput } from './gestures'
+import { createPointerSession, type PointerSession } from './pointer-session'
+
+type Point = { x: number; y: number }
+type Keys = Partial<Pick<PointerInput, 'shift' | 'mod' | 'alt'>>
+
+const note = (id: string, pitch: number, startTick: number): Note => ({
+  id,
+  pitch,
+  startTick,
+  durationTicks: 480,
+  velocity: 80,
+  hand: null,
+})
+
+let session: PointerSession
+let cursor = ''
+
+const open = (
+  notes: Note[],
+  orientation: Orientation = 'falling',
+  change?: (p: Project) => void,
+) => {
+  const project = createProject({}, sequentialIds('t'))
+  const track = project.tracks[0]
+  if (!track) throw new Error('no track')
+  track.notes = notes
+  change?.(project)
+  useProjectStore.getState().openProject(project)
+  const view = useViewStore.getState()
+  view.resetForProject(project)
+  view.setCanvasSize({ width: 1000, height: 700 })
+  view.setOrientation(orientation)
+}
+
+const notes = (): readonly Note[] => useProjectStore.getState().project?.tracks[0]?.notes ?? []
+const byId = (id: string): Note | undefined => notes().find((n) => n.id === id)
+const selection = (): readonly string[] => useSelectionStore.getState().selection
+const message = (): string | undefined => usePointerMessageStore.getState().message?.text
+const popover = () => useUiStore.getState().markerPopover
+
+const current = (): { view: ViewParams; layout: CanvasLayout } => {
+  const state = useViewStore.getState()
+  const layout = state.canvasLayout
+  if (!layout) throw new Error('no layout')
+  return { view: viewParams(state, layout), layout }
+}
+/** The middle of a note-area rect, in canvas coordinates. */
+const middle = (r: Rect): Point => {
+  const { noteArea } = current().layout
+  return { x: noteArea.x + r.x + r.width / 2, y: noteArea.y + r.y + r.height / 2 }
+}
+const at = (tick: number, pitch: number): Point =>
+  middle(noteRect(current().view, { startTick: tick, durationTicks: 0, pitch }))
+
+const ptr = (p: Point, keys: Keys = {}): PointerInput => ({
+  shift: false,
+  mod: false,
+  alt: false,
+  button: 0,
+  time: 0,
+  ...p,
+  ...keys,
+})
+const press = (p: Point, keys?: Keys) => session.down(ptr(p, keys))
+const drag = (from: Point, to: Point, keys?: Keys): void => {
+  press(from, keys)
+  session.move(ptr(to, keys))
+}
+const release = (p: Point, keys?: Keys): void => {
+  session.up(ptr(p, keys))
+}
+const click = (p: Point, keys?: Keys): void => {
+  press(p, keys)
+  release(p, keys)
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  cursor = ''
+  const view = useViewStore.getState()
+  view.setGrid('eighth')
+  view.setNewNoteTicks(480)
+  view.setActiveHand('right')
+  useUiStore.getState().setScreen('editor')
+  session = createPointerSession({
+    labelWidth: () => 60,
+    width: () => 1000,
+    invalidate: () => undefined,
+    setCursor: (c) => {
+      cursor = c
+    },
+  })
+})
+afterEach(() => {
+  session.dispose()
+  useUiStore.getState().setScreen('start')
+  useProjectStore.getState().closeProject()
+  vi.useRealTimers()
+})
+
+describe.each<Orientation>(['falling', 'roll'])('pointer session (%s)', (orientation) => {
+  it('a double-click places a selected note for the active hand', () => {
+    open([], orientation)
+    click(at(500, 60))
+    session.doubleClick(ptr(at(500, 60)))
+    expect(notes()).toMatchObject([
+      { pitch: 60, startTick: 480, durationTicks: 480, hand: 'right' },
+    ])
+    expect(selection()).toEqual([notes()[0]?.id])
+    expect(useSelectionStore.getState().insertion).toBeNull()
+  })
+
+  it('a double-click goes where the press was, not where the event rounds to', () => {
+    open([], orientation)
+    click(at(500, 60))
+    session.doubleClick(ptr(at(500, 61)))
+    expect(notes().map((n) => n.pitch)).toEqual([60])
+  })
+
+  it('previews a move, then commits it on release as one undo step', () => {
+    open([note('a', 60, 0)], orientation)
+    drag(at(240, 60), at(720, 62))
+    expect(byId('a')).toMatchObject({ startTick: 0, pitch: 60 })
+    expect(session.overlay().preview).toMatchObject({
+      refused: false,
+      notes: [{ id: 'a', startTick: 480, pitch: 62 }],
+    })
+    release(at(720, 62))
+    expect(byId('a')).toMatchObject({ startTick: 480, pitch: 62 })
+    expect(session.overlay().preview).toBeNull()
+    undoEdit()
+    expect(byId('a')).toMatchObject({ startTick: 0, pitch: 60 })
+    expect(canUndoEdit()).toBe(false)
+  })
+
+  it('shows why a drag is refused and changes nothing on release', () => {
+    open([note('a', 60, 0), note('b', 62, 0)], orientation)
+    drag(at(240, 60), at(240, 62))
+    expect(session.overlay().preview?.refused).toBe(true)
+    expect([...(session.overlay().preview?.hitIds ?? [])]).toEqual(['b'])
+    expect(message()).toBe('Would overlap another D4')
+    expect(cursor).toBe('not-allowed')
+    release(at(240, 62))
+    expect(byId('a')?.pitch).toBe(60)
+    expect(canUndoEdit()).toBe(false)
+    expect(message()).toBeUndefined()
+    expect(cursor).not.toBe('not-allowed')
+  })
+
+  it('an open marker popover closes when the canvas scrolls', () => {
+    open([], orientation)
+    click(middle(tabRect(current().view, 1920)))
+    expect(popover()).toMatchObject({ kind: 'tab', measure: 2 })
+    useViewStore.getState().scrollTime(50)
+    expect(popover()).toBeNull()
+  })
+})
+
+describe('placing', () => {
+  it('Alt gives the note to the other hand', () => {
+    open([])
+    click(at(100, 60), { alt: true })
+    session.doubleClick(ptr(at(100, 60), { alt: true }))
+    expect(notes()[0]?.hand).toBe('left')
+  })
+
+  it('a refused place flashes the note in the way with the reason, then stops', () => {
+    open([note('a', 60, 480)])
+    click(at(100, 60))
+    useViewStore.getState().setNewNoteTicks(960)
+    session.doubleClick(ptr(at(100, 60)))
+    expect(notes()).toHaveLength(1)
+    expect([...(session.overlay().flash?.ids ?? [])]).toEqual(['a'])
+    expect(message()).toBe('Would overlap another C4')
+    vi.advanceTimersByTime(1100)
+    expect(session.overlay().flash).toBeNull()
+    expect(message()).toBeUndefined()
+  })
+})
+
+describe('resizing', () => {
+  const end = (tick: number): Point => {
+    const p = at(tick, 60)
+    // Just inside the note's end.
+    return { x: p.x, y: p.y + 1 }
+  }
+
+  it('sets the new-note length', () => {
+    open([note('a', 60, 0)])
+    drag(end(480), end(960))
+    release(end(960))
+    expect(byId('a')?.durationTicks).toBe(960)
+    expect(useViewStore.getState().newNoteTicks).toBe(960)
+  })
+
+  it('leaves the new-note length alone when refused', () => {
+    open([note('a', 60, 0), note('b', 60, 720)])
+    drag(end(480), end(960))
+    expect(session.overlay().preview?.refused).toBe(true)
+    release(end(960))
+    expect(byId('a')?.durationTicks).toBe(480)
+    expect(useViewStore.getState().newNoteTicks).toBe(480)
+  })
+})
+
+describe('copying and canceling', () => {
+  it('a Ctrl-drag copies, selects the copy and keeps the original', () => {
+    open([note('a', 60, 0)])
+    drag(at(240, 60), at(240, 64), { mod: true })
+    expect(cursor).toBe('copy')
+    expect(session.overlay().preview?.notes.map((n) => n.id)).toEqual(['copy:a'])
+    release(at(240, 64), { mod: true })
+    expect(notes().map((n) => n.pitch)).toEqual([60, 64])
+    expect(selection()).toEqual([notes()[1]?.id])
+    expect(cursor).not.toBe('copy')
+  })
+
+  it('a canceled drag applies nothing and ends the gesture', () => {
+    open([note('a', 60, 0)])
+    drag(at(240, 60), at(720, 62))
+    expect(useUiStore.getState().gestureActive).toBe(true)
+    session.cancel()
+    expect(byId('a')).toMatchObject({ startTick: 0, pitch: 60 })
+    expect(session.overlay().preview).toBeNull()
+    expect(useUiStore.getState().gestureActive).toBe(false)
+    release(at(720, 62))
+    expect(byId('a')?.pitch).toBe(60)
+  })
+})
+
+describe('box select', () => {
+  it('with Shift, adds to the selection the drag began with', () => {
+    open([note('a', 60, 0), note('b', 64, 960), note('c', 67, 960)])
+    click(at(240, 60))
+    drag(at(2000, 62), at(1000, 68), { shift: true })
+    expect([...selection()].sort()).toEqual(['a', 'b', 'c'])
+    // Shrinking the box drops what it no longer touches, but never the starting notes.
+    session.move(ptr(at(1000, 65), { shift: true }))
+    expect([...selection()].sort()).toEqual(['a', 'b'])
+    expect(session.overlay().box).not.toBeNull()
+    release(at(1000, 65), { shift: true })
+    expect(session.overlay().box).toBeNull()
+  })
+})
+
+describe('markers', () => {
+  const tab = (): Point => middle(tabRect(current().view, 1920))
+
+  it('hovering a tab opens its popup, which closes after the pointer leaves', () => {
+    open([])
+    session.move(ptr(tab()))
+    expect(popover()).toMatchObject({ kind: 'tab', measure: 2 })
+    expect(session.overlay().hoverTab).toBe(2)
+    session.move(ptr(at(1000, 60)))
+    vi.advanceTimersByTime(300)
+    expect(popover()).toBeNull()
+  })
+
+  it('a clicked popup stays when the pointer leaves', () => {
+    open([])
+    session.move(ptr(tab()))
+    click(tab())
+    session.leave()
+    vi.advanceTimersByTime(300)
+    expect(popover()).toMatchObject({ kind: 'tab', measure: 2 })
+  })
+
+  it('hovering a tab never closes an open drawer or editor', () => {
+    open([])
+    useUiStore.getState().toggleDrawer('look')
+    session.move(ptr(tab()))
+    expect(useUiStore.getState().drawer).toBe('look')
+    expect(popover()).toBeNull()
+  })
+
+  it('a mid-measure tempo says what it is on hover and opens its editor on click', () => {
+    open([], 'falling', (p) => p.tempoChanges.push({ tick: 960, bpm: 90 }))
+    const notch = middle(notchRect(current().view, 960))
+    session.move(ptr(notch))
+    expect(message()).toBe('♩=90, mid-measure')
+    click(notch)
+    expect(message()).toBeUndefined()
+    expect(popover()).toMatchObject({ kind: 'tempo', tick: 960, existing: true })
+  })
+})
+
+describe('split by pitch', () => {
+  it('a key on the on-screen keyboard picks the split pitch while Split is open', () => {
+    open([note('a', 60, 0)])
+    const { keyboard } = current().layout
+    const key: Point = { x: at(0, 64).x, y: keyboard.y + keyboard.height - 2 }
+    expect(press(key)).toBe('gesture')
+    release(key)
+    useUiStore.getState().openSplit(60)
+    expect(press(key)).toBe('split-key')
+    expect(useUiStore.getState().split).toEqual({ pitch: 64 })
+    expect(useUiStore.getState().gestureActive).toBe(false)
+  })
+})
