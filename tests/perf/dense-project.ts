@@ -48,8 +48,10 @@ export const denseProject = (): Project => {
     tracks: base.tracks.map((t) => ({ ...t, notes })),
     showcase: {
       ...base.showcase,
+      titleCard: true,
       noteNames: true,
       guideLines: true,
+      handBars: true,
       effect: 'keyGlow',
       background: 'dusk',
       fallSeconds: 5,

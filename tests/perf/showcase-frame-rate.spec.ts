@@ -22,8 +22,8 @@ type Result = {
 const measure = async (page: Page): Promise<Result> => {
   await page.keyboard.press('Space')
   await expect(page.getByTestId('showcase')).toHaveAttribute('data-playing', 'true')
-  // Past the empty lead-in, so the screen is full of notes.
-  await page.waitForTimeout(6000)
+  // Past the title card and the empty lead-in, so the screen is full of notes.
+  await page.waitForTimeout(9600)
   const gaps = await page.evaluate(
     (ms) =>
       new Promise<number[]>((resolve) => {

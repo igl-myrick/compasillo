@@ -195,3 +195,83 @@ test('the Look drawer sets hand colors, one undo step each', async () => {
     await closeApp(app, userData)
   }
 })
+
+test('the Look drawer sets how Showcase looks, and previews it', async () => {
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await newArrangement(page, 'Looks')
+    const undo = page.getByRole('button', { name: 'Undo' })
+    const undoAll = async (steps: number): Promise<void> => {
+      for (let i = 0; i < steps; i++) await undo.click()
+      await expect(undo).toBeDisabled()
+    }
+    await page.getByRole('button', { name: 'Look', exact: true }).click()
+    const drawer = page.getByRole('complementary', { name: 'Look' })
+    const background = drawer.getByRole('radiogroup', { name: 'Background' })
+    const midnight = background.getByRole('radio', { name: 'Midnight' })
+    const ember = background.getByRole('radio', { name: 'Ember' })
+    const noteNames = drawer.getByRole('switch', { name: 'Note names' })
+    const effect = drawer.getByRole('radiogroup', { name: 'Effect' })
+    await expect(midnight).toBeChecked()
+    await expect(drawer.getByRole('switch', { name: 'Guide lines' })).toBeChecked()
+
+    // One undo step each.
+    await ember.click()
+    await noteNames.click()
+    await effect.getByRole('radio', { name: 'Key glow' }).click()
+    await expect(ember).toBeChecked()
+    await expect(page.getByTestId('unsaved-dot')).toBeVisible()
+    await undoAll(3)
+    await expect(midnight).toBeChecked()
+    await expect(noteNames).not.toBeChecked()
+    await expect(effect.getByRole('radio', { name: 'None' })).toBeChecked()
+
+    // A drag shows its speed as it goes, and is one step when it ends.
+    const slider = drawer.getByRole('slider', { name: 'Fall speed' })
+    const readout = (seconds: string) => drawer.getByText(`Notes take ${seconds} s to fall`)
+    await expect(readout('3')).toBeVisible()
+    await slider.scrollIntoViewIfNeeded()
+    const box = await slider.boundingBox()
+    if (!box) throw new Error('No slider')
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width / 2, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.75, y, { steps: 4 })
+    await page.mouse.move(box.x + box.width + 20, y, { steps: 4 })
+    await expect(readout('10')).toBeVisible()
+    await expect(undo).toBeDisabled()
+    await page.mouse.up()
+    await expect(undo).toBeEnabled()
+    await undoAll(1)
+    await expect(readout('3')).toBeVisible()
+
+    // Arrow keys move the slider and not the selected note.
+    await page.keyboard.press('Escape')
+    const spot = await at(page, 0.4, 0.5)
+    await page.mouse.dblclick(spot.x, spot.y)
+    await page.getByRole('button', { name: 'Look', exact: true }).click()
+    await slider.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(readout('3.5')).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(readout('4')).toBeVisible()
+    // Held down, it's one step, made when it's released.
+    await page.keyboard.down('ArrowLeft')
+    await page.keyboard.down('ArrowLeft')
+    await page.keyboard.down('ArrowLeft')
+    await page.keyboard.up('ArrowLeft')
+    await expect(readout('2.5')).toBeVisible()
+    // The note, and three steps of the slider.
+    await undoAll(4)
+
+    await ember.click()
+    await drawer.getByRole('button', { name: 'Preview in Showcase' }).click()
+    await expect(page.getByTestId('showcase')).toHaveAttribute('data-background', 'ember')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('editor-canvas')).toBeVisible()
+    await undoAll(1)
+  } finally {
+    await closeApp(app, userData)
+  }
+})

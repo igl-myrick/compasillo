@@ -142,6 +142,10 @@ On macOS and Linux:
 - [ ] The display stays awake while Showcase plays, and can sleep again once it's paused.
 - [ ] The controls and the mouse cursor hide while playing, and moving the mouse brings them back for about 2 seconds.
 - [ ] After clicking a button, switching to another app and back, Space still plays and pauses.
+- [ ] Note names (Look drawer, in a key with flats and one with sharps) are sharp and readable, with ♯ and ♭ as clear music symbols, also on a Retina or scaled display. Guide lines are thin and even.
+- [ ] The title card and note names are in the app's own font from the first frame, right after starting the app.
+- [ ] Key glow and the background gradients look smooth, without visible bands or boxes.
+- [ ] In the Look drawer, dragging Fall speed with the mouse or trackpad updates the text under it, and one Undo takes the whole drag back. With the slider focused, the arrow keys move it and not the selected notes.
 
 ## Showcase frame rate
 
@@ -156,7 +160,9 @@ pnpm exec playwright test -c playwright.perf.config.ts
 |---|---|---|---|---|---|---|
 | 2026-12-24 | Windows 11 laptop, Ryzen 7 7730U | 1920×1080 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
 | 2026-12-24 | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
+| 2026-12-26 | Windows 11 laptop, Ryzen 7 7730U | 1920×1080 | 16.7 ms | 16.8 ms | 16.8 ms | 0% |
+| 2026-12-26 | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.8 ms | 0% |
 
-The runs so far are from before backgrounds, guide lines, note names, the title card and key glow were drawn. Run it again once they are.
+The 2026-12-24 runs are from before the Showcase looks were drawn. Since 2026-12-26 the piece is drawn with all of them: a gradient background, guide lines, note names, hand side bars and key glow. The title card is on too, but it's over before the measuring starts.
 
 - [ ] Run it on a Linux desktop with a dedicated GPU.

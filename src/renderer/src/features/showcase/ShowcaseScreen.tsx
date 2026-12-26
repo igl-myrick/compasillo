@@ -99,6 +99,7 @@ export function ShowcaseScreen(): React.JSX.Element | null {
       ref={screenRef}
       className={styles.screen}
       data-testid="showcase"
+      data-background={project.showcase.background}
       data-controls={visible ? 'shown' : 'hidden'}
       onPointerMove={(e) => {
         const { x, y } = lastMove.current
