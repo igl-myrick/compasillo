@@ -133,6 +133,8 @@ test('scrubbing moves the picture, and playing to the end brings the controls ba
     await page.keyboard.press('Space')
     await expect(showcase(page)).toHaveAttribute('data-playing', 'true')
     await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2)
+    // Hidden controls can't be clicked; a press right after the move would miss them.
+    await expect(showcase(page)).toHaveAttribute('data-controls', 'shown')
     await page.mouse.down()
     await page.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2, { steps: 4 })
     await expect(showcase(page)).toHaveAttribute('data-playing', 'false')
