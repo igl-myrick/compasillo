@@ -44,6 +44,15 @@ export const fillNote = (
   ctx.restore()
 }
 
+const fitsHandBar = (r: Rect): boolean =>
+  r.width >= HAND_BAR_MIN_NOTE && r.height >= HAND_BAR_MIN_NOTE
+
+/** The part of a note its hand bar leaves free, for text. */
+export const besideHandBar = (r: Rect, hand: 'left' | 'right'): { x: number; width: number } => {
+  const taken = fitsHandBar(r) ? HAND_BAR_SIDE_INSET + HAND_BAR_WIDTH : 0
+  return { x: hand === 'left' ? r.x + taken : r.x, width: r.width - taken }
+}
+
 /** Screen-left for the left hand, screen-right for the right, in both views (§6.5). */
 export const drawHandBar = (
   ctx: DrawContext,
@@ -51,7 +60,7 @@ export const drawHandBar = (
   hand: 'left' | 'right',
   colors: Theme['colors'],
 ): void => {
-  if (r.width < HAND_BAR_MIN_NOTE || r.height < HAND_BAR_MIN_NOTE) return
+  if (!fitsHandBar(r)) return
   ctx.fillStyle = colors[`hand.${hand}.ink`]
   ctx.globalAlpha = HAND_BAR_ALPHA
   const x =

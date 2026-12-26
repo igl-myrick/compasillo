@@ -5,6 +5,7 @@ import { drawKeyboard } from './draw-keyboard'
 import { drawMarkers, labelWidth } from './draw-markers'
 import { drawNotes } from './draw-notes'
 import { drawShowcaseFrame } from './draw-showcase'
+import { snapLine } from './snap-line'
 import { planGridLines, type GridLine } from '../grid-lines'
 import { planMarkers, tabRect, type MarkerPlan } from '../markers'
 import { isBlackKey } from '../pitch-axis'
@@ -32,18 +33,6 @@ type Size = { width: number; height: number }
 /** Distance from the time axis's origin edge, in CSS px. */
 const timePx = (view: ViewParams, tick: number): number =>
   (tick - view.scrollTick) * view.time.pxPerTick
-
-/**
- * Centers a 1 CSS px line on whole device pixels so it stays crisp, and keeps it
- * fully inside [0, extent] so a line on the edge is not half clipped.
- */
-const snapLine = (c: number, dpr: number, extent: number): { at: number; width: number } => {
-  const devWidth = Math.max(1, Math.round(dpr))
-  const half = devWidth / 2
-  const centerDev = Math.round(c * dpr - half) + half
-  const clamped = Math.min(Math.max(centerDev, half), extent * dpr - half)
-  return { at: clamped / dpr, width: devWidth / dpr }
-}
 
 const drawBlackKeyLanes = (ctx: DrawContext, frame: FrameInput, size: Size): void => {
   const { view, layout } = frame
@@ -209,7 +198,13 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
       ctx.clip()
       // View positions are relative to the note area's corner.
       ctx.translate(area.x, area.y)
-      drawBackground(ctx, frame.theme.colors, frame.view.orientation, size)
+      const { colors } = frame.theme
+      drawBackground(
+        ctx,
+        { kind: 'linear', top: colors['bg.gradientTop'], bottom: colors['bg.gradientBottom'] },
+        frame.view.orientation,
+        size,
+      )
       drawBlackKeyLanes(ctx, frame, size)
       const markers = planMarkers(frame.project, visibleTickRange(frame.view))
       const downbeats = drawGrid(ctx, frame, size, dpr, markers)
@@ -224,7 +219,7 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
     drawShowcase: (frame) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, cssSize.width, cssSize.height)
-      drawShowcaseFrame(ctx, frame)
+      drawShowcaseFrame(ctx, frame, dpr)
     },
     measureLabel: (label) => labelWidth(ctx, label.parts),
     dispose: () => {

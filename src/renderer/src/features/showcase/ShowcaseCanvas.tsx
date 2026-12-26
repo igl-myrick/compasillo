@@ -54,7 +54,13 @@ export function ShowcaseCanvas(): React.JSX.Element {
       usePlaybackStore.subscribe(drawWhilePlaying),
     ]
     drawWhilePlaying()
+    // A canvas doesn't wait for a font: text drawn before it loads stays in the fallback.
+    let mounted = true
+    void document.fonts.load('700 16px Manrope').then(() => {
+      if (mounted) invalidate()
+    })
     return () => {
+      mounted = false
       for (const off of offs) off()
       dispose()
     }
