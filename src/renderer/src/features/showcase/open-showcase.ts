@@ -42,5 +42,7 @@ export const leaveShowcase = (): void => {
 useUiStore.subscribe((ui, prev) => {
   if (prev.screen !== 'showcase' || ui.screen === 'showcase') return
   playback.setRange(null)
-  if (ui.fullScreen && !wasFullScreen) window.api.setFullScreen(false)
+  // Asked for even when the window doesn't seem to be full screen: macOS reports it only
+  // after its animation, and Showcase can close before that.
+  if (!wasFullScreen) window.api.setFullScreen(false)
 })

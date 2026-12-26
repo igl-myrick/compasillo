@@ -107,6 +107,13 @@ describe('leaveShowcase', () => {
     expect(setFullScreen).not.toHaveBeenCalled()
   })
 
+  it('leaves full screen even if entering it hasn’t been reported yet', () => {
+    // macOS reports it only once its animation is over.
+    openShowcase('editor')
+    leaveShowcase()
+    expect(setFullScreen).toHaveBeenCalledWith(false)
+  })
+
   it('from the start screen, closes the arrangement and stays if that is canceled', () => {
     openShowcase('start')
     leaveShowcase()

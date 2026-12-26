@@ -137,6 +137,7 @@ On macOS and Linux:
 On macOS and Linux:
 
 - [ ] In Showcase, the Full screen button and Ctrl+Cmd+F (F11 on Linux) enter and leave full screen. Esc leaves full screen first, then Showcase.
+- [ ] macOS: clicking Full screen and then ‹ Editor straight away ends in the Editor, not in full screen.
 - [ ] Linux: the menu bar is hidden in full screen, its shortcuts still work there (Ctrl+S, F11), and it's back after leaving full screen.
 - [ ] The display stays awake while Showcase plays, and can sleep again once it's paused.
 - [ ] The controls and the mouse cursor hide while playing, and moving the mouse brings them back for about 2 seconds.

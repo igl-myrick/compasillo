@@ -180,7 +180,8 @@ test('full screen: the button enters it, and Esc leaves it before Showcase', asy
     await expect(showcase(page)).toBeVisible()
     if (process.platform !== 'darwin') await expect.poll(menuBar).toBe(true)
     await expect(page.getByRole('button', { name: 'Full screen', exact: true })).toBeAttached()
-    // Leaving Showcase from full screen leaves both.
+    // Leaving Showcase from full screen leaves both, even while macOS is still animating
+    // into it.
     await page.getByRole('button', { name: 'Full screen', exact: true }).click()
     await expect.poll(isFullScreen).toBe(true)
     await page.mouse.move(200, 200)
