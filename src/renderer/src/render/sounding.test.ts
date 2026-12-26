@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createProject } from '../model/factory'
 import { sequentialIds } from '../model/ids'
 import type { Note, Project } from '../model/types'
-import { noteIndexOf } from './sounding'
+import { glowAt, noteIndexOf } from './sounding'
 
 const note = (id: string, startTick: number, durationTicks: number, pitch = 60): Note => ({
   id,
@@ -69,5 +69,48 @@ describe('noteIndexOf', () => {
         ids(notes.filter((n) => n.startTick <= from && n.startTick + n.durationTicks > from)),
       )
     }
+  })
+})
+
+describe('glowAt', () => {
+  // 960 ticks a second; one second long.
+  const tempos = [{ tick: 0, bpm: 120 }]
+  const long = note('a', 960, 960)
+  const at = (seconds: number, n = long): number => glowAt(n, 960 + seconds * 960, tempos)
+
+  it('is brightest at the strike and settles over 150 ms', () => {
+    expect(at(0)).toBe(1)
+    expect(at(0.075)).toBeGreaterThan(0.6)
+    expect(at(0.075)).toBeLessThan(1)
+    expect(at(0.15)).toBeCloseTo(0.6, 6)
+    expect(at(0.5)).toBeCloseTo(0.6, 6)
+  })
+
+  it('fades out over 250 ms after the note ends', () => {
+    expect(at(1)).toBeCloseTo(0.6, 6)
+    expect(at(1.125)).toBeCloseTo(0.3, 6)
+    expect(at(1.25)).toBeCloseTo(0, 6)
+    expect(at(2)).toBe(0)
+  })
+
+  it('is dark before the note', () => {
+    expect(at(-0.01)).toBe(0)
+  })
+
+  it('fades from where it was when the note ends before settling', () => {
+    const short = note('s', 960, 48)
+    const end = at(0.05, short)
+    expect(end).toBeGreaterThan(0.6)
+    expect(at(0.0501, short)).toBeCloseTo(end, 2)
+    expect(at(0.3, short)).toBeCloseTo(0, 6)
+  })
+
+  it('keeps its timing in seconds across a tempo change', () => {
+    const slowing = [
+      { tick: 0, bpm: 120 },
+      { tick: 1920, bpm: 60 },
+    ]
+    // 125 ms after the end is 60 ticks at the new tempo.
+    expect(glowAt(long, 1980, slowing)).toBeCloseTo(0.3, 6)
   })
 })

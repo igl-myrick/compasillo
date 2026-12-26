@@ -11,7 +11,9 @@ import { noteRect, tickLine, visibleTickRange, type ViewParams } from '../transf
 import { viewParams } from '../viewport'
 import { drawBackground } from './draw-background'
 import { drawKeyboard } from './draw-keyboard'
+import { drawKeyGlow } from './draw-key-glow'
 import { drawNoteNames } from './draw-note-names'
+import { drawTitleCard } from './draw-title-card'
 import { createSheen, drawHandBar, fillNote } from './note-shape'
 import { snapLine } from './snap-line'
 
@@ -81,9 +83,10 @@ export const drawShowcaseFrame = (ctx: DrawContext, frame: ShowcaseFrame, dpr = 
   ctx.rect(area.x, area.y, area.width, area.height)
   ctx.clip()
   ctx.translate(area.x, area.y)
-  const { background, guideLines, handBars, noteNames } = project.showcase
+  const { background, effect, guideLines, handBars, noteNames } = project.showcase
   drawBackground(ctx, resolveBackground(background), 'falling', area)
-  const linesOpacity = 1 - cardOpacity(project, timeline, tick)
+  const card = cardOpacity(project, timeline, tick)
+  const linesOpacity = 1 - card
   if (guideLines && linesOpacity > 0) {
     ctx.globalAlpha = linesOpacity
     drawGuideLines(ctx, frame, view, dpr)
@@ -99,6 +102,8 @@ export const drawShowcaseFrame = (ctx: DrawContext, frame: ShowcaseFrame, dpr = 
     if (handBars && note.hand) drawHandBar(ctx, rect, note.hand, theme.colors)
   }
   if (noteNames) drawNoteNames(ctx, frame, view)
+  if (effect === 'keyGlow') drawKeyGlow(ctx, frame, view)
+  drawTitleCard(ctx, frame, card)
   ctx.restore()
 
   const lit = new Map(index.soundingAt(tick).map((n) => [n.pitch, noteColor(theme.colors, n)]))

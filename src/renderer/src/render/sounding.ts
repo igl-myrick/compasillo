@@ -1,6 +1,7 @@
 // Which notes a Showcase frame needs. Looked up rather than filtered, so a long piece
 // costs a frame no more than a short one.
-import type { Note, Project } from '../model/types'
+import { tickToSeconds } from '../model/time/tempo'
+import type { Note, Project, TempoChange } from '../model/types'
 import { isBlackKey } from './pitch-axis'
 
 export type NoteIndex = {
@@ -63,4 +64,20 @@ export const noteIndexOf = (project: Project): NoteIndex => {
     indexes.set(project, index)
   }
   return index
+}
+
+/** The glow settles from full strength to this while the note is held. */
+const GLOW_HELD = 0.6
+const GLOW_SETTLE_S = 0.15
+export const GLOW_FADE_S = 0.25
+
+/** How strongly a note's key glows, 0 to 1. From its arguments alone, never earlier frames (D20). */
+export const glowAt = (note: Note, tick: number, tempos: readonly TempoChange[]): number => {
+  if (tick < note.startTick) return 0
+  const start = tickToSeconds(tempos, note.startTick)
+  const end = tickToSeconds(tempos, endOf(note))
+  const now = tickToSeconds(tempos, tick)
+  const left = Math.max(0, 1 - (Math.min(now, end) - start) / GLOW_SETTLE_S)
+  const held = GLOW_HELD + (1 - GLOW_HELD) * left * left
+  return held * Math.min(1, Math.max(0, 1 - (now - end) / GLOW_FADE_S))
 }

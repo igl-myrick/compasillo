@@ -46,12 +46,14 @@ export const createRecordingContext = (): RecordingContext => {
       calls.push({ op, args })
     }
   }
-  ctx['createLinearGradient'] = (...args: unknown[]) => {
-    calls.push({ op: 'createLinearGradient', args })
-    return {
-      addColorStop: (...stop: unknown[]) => {
-        calls.push({ op: 'addColorStop', args: stop })
-      },
+  for (const op of ['createLinearGradient', 'createRadialGradient']) {
+    ctx[op] = (...args: unknown[]) => {
+      calls.push({ op, args })
+      return {
+        addColorStop: (...stop: unknown[]) => {
+          calls.push({ op: 'addColorStop', args: stop })
+        },
+      }
     }
   }
   // A fixed 6px per character stands in for real text metrics.

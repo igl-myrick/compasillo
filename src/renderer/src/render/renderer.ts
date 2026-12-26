@@ -54,6 +54,7 @@ export type DrawContext = Pick<
   | 'lineTo'
   | 'stroke'
   | 'createLinearGradient'
+  | 'createRadialGradient'
   | 'save'
   | 'restore'
   | 'rect'
