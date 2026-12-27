@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { closeApp, pressAccelerator } from './app-helpers'
+import { answerOpenDialog, closeApp, messageBoxes, pressAccelerator } from './app-helpers'
 import { launchApp } from './launch-app'
 
 const newArrangement = async (page: Page): Promise<void> => {
@@ -191,5 +194,113 @@ test('full screen: the button enters it, and Esc leaves it before Showcase', asy
     if (process.platform !== 'darwin') await expect.poll(menuBar).toBe(true)
   } finally {
     await closeApp(app, userData)
+  }
+})
+
+/** Two measures for both hands, with a tempo and a key change between them. Two seconds long. */
+const TWO_MEASURES = {
+  format: 'compasillo-project',
+  schemaVersion: 1,
+  title: 'From start to finish',
+  composer: 'Traditional',
+  layout: 88,
+  tempoChanges: [
+    { tick: 0, bpm: 240 },
+    { tick: 1920, bpm: 200 },
+  ],
+  meterChanges: [{ tick: 0, numerator: 4, denominator: 4 }],
+  keyChanges: [
+    { tick: 0, tonic: 'C', mode: 'major' },
+    { tick: 1920, tonic: 'Ab', mode: 'major' },
+  ],
+  showcase: {
+    background: 'dusk',
+    noteNames: false,
+    titleCard: false,
+    guideLines: true,
+    handBars: false,
+    effect: 'none',
+    fallSeconds: 1,
+  },
+  tracks: [
+    {
+      id: 't',
+      name: 'Piano',
+      notes: [
+        { pitch: 48, startTick: 0, durationTicks: 1920, hand: 'left' },
+        { pitch: 64, startTick: 0, durationTicks: 960, hand: 'right' },
+        { pitch: 67, startTick: 960, durationTicks: 960, hand: 'right' },
+        { pitch: 44, startTick: 1920, durationTicks: 1920, hand: 'left' },
+        { pitch: 63, startTick: 1920, durationTicks: 1920, hand: 'right' },
+      ].map((n, i) => ({ ...n, id: `n${String(i)}`, velocity: 80 })),
+    },
+  ],
+}
+
+// Slice 6's "done": a saved arrangement plays from its title card to its end with nothing
+// on screen but the picture.
+test('a recent file plays from the title card to the end, with the controls hidden', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'showcase-e2e-'))
+  const file = join(folder, 'Whole.cmps')
+  writeFileSync(file, JSON.stringify(TWO_MEASURES))
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await answerOpenDialog(app, file)
+    await page.getByRole('button', { name: 'Open…' }).click()
+    await page.getByRole('button', { name: 'Look', exact: true }).click()
+    const drawer = page.getByRole('complementary', { name: 'Look' })
+    await drawer.getByRole('switch', { name: 'Title card' }).click()
+    await drawer.getByRole('switch', { name: 'Note names' }).click()
+    await drawer.getByRole('radio', { name: 'Key glow' }).click()
+    const dot = page.getByTestId('unsaved-dot')
+    await expect(dot).toBeVisible()
+    await clickMenuItem(app, 'file.save')
+    await expect(dot).toBeHidden()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+
+    const recent = page.getByRole('region', { name: 'Recent' })
+    await recent.getByRole('button', { name: 'Showcase ▶' }).click()
+    await expect(showcase(page)).toHaveAttribute('data-playing', 'false')
+    await page.keyboard.press('Space')
+    // Watched from inside the page until it stops by itself.
+    const seen = await showcase(page).evaluate(
+      (screen) =>
+        new Promise<{ position: number; hidden: boolean }[]>((resolve) => {
+          const samples: { position: number; hidden: boolean }[] = []
+          let started = false
+          const timer = setInterval(() => {
+            const { position, playing, controls } = screen.dataset
+            if (playing === 'true') {
+              started = true
+              samples.push({ position: Number(position), hidden: controls === 'hidden' })
+            } else if (started) {
+              clearInterval(timer)
+              resolve(samples)
+            }
+          }, 50)
+        }),
+    )
+    const positions = seen.map((s) => s.position)
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+    // Once hidden, they stay hidden: during the card, the music and the empty ending.
+    const hidden = seen.slice(seen.findIndex((s) => s.hidden))
+    expect(hidden.every((s) => s.hidden)).toBe(true)
+    const leadIn = -1920
+    const lastNoteEnd = 3840
+    const hiddenBetween = (from: number, to: number) =>
+      hidden.some((s) => s.position >= from && s.position < to)
+    expect(hiddenBetween(-Infinity, leadIn)).toBe(true)
+    expect(hiddenBetween(960, 2880)).toBe(true)
+    expect(hiddenBetween(lastNoteEnd, Infinity)).toBe(true)
+    await expect(showcase(page)).toHaveAttribute('data-controls', 'shown')
+
+    // Nothing changed, so leaving asks nothing.
+    await page.keyboard.press('Escape')
+    await expect(recent).toBeVisible()
+    expect(await messageBoxes(app)).toEqual([])
+  } finally {
+    await closeApp(app, userData)
+    rmSync(folder, { recursive: true, force: true })
   }
 })

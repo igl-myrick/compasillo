@@ -73,7 +73,8 @@ export function ShowcaseScreen(): React.JSX.Element | null {
     const offStatus = usePlaybackStore.subscribe((s, prev) => {
       if (s.status !== prev.status) onStatus()
     })
-    // For e2e tests, which can't see inside the canvas. Not kept up to date while playing.
+    // For e2e tests, which can't see inside the canvas. Only a few times a second while
+    // playing, so it costs the drawing nothing.
     const syncAttributes = (): void => {
       const screen = screenRef.current
       if (!screen) return
@@ -82,9 +83,13 @@ export function ShowcaseScreen(): React.JSX.Element | null {
     }
     syncAttributes()
     const offPlayback = playback.subscribe(syncAttributes)
+    const whilePlaying = setInterval(() => {
+      if (usePlaybackStore.getState().status === 'playing') syncAttributes()
+    }, 250)
     return () => {
       offStatus()
       offPlayback()
+      clearInterval(whilePlaying)
       controls.dispose()
       controlsRef.current = null
       setVisible(true)
