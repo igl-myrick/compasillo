@@ -3,6 +3,8 @@ import { keyboardPitchAxis, uniformPitchAxis } from './pitch-axis'
 import {
   musicAt,
   noteRect,
+  placeAt,
+  pointAt,
   tickLine,
   timeDirection,
   visiblePitchRange,
@@ -121,5 +123,33 @@ describe('tickLine', () => {
   it('follows the scroll', () => {
     const line = tickLine(view('roll', { viewport, scrollTick: 240 }), 480)
     expect(line.from.x).toBeCloseTo(24)
+  })
+})
+
+describe.each<Orientation>(['falling', 'roll'])('a place in the music (%s)', (orientation) => {
+  const center = (v: ViewParams) => {
+    const r = noteRect(v, note)
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  }
+
+  it('stays on the same music when the view scrolls and zooms', () => {
+    const before = view(orientation)
+    const after = view(orientation, {
+      time: { kind: 'musical', pxPerTick: 0.25 },
+      scrollTick: 2000,
+      pitchScrollPx: 35,
+    })
+    const from = center(before)
+    const to = pointAt(after, placeAt(before, from.x, from.y))
+    expect(to.x).toBeCloseTo(center(after).x)
+    expect(to.y).toBeCloseTo(center(after).y)
+  })
+
+  it('stays on the same key when the keys change size', () => {
+    const before = view(orientation)
+    const after = view(orientation, { pitch: uniformPitchAxis({ low: 60, high: 71 }, 25) })
+    const from = center(before)
+    const to = pointAt(after, placeAt(before, from.x, from.y))
+    expect(musicAt(after, to.x, to.y).pitch).toBe(note.pitch)
   })
 })

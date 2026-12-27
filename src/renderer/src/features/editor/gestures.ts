@@ -7,7 +7,14 @@ import type { Project } from '../../model/types'
 import { endEdgeAt, noteAt, notesBetween, notesInRect } from '../../render/hit-test'
 import { markerAt, type MarkerLabel, type MarkerTarget } from '../../render/markers'
 import { gridCellStart, snapStartTick } from '../../render/snapping'
-import { musicAt, type Rect, type ViewParams } from '../../render/transform'
+import {
+  musicAt,
+  placeAt,
+  pointAt,
+  type MusicPlace,
+  type Rect,
+  type ViewParams,
+} from '../../render/transform'
 
 export type PointerInput = {
   x: number
@@ -89,7 +96,8 @@ const NONE: Intent = { kind: 'none' }
 
 type State =
   | { mode: 'idle' }
-  | { mode: 'empty'; x: number; y: number; additive: boolean }
+  // `start` is where the press landed in the music, which scrolling doesn't move.
+  | { mode: 'empty'; x: number; y: number; start: MusicPlace; additive: boolean }
   // Down on a note body or its end edge. An already-selected note keeps the whole
   // selection until we know it's a click; `ids` is what a drag would act on.
   | {
@@ -109,7 +117,7 @@ type State =
       /** Snap for this whole drag: Alt at down flips it. */
       snap: GridSetting
     }
-  | { mode: 'box'; x: number; y: number; additive: boolean }
+  | { mode: 'box'; start: MusicPlace; additive: boolean }
 
 const IDLE: State = { mode: 'idle' }
 
@@ -119,12 +127,13 @@ const inNoteArea = (view: ViewParams, x: number, y: number): boolean =>
 const allNotes = (project: Project) => project.tracks.flatMap((t) => t.notes)
 
 const boxIntent = (
-  s: { x: number; y: number; additive: boolean },
+  s: { start: MusicPlace; additive: boolean },
   p: PointerInput,
   env: GestureEnv,
   done: boolean,
 ): Intent => {
-  const rect: Rect = { x: s.x, y: s.y, width: p.x - s.x, height: p.y - s.y }
+  const from = pointAt(env.view, s.start)
+  const rect: Rect = { ...from, width: p.x - from.x, height: p.y - from.y }
   return {
     kind: 'box',
     rect,
@@ -239,14 +248,15 @@ export const createGestureController = (): GestureController => {
       if (marker) return { kind: 'marker', target: marker }
       // Off the keys there is nothing to point at, so no gesture starts.
       if (musicAt(env.view, p.x, p.y).pitch === null) return NONE
-      state = { mode: 'empty', x: p.x, y: p.y, additive: p.shift || p.mod }
+      const start = placeAt(env.view, p.x, p.y)
+      state = { mode: 'empty', x: p.x, y: p.y, start, additive: p.shift || p.mod }
       return NONE
     },
 
     move(p, env) {
       if (state.mode === 'empty') {
         if (Math.hypot(p.x - state.x, p.y - state.y) <= DRAG_THRESHOLD_PX) return NONE
-        state = { mode: 'box', x: state.x, y: state.y, additive: state.additive }
+        state = { mode: 'box', start: state.start, additive: state.additive }
       }
       if (state.mode === 'note') {
         if (!state.dragged) {
@@ -277,7 +287,8 @@ export const createGestureController = (): GestureController => {
         // A missed Ctrl-click or Shift-click keeps the selection.
         if (s.additive) return NONE
         // Insertion goes where the press landed, not where a few pixels of jitter ended.
-        const { tick, pitch } = musicAt(env.view, s.x, s.y)
+        const from = pointAt(env.view, s.start)
+        const { tick, pitch } = musicAt(env.view, from.x, from.y)
         if (pitch === null) return NONE
         return {
           kind: 'insertion',

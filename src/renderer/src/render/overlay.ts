@@ -25,6 +25,8 @@ export type EditorOverlay = {
   hoverTab: number | null
   /** The playhead's cap shows only with the pointer near it or dragging it. */
   playhead: 'idle' | 'near' | 'dragging'
+  /** The on-screen key held with the pointer. */
+  heldKey: number | null
 }
 
 export const EMPTY_OVERLAY: EditorOverlay = {
@@ -37,4 +39,5 @@ export const EMPTY_OVERLAY: EditorOverlay = {
   split: null,
   hoverTab: null,
   playhead: 'idle',
+  heldKey: null,
 }

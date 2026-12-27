@@ -90,6 +90,7 @@ All values live in the token module (§2). Names are grouped by role, not by col
 | `playhead.quiet` | `rgba(255,255,255,.32)` | Playhead line at rest |
 | `insertion` | `text.primary` | Insertion-point outline (dashed) |
 | `key.white` / `key.black` / `key.frame` | `#e8ebf3` / `#0f1426` / `#2a3360` | On-screen keyboard |
+| `key.whiteHeld` / `key.blackHeld` | `#bcc2d2` / `#3d4560` | A key held with the mouse on the on-screen keyboard |
 
 Teal is both the accent and the default right-hand color. That's why selection, playhead and insertion point are white or neutral, never teal: they must not read as "right hand".
 
@@ -213,7 +214,8 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 | Alt + double-click empty (Option on macOS) | Place it in the other hand |
 | Click empty | Set the insertion point (snapped), clear the selection. It is forgotten when you select notes yourself (click, Ctrl-click, Shift-click, box, Select All, "Select them") or copy them by dragging, and only hidden while notes are selected by a paste or undo |
 | Ctrl-click or Shift-click empty | Nothing, so a missed click keeps the selection. Double-clicking with either key held does nothing extra |
-| Drag on empty | Box select (Ctrl + drag or Shift + drag adds) |
+| Drag on empty | Box select (Ctrl + drag or Shift + drag adds). The box starts at a place in the music, so scrolling or zooming while dragging stretches it from there, and notes scrolled out of view stay selected. The view doesn't scroll by itself at the edges **(call: maintainer)** |
+| Press a key on the on-screen keyboard | Plays it until release, in both views. Dragging to another key plays that one instead, and leaving the keyboard stops the sound. It never changes the arrangement. While Split is open, it sets the split pitch instead (§6.6) |
 | Click a note | Select only that note |
 | Ctrl-click a note (Cmd on macOS, here and below) | Add it to or remove it from the selection, when the button is released |
 | Shift-click a note | Select everything the box around the starting note and this one touches, by box select's rule. The starting note is the last one clicked, and it stays the same for further Shift-clicks. It counts only while it is selected; otherwise a lone selected note is the start, and with neither only the clicked note is selected |
@@ -225,7 +227,7 @@ Mockups: [`editor.html`](docs/ui-mockups/editor.html), [`editor-states.html`](do
 | Alt held while dragging | Flip snap for this drag only. **Linux:** some desktops use Alt-drag to move windows; flag both Alt gestures for manual Linux testing (E/R and the menu remain the fallback for hands) |
 
 - **Empty-state hint:** "Double-click to place your first note." centered on the canvas whenever the arrangement has no notes. It disappears when a note exists and returns if all notes are deleted.
-- **Auditioning** on place and select follows the Preview Note Audio setting.
+- **Auditioning** on place and select follows the Preview Note Audio setting. The on-screen keyboard plays whether the setting is on or off, and during playback **(call: maintainer)**.
 
 ### 6.3 Grid and snap
 
@@ -262,6 +264,7 @@ Mockup: [`markers.html`](docs/ui-mockups/markers.html).
 | Playhead | A quiet 1px line across the grid (`playhead.quiet`). In the falling view it isn't drawn while the playhead is at the keyboard, whose edge shows the same thing **(call: maintainer, slice 6)**. With the pointer near its left end (top in roll) a small white cap appears. Dragging the cap seeks, snapped when snap is on, and the line turns solid white, 1.5px, meanwhile |
 | **Conflict (D10)** | While a drag, place, resize or paste preview would overlap a same-pitch note: the note(s) being moved turn `danger` red at 60% opacity; each note they'd hit keeps its color. Both get the conflict outline: 2px `danger` with a 2px `danger.gap` line just inside it (thinner on small notes), so it shows on red notes too **(call: maintainer, slice 5)**. A short message by the pointer ("Would overlap another D4") and the not-allowed cursor. A dashed outline marks where the moved notes return if released. Releasing changes nothing and creates no undo step |
 | Hand side bars (accessibility) | When on: a dark (`hand.*.ink`) 3px bar inside the note's left side for left hand, right side for right hand, none for unassigned. Hidden if the note is narrower than about 10px |
+| Held key | A white key turns slightly darker (`key.whiteHeld`) and a black key slightly lighter (`key.blackHeld`), with no hand color **(call: maintainer)** |
 | Note on a black key | Filled with `hand.*.black` instead of the hand color |
 
 **Refused edits without a drag (call):** a double-click that places a note, paste (D23 places immediately, no preview), Duplicate, and arrow-key moves either apply at once or are refused at once. When refused, nothing changes and the notes they would hit flash the conflict outline for about 1 s, with the same short message near the selection. This keeps the "refusals are never a mystery" rule for these edits.

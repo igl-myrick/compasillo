@@ -38,6 +38,8 @@ export const COLOR_TOKENS = {
   insertion: TEXT_PRIMARY,
   'key.white': '#e8ebf3',
   'key.black': '#0f1426',
+  'key.whiteHeld': '#bcc2d2',
+  'key.blackHeld': '#3d4560',
   'key.frame': '#2a3360',
 } as const
 

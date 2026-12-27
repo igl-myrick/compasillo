@@ -45,7 +45,8 @@ describe('planKeyboard', () => {
       layout,
     )
     const keys = planKeyboard(view, layout)
-    expect(keys.find((k) => k.pitch === 60)?.rect).toEqual({ x: 0, y: 293, width: 72, height: 14 })
+    // Its own row, and up to the seam halfway across C♯4's.
+    expect(keys.find((k) => k.pitch === 60)?.rect).toEqual({ x: 0, y: 286, width: 72, height: 21 })
     for (const k of keys) {
       expect(k.rect.y + k.rect.height).toBeGreaterThan(0)
       expect(k.rect.y).toBeLessThan(600)
@@ -100,6 +101,15 @@ describe('keyAt', () => {
     const y = black.rect.y + 1
     expect(keys.some((k) => !k.black && x >= k.rect.x && x < k.rect.x + k.rect.width)).toBe(true)
     expect(keyAt(keys, x, y)).toBe(61)
+  })
+
+  it('finds a key everywhere on the keyboard in the roll, white ones beside a black key too', () => {
+    const keys = plan('roll')
+    const black = keys.find((k) => k.pitch === 61)?.rect
+    if (!black) throw new Error('no C#4')
+    expect(keyAt(keys, 2, black.y + black.height - 1)).toBe(60)
+    expect(keyAt(keys, 2, black.y + 1)).toBe(62)
+    for (let y = 0; y < 800; y++) expect(keyAt(keys, 2, y)).not.toBeNull()
   })
 
   it('outside the keyboard is null', () => {

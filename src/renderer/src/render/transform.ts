@@ -94,6 +94,30 @@ export const musicAt = (
   }
 }
 
+/** A place that stays put in the music while the view scrolls, zooms or is resized. */
+export type MusicPlace = {
+  /** Fractional. */
+  tick: number
+  /** How far along the pitch axis, as a part of its whole extent. */
+  pitchPart: number
+}
+
+export const placeAt = (view: ViewParams, x: number, y: number): MusicPlace => {
+  const { time, pitch } = fromScreen(view, x, y)
+  return {
+    tick: view.scrollTick + time / view.time.pxPerTick,
+    pitchPart: (pitch + view.pitchScrollPx) / view.pitch.extent,
+  }
+}
+
+/** Where a place is on screen now; it may be outside the note area. */
+export const pointAt = (view: ViewParams, place: MusicPlace): Point => {
+  const time = tickToPx(view, place.tick)
+  const pitch = place.pitchPart * view.pitch.extent - view.pitchScrollPx
+  const { x, y } = toScreen(view, { lo: time, hi: time }, { lo: pitch, hi: pitch })
+  return { x, y }
+}
+
 export const visibleTickRange = (view: ViewParams): { from: number; to: number } => ({
   from: view.scrollTick,
   to: view.scrollTick + timeExtentPx(view) / view.time.pxPerTick,

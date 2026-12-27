@@ -151,6 +151,28 @@ describe.each<Orientation>(['falling', 'roll'])('gesture controller (%s)', (orie
     expect(DRAG_THRESHOLD_PX).toBe(4)
   })
 
+  it('keeps a box where it started in the music when the view scrolls', () => {
+    const { env, at } = setup(orientation, [note('a', 60, 1000), note('b', 60, 6000)])
+    const c = createGestureController()
+    const start = at(500, 58)
+    c.down(ptr(start.x, start.y), env)
+    c.move(ptr(start.x + 20, start.y - 20), env)
+    const scrolled = { ...env, view: { ...env.view, scrollTick: 5000 } }
+    const end = at(2000, 62)
+    // The pointer is now over tick 7000, with the start and note a scrolled out of view.
+    expect(c.move(ptr(end.x, end.y), scrolled)).toMatchObject({ kind: 'box', ids: ['a', 'b'] })
+    expect(c.up(ptr(end.x, end.y), scrolled)).toMatchObject({ done: true, ids: ['a', 'b'] })
+  })
+
+  it('a press that doesn’t move puts the insertion where it landed, even after a scroll', () => {
+    const { env, at } = setup(orientation, [])
+    const c = createGestureController()
+    const pt = at(1210, 60)
+    c.down(ptr(pt.x, pt.y), env)
+    const scrolled = { ...env, view: { ...env.view, scrollTick: 5000 } }
+    expect(c.up(ptr(pt.x, pt.y), scrolled)).toEqual({ kind: 'insertion', tick: 1200, pitch: 60 })
+  })
+
   it.each(['shift', 'mod'] as const)('marks a box-select with %s additive', (key) => {
     const { env, at } = setup(orientation, [])
     const c = createGestureController()

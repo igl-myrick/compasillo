@@ -151,6 +151,17 @@ On macOS and Linux:
 - [ ] Showcase ▶ on a recent file opens it straight in Showcase. ‹ Start and Esc go back to the start screen without asking to save.
 - [ ] A real piece, screen-recorded from the title card to the end, is a clean video: no controls, no mouse cursor, nothing skipped, and sound in step with the picture.
 
+## Drag-select and the playable keyboard (branch `fix/select-and-keys`)
+
+On macOS and Linux:
+
+- [ ] While dragging a box over empty space, scrolling with the wheel or trackpad stretches the box from where it started, in both views. Notes scrolled out of view stay selected.
+- [ ] Holding Cmd (Ctrl on Linux) and scrolling during the drag zooms, and the box still starts at the same place in the music.
+- [ ] Pressing keys on the on-screen keyboard plays them until release, in both views, and dragging across the keys plays each one in turn.
+- [ ] The first key pressed after starting the app sounds, once the piano has loaded, if it's still held.
+- [ ] Switching to another app with a key held (Cmd+Tab, Alt+Tab on Linux) stops the note.
+- [ ] Keys sound over the music while it plays, and no note of the arrangement is cut short.
+
 ## Showcase frame rate
 
 Run by hand, since CI machines have no real GPU. It plays a dense piece (40 notes a second) full screen for 20 seconds at the display's own size, then at 4K-equivalent, and fails if more than 1% of the frames at the display's own size take over 20 ms:

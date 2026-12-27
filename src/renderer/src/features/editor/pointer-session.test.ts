@@ -3,6 +3,7 @@ import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import type { Note, Project } from '../../model/types'
 import { createFakeEngine } from '../../audio/fake-engine'
+import { planKeyboard } from '../../render/keyboard-keys'
 import { notchRect, tabRect } from '../../render/markers'
 import { playheadCap } from '../../render/playhead'
 import {
@@ -22,6 +23,7 @@ import { useSelectionStore } from '../../state/selection-store'
 import { markerPopoverOf, openDrawerOf, splitOf, useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import type { PointerInput } from './gestures'
+import { createKeyboardInput } from './keyboard-input'
 import { createPointerSession, type PointerSession } from './pointer-session'
 
 type Point = { x: number; y: number }
@@ -38,8 +40,10 @@ const note = (id: string, pitch: number, startTick: number): Note => ({
 
 let session: PointerSession
 let cursor = ''
+const keys = createKeyboardInput()
 const sessionHost = {
   playback,
+  keys,
   labelWidth: () => 60,
   width: () => 1000,
   invalidate: () => undefined,
@@ -269,6 +273,57 @@ describe('box select', () => {
   })
 })
 
+describe.each<Orientation>(['falling', 'roll'])(
+  'box select over a moving view (%s)',
+  (orientation) => {
+    // Drawing a frame is what brings the box up to date.
+    const frame = () => session.overlay().box
+    const later = (): void => {
+      useViewStore.getState().scrollTime(6000 * useViewStore.getState().pxPerTick)
+    }
+
+    it('stretches as the view scrolls under a still pointer, and keeps notes out of view', () => {
+      open([note('a', 60, 960), note('b', 60, 7680)], orientation)
+      drag(at(480, 57), at(2400, 63))
+      expect(selection()).toEqual(['a'])
+      later()
+      const box = frame()
+      expect([...selection()].sort()).toEqual(['a', 'b'])
+      const start = at(480, 57)
+      const { noteArea } = current().layout
+      expect(box?.x).toBeCloseTo(start.x - noteArea.x)
+      expect(box?.y).toBeCloseTo(start.y - noteArea.y)
+    })
+
+    it('follows a zoom under a still pointer', () => {
+      open([note('a', 60, 960), note('b', 60, 4800)], orientation)
+      drag(at(480, 57), at(2400, 63))
+      useViewStore.getState().zoomBy(0.25, 0)
+      frame()
+      expect([...selection()].sort()).toEqual(['a', 'b'])
+    })
+
+    it('adds to the selection with Shift', () => {
+      open([note('z', 90, 0), note('a', 60, 960), note('b', 60, 7680)], orientation)
+      useSelectionStore.getState().pickNotes(['z'])
+      drag(at(480, 57), at(2400, 63), { shift: true })
+      later()
+      frame()
+      expect([...selection()].sort()).toEqual(['a', 'b', 'z'])
+    })
+
+    it('stops following once released or canceled', () => {
+      open([note('a', 60, 960), note('b', 60, 7680)], orientation)
+      const end = at(2400, 63)
+      drag(at(480, 57), end)
+      release(end)
+      later()
+      expect(frame()).toBeNull()
+      expect(selection()).toEqual(['a'])
+    })
+  },
+)
+
 describe('markers', () => {
   const tab = (): Point => middle(tabRect(current().view, 1920))
 
@@ -321,6 +376,99 @@ describe('split by pitch', () => {
     expect(press(key)).toBe('split-key')
     expect(splitOf(useUiStore.getState())?.pitch).toBe(64)
     expect(useUiStore.getState().gestureActive).toBe(false)
+  })
+})
+
+describe.each<Orientation>(['falling', 'roll'])('playing the keyboard (%s)', (orientation) => {
+  const key = (pitch: number): Point => {
+    const { view, layout } = current()
+    const rect = planKeyboard(view, layout).find((k) => k.pitch === pitch)?.rect
+    if (!rect) throw new Error('key not on screen')
+    // White keys: the front, which no black key covers.
+    return orientation === 'falling'
+      ? { x: rect.x + rect.width / 2, y: rect.y + rect.height - 2 }
+      : { x: rect.x + 2, y: rect.y + rect.height / 2 }
+  }
+
+  it('holds a key from the press to the release, without touching the arrangement', () => {
+    open([note('a', 60, 0)], orientation)
+    useSelectionStore.getState().pickNotes(['a'])
+    press(key(64))
+    expect(keys.held()).toBe(64)
+    expect(session.overlay().heldKey).toBe(64)
+    release(key(64))
+    expect(keys.held()).toBeNull()
+    expect(session.overlay().heldKey).toBeNull()
+    expect(selection()).toEqual(['a'])
+    expect(notes()).toHaveLength(1)
+    expect(canUndoEdit()).toBe(false)
+  })
+
+  it('moves to the key under the pointer, stops off the keyboard and starts again on it', () => {
+    open([], orientation)
+    press(key(64))
+    session.move(ptr(key(65)))
+    expect(keys.held()).toBe(65)
+    session.move(ptr(at(1000, 65)))
+    expect(keys.held()).toBeNull()
+    session.move(ptr(key(62)))
+    expect(keys.held()).toBe(62)
+    release(key(62))
+    session.move(ptr(key(64)))
+    expect(keys.held()).toBeNull()
+  })
+
+  it('a drag that began on the notes plays nothing over the keyboard', () => {
+    open([], orientation)
+    drag(at(1000, 60), key(64))
+    expect(keys.held()).toBeNull()
+  })
+
+  it.each<[string, () => void]>([
+    [
+      'the pointer is lost',
+      () => {
+        session.cancel()
+      },
+    ],
+    [
+      'the window loses focus',
+      () => {
+        session.releaseKey()
+      },
+    ],
+    [
+      'the view switches',
+      () => {
+        useViewStore.getState().setOrientation(orientation === 'falling' ? 'roll' : 'falling')
+      },
+    ],
+    [
+      'another arrangement opens',
+      () => {
+        open([], orientation)
+      },
+    ],
+    [
+      'the Editor closes',
+      () => {
+        session.dispose()
+      },
+    ],
+  ])('lets go when %s', (_when, interrupt) => {
+    open([], orientation)
+    press(key(64))
+    interrupt()
+    expect(keys.held()).toBeNull()
+    session.move(ptr(key(65)))
+    expect(keys.held()).toBeNull()
+  })
+
+  it('picks the split pitch instead while Split is open', () => {
+    open([note('a', 60, 0)], orientation)
+    useUiStore.getState().openSplit(60)
+    expect(press(key(64))).toBe('split-key')
+    expect(keys.held()).toBeNull()
   })
 })
 
@@ -449,6 +597,17 @@ describe('while the music plays', () => {
   it('a click selects the note drawn under the pointer', () => {
     click(live())
     expect(selection()).toEqual(['b'])
+  })
+
+  it('a box keeps its start while the view follows the playhead', () => {
+    const from = live()
+    // Below note b and to its left, ending above it.
+    drag({ x: from.x - 60, y: from.y + 40 }, { x: from.x + 20, y: from.y - 40 })
+    expect(selection()).toEqual(['b'])
+    vi.spyOn(playback, 'positionTick').mockImplementation(() => 9600)
+    session.overlay()
+    expect(selection()).toEqual(['b'])
+    expect(session.overlay().box?.height).toBeLessThan(-400)
   })
 
   it('hovering a tab opens nothing', () => {

@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import type { IpcChannels } from '@shared/ipc'
 import { createAuditioner } from '../audio/audition'
 import type { AudioEngine, SoundfontInfo } from '../audio/engine'
+import type { NoteInput } from '../audio/note-input'
 import { createSilentEngine } from '../audio/silent-engine'
 import { useProjectStore } from './project-store'
 
@@ -79,6 +80,11 @@ export type AudioController = {
   /** The loaded engine, or a silent one if there's no sound to be had. */
   playbackEngine: () => Promise<AudioEngine>
   audition: (ids: readonly string[]) => void
+  /**
+   * Sounds the notes played on an input, whatever Preview Note Audio says and also over
+   * the music. Returns a function that disconnects it and lets go of what it holds.
+   */
+  playInput: (input: NoteInput) => () => void
 }
 
 export const createAudioController = (deps: AudioDeps): AudioController => {
@@ -149,6 +155,38 @@ export const createAudioController = (deps: AudioDeps): AudioController => {
         report(error)
       }
     },
+    playInput: (input) => {
+      /** Keys that are down, with whether they sound yet. */
+      const held = new Map<number, boolean>()
+      const sound = (pitch: number, velocity: number): void => {
+        held.set(pitch, true)
+        // Previews share the engine's notes, so one that ends would cut this key short.
+        auditioner?.stop()
+        loaded?.noteOn(pitch, velocity)
+      }
+      const off = input.subscribe({
+        noteOn: (pitch, velocity) => {
+          held.set(pitch, false)
+          if (loaded) {
+            sound(pitch, velocity)
+            return
+          }
+          // Heard as soon as the piano has loaded, unless the key is up again by then.
+          void startAudio().then(() => {
+            if (loaded && held.get(pitch) === false) sound(pitch, velocity)
+          })
+        },
+        noteOff: (pitch) => {
+          held.delete(pitch)
+          loaded?.noteOff(pitch)
+        },
+      })
+      return () => {
+        off()
+        for (const pitch of held.keys()) loaded?.noteOff(pitch)
+        held.clear()
+      }
+    },
   }
 }
 
@@ -163,3 +201,4 @@ export const startAudio = controller.startAudio
 export const playbackEngine = controller.playbackEngine
 /** Plays the given notes briefly, when audio is ready and Preview Note Audio is on. */
 export const audition = controller.audition
+export const playInput = controller.playInput

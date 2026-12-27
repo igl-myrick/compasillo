@@ -25,7 +25,12 @@ const ROLL_LABEL_TOP = 12
 /** Measure numbers sit just past the add tab, across the line from it. */
 const NUMBER_GAP = 3
 
-/** The Editor's keyboard never lights up. */
+/** The Editor's keyboard shades only the key held with the pointer. */
+const heldKeyShade = ({ overlay, theme }: FrameInput): ReadonlyMap<number, string> => {
+  const pitch = overlay.heldKey
+  if (pitch === null) return NO_KEYS_LIT
+  return new Map([[pitch, theme.colors[isBlackKey(pitch) ? 'key.blackHeld' : 'key.whiteHeld']]])
+}
 const NO_KEYS_LIT: ReadonlyMap<number, string> = new Map()
 
 type Size = { width: number; height: number }
@@ -214,7 +219,7 @@ export const createCanvas2DRenderer = (canvas: CanvasLike): Renderer => {
       drawPlayhead(ctx, frame)
       ctx.restore()
 
-      drawKeyboard(ctx, frame.view, frame.layout, frame.theme.colors, NO_KEYS_LIT)
+      drawKeyboard(ctx, frame.view, frame.layout, frame.theme.colors, heldKeyShade(frame))
     },
     drawShowcase: (frame) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)

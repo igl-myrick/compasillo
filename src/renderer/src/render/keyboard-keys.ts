@@ -19,6 +19,12 @@ export const planKeyboard = (view: ViewParams, layout: CanvasLayout): KeyRect[] 
   for (let pitch = layout.pitch.low; pitch <= layout.pitch.high; pitch++) {
     const black = isBlackKey(pitch)
     const span = layout.pitch.face(pitch)
+    // The roll gives every pitch a row, and the white keys either side of a black one meet
+    // halfway across its row.
+    const reach = (next: number): number =>
+      !black && next >= layout.pitch.low && next <= layout.pitch.high && isBlackKey(next)
+        ? (span.end - span.start) / 2
+        : 0
     let rect: Rect
     if (view.orientation === 'falling') {
       // Black keys hang from the top edge, where the notes arrive.
@@ -33,9 +39,9 @@ export const planKeyboard = (view: ViewParams, layout: CanvasLayout): KeyRect[] 
       const width = black ? kb.width * ROLL_BLACK_LENGTH : kb.width
       rect = {
         x: kb.x + kb.width - width,
-        y: kb.y + kb.height - (span.end - view.pitchScrollPx),
+        y: kb.y + kb.height - (span.end + reach(pitch + 1) - view.pitchScrollPx),
         width,
-        height: span.end - span.start,
+        height: span.end - span.start + reach(pitch + 1) + reach(pitch - 1),
       }
     }
     if (!intersects(rect, kb)) continue

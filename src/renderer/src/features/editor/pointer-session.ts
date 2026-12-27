@@ -47,6 +47,7 @@ import {
   type Intent,
   type PointerInput,
 } from './gestures'
+import type { KeyboardInput } from './keyboard-input'
 import { refusalMessage } from './refusal'
 import {
   clearRefusalFlash,
@@ -73,6 +74,8 @@ export type PointerSessionHost = {
   /** A CSS cursor, or '' for the default. */
   setCursor(cursor: string): void
   playback: Pick<PlaybackController, 'play' | 'pause' | 'seek' | 'positionTick'>
+  /** Where presses on the on-screen keyboard go. */
+  keys: KeyboardInput
 }
 
 // Function properties, not methods, so they can be passed around unbound.
@@ -86,11 +89,13 @@ export interface PointerSession {
   up: (p: PointerInput) => void
   /** Drops a gesture in progress without applying anything. */
   cancel: () => void
+  /** Lets go of a held key on the on-screen keyboard; other gestures carry on. */
+  releaseKey: () => void
   /** The pointer left the canvas. */
   leave: () => void
   doubleClick: (p: PointerInput) => void
   /** What the pointer and selection add to the current frame. */
-  overlay: () => EditorOverlay
+  overlay: (frameTimeMs?: number) => EditorOverlay
   dispose: () => void
 }
 
@@ -143,6 +148,13 @@ const dragPreview = (
   return { notes, refused: !result.ok, hitIds }
 }
 
+const sameView = (a: ViewParams, b: ViewParams): boolean =>
+  a.orientation === b.orientation &&
+  a.time.pxPerTick === b.time.pxPerTick &&
+  a.scrollTick === b.scrollTick &&
+  a.pitchScrollPx === b.pitchScrollPx &&
+  a.pitch === b.pitch
+
 const resizeCursor = (view: ViewParams): string =>
   timeDirection(view).x === 0 ? 'ns-resize' : 'ew-resize'
 
@@ -162,7 +174,11 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   let box: Rect | null = null
   // The selection when a box drag began, for shift-drag to add to.
   let boxBase: readonly string[] | null = null
+  // The view the box was last worked out for.
+  let boxView: ViewParams | null = null
   let dragging = false
+  // The press began on the on-screen keyboard, so until its release the pointer plays keys.
+  let playingKeys = false
   /** Where the pointer last was on the canvas; null when it is elsewhere. */
   let pointerAt: PointerInput | null = null
   /** As last drawn. */
@@ -195,14 +211,14 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   let flashSource: ReturnType<typeof getRefusalFlash> = null
   let flashOverlay: EditorOverlay['flash'] = null
 
-  const readEnv = (): Env | null => {
+  const readEnv = (frameTimeMs?: number): Env | null => {
     const project = useProjectStore.getState().project
     const view = useViewStore.getState()
     const layout = view.canvasLayout
     if (!project || !layout) return null
     return {
       layout,
-      view: viewParams(liveView(), layout),
+      view: viewParams(liveView(frameTimeMs), layout),
       project,
       selection: useSelectionStore.getState().selection,
       grid: view.grid,
@@ -456,19 +472,41 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
         const ids = intent.additive ? [...new Set([...boxBase, ...intent.ids])] : intent.ids
         selection.pickNotes(ids)
         box = intent.done ? null : intent.rect
+        boxView = env.view
         if (intent.done) boxBase = null
         host.invalidate()
       }
     }
   }
 
+  /** Stretches an open box when the view moved, by hand or with the music, under a still pointer. */
+  const refreshBox = (frameTimeMs?: number): void => {
+    if (!box || !boxView || !pointerAt) return
+    const env = readEnv(frameTimeMs)
+    if (!env || sameView(env.view, boxView)) return
+    const p = inNoteArea(pointerAt, env)
+    apply(controller.move(p, env), p, env)
+  }
+
+  const keyUnder = (p: PointerInput, { view, layout }: Env): number | null =>
+    keyAt(planKeyboard(view, layout), p.x, p.y)
+  const holdKey = (pitch: number | null): void => {
+    if (pitch === host.keys.held()) return
+    host.keys.hold(pitch)
+    host.invalidate()
+  }
+  const releaseKey = (): void => {
+    playingKeys = false
+    holdKey(null)
+  }
+
   /** While Split is open, a key on the on-screen keyboard picks the split pitch. */
-  const pickSplitKey = (p: PointerInput, { view, layout, project }: Env): boolean => {
+  const pickSplitKey = (p: PointerInput, env: Env): boolean => {
     const ui = useUiStore.getState()
     if (!splitOf(ui)) return false
-    const pitch = keyAt(planKeyboard(view, layout), p.x, p.y)
+    const pitch = keyUnder(p, env)
     if (pitch === null) return false
-    ui.setSplitPitch(clampSplitPitch(pitch, project.layout))
+    ui.setSplitPitch(clampSplitPitch(pitch, env.project.layout))
     return true
   }
 
@@ -523,6 +561,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
     useUiStore.getState().setGestureActive(false)
   }
   const cancel = (): void => {
+    releaseKey()
     if (!dragging) return
     endGesture()
     if (playheadDrag) {
@@ -543,6 +582,9 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   // A marker popover is placed once, at open; it doesn't follow the canvas (call),
   // so anything that moves the canvas closes it.
   const offViewMoves = useViewStore.subscribe((s, prev) => {
+    // The keys are laid out anew: the view switched, the canvas was resized or another
+    // arrangement opened. The held one may be somewhere else now, or gone.
+    if (s.canvasLayout !== prev.canvasLayout) releaseKey()
     const moved =
       s.scrollTick !== prev.scrollTick ||
       s.pxPerTick !== prev.pxPerTick ||
@@ -563,6 +605,12 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       if (!env) return null
       if (pickSplitKey(at, env)) return 'split-key'
       clearHint()
+      const key = keyUnder(at, env)
+      if (key !== null) {
+        playingKeys = true
+        holdKey(key)
+        return 'gesture'
+      }
       dragging = true
       useUiStore.getState().setGestureActive(true)
       const p = inNoteArea(at, env)
@@ -576,6 +624,10 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       trackPointer(at)
       const env = readEnv()
       if (!env) return
+      if (playingKeys) {
+        holdKey(keyUnder(at, env))
+        return
+      }
       const p = inNoteArea(at, env)
       if (dragging) {
         if (playheadDrag) {
@@ -596,6 +648,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       applyCursor()
     },
     up: (at) => {
+      releaseKey()
       if (!dragging) return
       const env = readEnv()
       if (!env) {
@@ -613,6 +666,7 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       apply(controller.up(p, env), p, env)
     },
     cancel,
+    releaseKey,
     leave: () => {
       if (dragging) return
       trackPointer(null)
@@ -632,7 +686,8 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       const p = inNoteArea({ ...at, ...pressedAt }, env)
       apply(controller.doubleClick(p, env), p, env)
     },
-    overlay: () => {
+    overlay: (frameTimeMs) => {
+      refreshBox(frameTimeMs)
       const selected = useSelectionStore.getState()
       if (selectionSet.source !== selected.selection) {
         selectionSet = { source: selected.selection, set: new Set(selected.selection) }
@@ -653,9 +708,11 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
         split: splitOf(useUiStore.getState()),
         hoverTab: openTabMeasure() ?? hoverTab,
         playhead: shownPlayhead,
+        heldKey: host.keys.held(),
       }
     },
     dispose: () => {
+      releaseKey()
       clearTimeout(flashTimer)
       offFlash()
       offViewMoves()

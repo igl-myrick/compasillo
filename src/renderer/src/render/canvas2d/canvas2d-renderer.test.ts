@@ -175,6 +175,29 @@ describe('Canvas 2D renderer', () => {
     expect(style?.args[0]).toBe(buildTheme().colors['key.white'])
   })
 
+  it.each([
+    [60, 'key.whiteHeld'],
+    [61, 'key.blackHeld'],
+  ] as const)('shades a held key (%i) and no other', (pitch, token) => {
+    const { ctx, renderer, frame, layout } = setup('falling', { width: 1040, height: 800 })
+    const input = frame()
+    const color = buildTheme().colors[token]
+    const shaded = (): unknown[][] => {
+      let fill: unknown
+      const rects: unknown[][] = []
+      for (const c of ctx.calls) {
+        if (c.op === 'set:fillStyle') fill = c.args[0]
+        if (c.op === 'fillRect' && fill === color) rects.push(c.args)
+      }
+      return rects
+    }
+    renderer.draw(input)
+    expect(shaded()).toEqual([])
+    renderer.draw({ ...input, overlay: { ...EMPTY_OVERLAY, heldKey: pitch } })
+    const rect = planKeyboard(input.view, layout).find((k) => k.pitch === pitch)?.rect
+    expect(shaded()).toEqual([[rect?.x, rect?.y, rect?.width, rect?.height]])
+  })
+
   it('draws every key of the keyboard', () => {
     const { ctx, renderer, frame, layout } = setup('falling', { width: 1040, height: 800 })
     renderer.resize({ width: 1040, height: 800 }, 1)
