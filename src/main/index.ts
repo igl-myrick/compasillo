@@ -32,12 +32,14 @@ import {
   menuStateSchema,
   noPayloadSchema,
   readFileSchema,
+  readThumbnailSchema,
   removeRecentSchema,
   saveFileSchema,
   settingsPatchSchema,
   showErrorSchema,
   showcaseStateSchema,
   textFocusSchema,
+  thumbnailSaveSchema,
 } from '@shared/ipc-schemas'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
@@ -47,6 +49,7 @@ import { createLeaving } from './leaving'
 import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
+import { createThumbnailStore, type ThumbnailStore } from './thumbnails'
 import { createWindowMode } from './window-mode'
 
 const rendererIndexFile = join(__dirname, '../renderer/index.html')
@@ -355,6 +358,7 @@ function registerFileHandlers(): void {
     const store = await settings()
     await store.removeRecent(path)
     recentChanged(store)
+    forgetOldThumbnails(store)
     return store.view()
   })
   ipcMain.handle(IPC_CHANNELS.fileTakeLaunchPaths, (event, payload: unknown) => {
@@ -414,8 +418,25 @@ function registerFileHandlers(): void {
   })
 }
 
+function registerThumbnailHandlers(): void {
+  ipcMain.on(IPC_CHANNELS.thumbnailSave, (event, payload: unknown) => {
+    const parsed = thumbnailSaveSchema.safeParse(payload)
+    if (!fromOwnPage(event) || !parsed.success || !paths.has(parsed.data.path)) return
+    thumbnails()
+      .save(parsed.data.path, parsed.data.png)
+      .catch(() => {
+        // The start screen shows the placeholder instead.
+      })
+  })
+  ipcMain.handle(IPC_CHANNELS.thumbnailRead, (event, payload: unknown) => {
+    const { path } = checked(event, readThumbnailSchema, payload)
+    return paths.has(path) ? thumbnails().read(path) : null
+  })
+}
+
 function registerIpcHandlers(): void {
   registerFileHandlers()
+  registerThumbnailHandlers()
   ipcMain.on(IPC_CHANNELS.menuSetState, (event, payload: unknown) => {
     const parsed = menuStateSchema.safeParse(payload)
     if (!fromOwnPage(event) || !parsed.success) return
@@ -479,6 +500,16 @@ async function rememberRecent(path: string, title: string): Promise<void> {
     return
   }
   recentChanged(store)
+  forgetOldThumbnails(store)
+}
+
+/** Only files in the recent list keep a picture. */
+function forgetOldThumbnails(store: SettingsStore): void {
+  thumbnails()
+    .keepOnly(store.get().recent.map((entry) => entry.path))
+    .catch(() => {
+      // Old pictures stay on disk until the list changes again.
+    })
 }
 
 /** Keeps the menu, the path registry and the start screen in step with the recent list. */
@@ -552,6 +583,12 @@ function settings(): Promise<SettingsStore> {
     home: app.getPath('home'),
   })
   return settingsStore
+}
+
+let thumbnailStore: ThumbnailStore | null = null
+function thumbnails(): ThumbnailStore {
+  thumbnailStore ??= createThumbnailStore(join(app.getPath('userData'), 'thumbnails'))
+  return thumbnailStore
 }
 
 void app.whenReady().then(() => {

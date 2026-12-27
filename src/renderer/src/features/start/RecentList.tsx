@@ -1,16 +1,56 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../../components/Button'
 import { fileActions } from '../files/app-file-actions'
 import { useSettingsStore } from '../../state/settings-store'
+import { useThumbnailStore } from '../../state/thumbnail-store'
 import { relativeDate } from './relative-date'
 import styles from './RecentList.module.css'
 
-/** Stands in for the thumbnail until slice 6 renders one. */
+/** Stands in for a file that has no picture yet. */
 function PlaceholderIcon(): React.JSX.Element {
   return (
-    <svg className={styles.thumb} aria-hidden="true" viewBox="0 0 44 30">
+    <svg
+      className={styles.thumb}
+      data-testid="thumbnail-placeholder"
+      aria-hidden="true"
+      viewBox="0 0 44 30"
+    >
       <path d="M12 6v12M22 10v14M32 4v10" stroke="currentColor" strokeWidth="3" />
     </svg>
+  )
+}
+
+/** The file's picture. Decorative: the row's text names the file. */
+function Thumbnail({ path }: { path: string }): React.JSX.Element {
+  const version = useThumbnailStore((s) => s.version)
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let made: string | null = null
+    let current = true
+    window.api.readThumbnail(path).then(
+      (png) => {
+        if (!current) return
+        // Copied, since a Blob takes only bytes it knows aren't shared.
+        made = png && URL.createObjectURL(new Blob([new Uint8Array(png)], { type: 'image/png' }))
+        setUrl(made)
+      },
+      () => undefined,
+    )
+    return () => {
+      current = false
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [path, version])
+  if (!url) return <PlaceholderIcon />
+  return (
+    <img
+      className={styles.thumb}
+      src={url}
+      alt=""
+      onError={() => {
+        setUrl(null)
+      }}
+    />
   )
 }
 
@@ -40,7 +80,7 @@ export function RecentList(): React.JSX.Element | null {
                 void fileActions.openPath(entry.path)
               }}
             >
-              <PlaceholderIcon />
+              <Thumbnail path={entry.path} />
               <span className={styles.text}>
                 <span className={styles.title}>{entry.title}</span>
                 <span className={styles.path}>{entry.displayPath}</span>

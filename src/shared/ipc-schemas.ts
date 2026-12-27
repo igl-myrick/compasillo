@@ -63,6 +63,21 @@ export const showErrorSchema = z.strictObject({
   detail: z.string().max(MAX_MESSAGE).optional(),
 })
 
+export const readThumbnailSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH_LENGTH) })
+
+const MAX_THUMBNAIL_BYTES = 256 * 1024
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+export const thumbnailSaveSchema = z.strictObject({
+  path: z.string().min(1).max(MAX_PATH_LENGTH),
+  png: z
+    .instanceof(Uint8Array)
+    .refine(
+      (bytes) =>
+        bytes.length <= MAX_THUMBNAIL_BYTES && PNG_SIGNATURE.every((b, i) => bytes[i] === b),
+    ),
+})
+
 export { settingsPatchSchema } from './settings-schema'
 
 /** Channels that take no request. */

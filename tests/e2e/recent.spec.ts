@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -70,6 +70,45 @@ test('a saved file appears in the recent list and opens from it and from the men
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
   } finally {
     await closeApp(app, userData)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('a recent file shows a picture of its opening, or a placeholder without one', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recent-e2e-'))
+  const saved = join(folder, 'Pictured.cmps')
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await createArrangement(page, 'Pictured')
+    await answerSaveDialog(app, saved)
+    await pressAccelerator(app, 'S')
+    await expect(page.getByTestId('unsaved-dot')).toBeHidden()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    const picture = recentList(page).locator('img')
+    await expect(picture).toBeVisible()
+    // Three times its shown size; a broken image has no natural size.
+    await expect
+      .poll(() =>
+        picture.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]),
+      )
+      .toEqual([216, 144])
+  } finally {
+    await closeApp(app)
+  }
+  const thumbnails = join(userData, 'thumbnails')
+  const files = readdirSync(thumbnails)
+  expect(files).toHaveLength(1)
+  for (const name of files) rmSync(join(thumbnails, name))
+
+  const second = await launchApp({ userData })
+  try {
+    const page = await second.app.firstWindow()
+    await expect(recentList(page).getByRole('button', { name: /Pictured/ })).toBeVisible()
+    await expect(recentList(page).getByTestId('thumbnail-placeholder')).toBeVisible()
+    await expect(recentList(page).locator('img')).toHaveCount(0)
+  } finally {
+    await closeApp(second.app, userData)
     rmSync(folder, { recursive: true, force: true })
   }
 })

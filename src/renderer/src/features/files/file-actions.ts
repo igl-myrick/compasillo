@@ -4,6 +4,7 @@
 import { APP_NAME } from '@shared/constants'
 import type { OpenedFile, OpenResult, PreloadApi } from '@shared/ipc'
 import { loadProject, serializeProject } from '../../model/persistence'
+import type { Project } from '../../model/types'
 import {
   currentEntry,
   isDirty,
@@ -12,12 +13,19 @@ import {
 } from '../../state/document-store'
 import { playback } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
+import { useThumbnailStore } from '../../state/thumbnail-store'
 import { useUiStore } from '../../state/ui-store'
 import { IO_OPEN_MESSAGE, SAVE_FAILED_MESSAGE, loadErrorMessage } from './load-messages'
 
 export type FileApi = Pick<
   PreloadApi,
-  'openFileDialog' | 'readFile' | 'saveFile' | 'confirmUnsaved' | 'showError' | 'setDocumentState'
+  | 'openFileDialog'
+  | 'readFile'
+  | 'saveFile'
+  | 'confirmUnsaved'
+  | 'showError'
+  | 'setDocumentState'
+  | 'saveThumbnail'
 >
 
 export interface FileActions {
@@ -36,11 +44,12 @@ export const REPAIR_BANNER =
 
 /**
  * `commitTyping` commits text still being typed in a field, so a save includes it and
- * the unsaved prompt knows about it.
+ * the unsaved prompt knows about it. `renderThumbnail` draws the recent list's picture.
  */
 export const createFileActions = (
   api: FileApi,
   commitTyping: () => void = () => {},
+  renderThumbnail: (project: Project) => Promise<Uint8Array | null> = () => Promise.resolve(null),
 ): FileActions => {
   // One action at a time: a file double-clicked while a Save dialog is up must wait, or
   // the save would finish on the wrong arrangement. The functions named …Now run inside
@@ -52,6 +61,18 @@ export const createFileActions = (
     return run
   }
 
+  /** Not waited for, and never reported: without a picture the list shows a placeholder. */
+  const updateThumbnail = (project: Project, path: string): void => {
+    renderThumbnail(project).then(
+      (png) => {
+        if (!png) return
+        api.saveThumbnail(path, png)
+        useThumbnailStore.getState().saved()
+      },
+      () => undefined,
+    )
+  }
+
   const saveNow = async (saveAs: boolean): Promise<boolean> => {
     commitTyping()
     const { project } = useProjectStore.getState()
@@ -61,6 +82,7 @@ export const createFileActions = (
     const result = await api.saveFile({ text: serializeProject(project), saveAs })
     if (result.ok) {
       useDocumentStore.getState().markSaved(result.path, entry)
+      updateThumbnail(project, result.path)
       return true
     }
     if (result.reason === 'io') await api.showError(SAVE_FAILED_MESSAGE, result.message)
@@ -84,6 +106,7 @@ export const createFileActions = (
       return false
     }
     startArrangement(result.project, { path: file.path, needsSave: result.needsSave })
+    updateThumbnail(result.project, file.path)
     if (result.repairs.length > 0) useUiStore.getState().showBanner(REPAIR_BANNER)
     return true
   }

@@ -100,6 +100,13 @@ const api: PreloadApi = {
       ipcRenderer.removeListener(IPC_CHANNELS.windowFullScreenChanged, listener)
     }
   },
+  saveThumbnail: (path, png) => {
+    ipcRenderer.send(IPC_CHANNELS.thumbnailSave, { path, png })
+  },
+  readThumbnail: (path) =>
+    ipcRenderer.invoke(IPC_CHANNELS.thumbnailRead, { path }) as Promise<
+      IpcChannels['thumbnail:read']['response']
+    >,
   confirmClose: () => {
     ipcRenderer.send(IPC_CHANNELS.appCloseConfirmed)
   },
