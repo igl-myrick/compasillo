@@ -12,6 +12,7 @@ import { BottomBar } from './BottomBar'
 import { EditorCanvas } from './EditorCanvas'
 import { registerEditCommands } from './edit-commands'
 import { EmptyHint } from './EmptyHint'
+import { ImportBanner } from './ImportBanner'
 import { Rail } from './Rail'
 import { SelectionStrip } from './SelectionStrip'
 import { TopBar } from './TopBar'
@@ -29,6 +30,7 @@ export function EditorScreen(): React.JSX.Element {
           <EditorCanvas />
           <EmptyHint />
           <Banner />
+          <ImportBanner />
           <SelectionStrip />
           {drawer === 'project' && <ProjectDrawer />}
           {drawer === 'look' && <LookDrawer />}

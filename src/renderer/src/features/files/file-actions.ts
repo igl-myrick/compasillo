@@ -12,6 +12,7 @@ import {
   startArrangement,
   useDocumentStore,
 } from '../../state/document-store'
+import { startAudio } from '../../state/audio'
 import { randomId } from '../../state/ids'
 import { playback } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
@@ -152,6 +153,8 @@ export const createFileActions = (
       return
     }
     startArrangement(result.project)
+    // The summary warns about notes outside the soundfont's range, once that is known.
+    void startAudio()
     useUiStore.getState().showImportReport(result.report)
     if (target === 'showcase') showShowcase()
   }

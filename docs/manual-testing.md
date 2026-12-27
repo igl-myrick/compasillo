@@ -162,6 +162,16 @@ On macOS and Linux:
 - [ ] Switching to another app with a key held (Cmd+Tab, Alt+Tab on Linux) stops the note.
 - [ ] Keys sound over the music while it plays, and no note of the arrangement is cut short.
 
+## Slice 7: MIDI import (branch `slice-7/midi-and-release`)
+
+On macOS and Linux:
+
+- [ ] Import MIDI… on the start screen and in the File menu (Cmd+I, Ctrl+I on Linux) shows a native dialog that offers .mid and .midi files. "All files" lets you pick any other file, and one that isn't MIDI shows a message.
+- [ ] macOS: with the window closed and the app still in the dock, File › Import MIDI… opens a window with the Import dialog.
+- [ ] The ▾ beside Import MIDI… works by keyboard: Tab to it, Down opens it, Esc closes it, Enter picks Import into Showcase.
+- [ ] Import into Showcase opens the piece there. ‹ Start asks to save, and ‹ Editor goes on to the Editor with the import summary at the top.
+- [ ] A file whose name has an accent or non-Latin letters imports with the right title.
+
 ## Showcase frame rate
 
 Run by hand, since CI machines have no real GPU. It plays a dense piece (40 notes a second) full screen for 20 seconds at the display's own size, then at 4K-equivalent, and fails if more than 1% of the frames at the display's own size take over 20 ms:

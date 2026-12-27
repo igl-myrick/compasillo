@@ -464,7 +464,7 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 **Review:** all in-app text needs the maintainer's approval before a slice is done (`ARCHITECTURE_SPEC.md` §9). That includes the wording in this file, which is a starting point.
 
 **Import banner** (slim, top of Editor, after a MIDI import; only lines that apply; **Details** expands, ✕ dismisses):
-"Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · note lengths halved to fit the tempo limit · 2 tempos limited to 10–400 BPM · 5/1 converted to 10/2 · drums left out · 4 notes past the length limit · hands split at middle C · some notes may be silent"
+"Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · note lengths halved to fit the tempo limit · 2 tempos limited to 10–400 BPM · 5/1 converted to 10/2 · 1 meter left out · drums left out · 4 notes past the length limit · hands split at middle C · some notes may be silent"
 
 **Details** has one line for each thing that changed:
 - "3 notes overlapped another note of the same pitch and were trimmed or removed."
