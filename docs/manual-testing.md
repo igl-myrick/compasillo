@@ -129,6 +129,7 @@ On macOS and Linux:
 
 - [ ] Space plays and pauses, Home goes back to the start (Fn+Left on a Mac laptop), and Cmd+G (Ctrl+G on Linux) opens Go to Measure.
 - [ ] The playhead meets each note as it sounds, also with Bluetooth headphones.
+- [ ] Pausing in a busy passage stops the notes cleanly: no extra notes and no click. The same goes for pausing right after the window comes back from being minimized.
 - [ ] Playback carries on evenly while the window is minimized or covered, and after it comes back.
 - [ ] Unplugging or switching the audio device while playing doesn't stop the playhead, and sound comes back in step with it.
 
@@ -146,6 +147,9 @@ On macOS and Linux:
 - [ ] The title card and note names are in the app's own font from the first frame, right after starting the app.
 - [ ] Key glow and the background gradients look smooth, without visible bands or boxes.
 - [ ] In the Look drawer, dragging Fall speed with the mouse or trackpad updates the text under it, and one Undo takes the whole drag back. With the slider focused, the arrow keys move it and not the selected notes.
+- [ ] On the start screen, each recent file shows a small picture of its opening, sharp on a Retina or scaled display. It changes after the file's opening notes, hand colors or background are changed and saved.
+- [ ] Showcase ▶ on a recent file opens it straight in Showcase. ‹ Start and Esc go back to the start screen without asking to save.
+- [ ] A real piece, screen-recorded from the title card to the end, is a clean video: no controls, no mouse cursor, nothing skipped, and sound in step with the picture.
 
 ## Showcase frame rate
 
@@ -162,6 +166,8 @@ pnpm exec playwright test -c playwright.perf.config.ts
 | 2026-12-24 | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
 | 2026-12-26 | Windows 11 laptop, Ryzen 7 7730U | 1920×1080 | 16.7 ms | 16.8 ms | 16.8 ms | 0% |
 | 2026-12-26 | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.8 ms | 0% |
+| 2026-12-26, slice finished | Windows 11 laptop, Ryzen 7 7730U | 1920×1080 | 16.7 ms | 16.8 ms | 16.8 ms | 0% |
+| 2026-12-26, slice finished | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
 
 The 2026-12-24 runs are from before the Showcase looks were drawn. Since 2026-12-26 the piece is drawn with all of them: a gradient background, guide lines, note names, hand side bars and key glow. The title card is on too, but it's over before the measuring starts.
 

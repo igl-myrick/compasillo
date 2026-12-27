@@ -6,7 +6,7 @@ Existing piano trainers can only play MIDI files made somewhere else, and most M
 
 _Compasillo_ (com-pa-SEE-yo) is Spanish for common time, 4/4.
 
-> **Status:** early development. You can write an arrangement in either view with hands, tempo, meter and key changes, hear notes as you place them, and save and reopen it. Showcase, MIDI import and export aren't there yet.
+> **Status:** early development. You can write an arrangement in either view with hands, tempo, meter and key changes, play it back, save and reopen it, and present it in Showcase for screen recording. MIDI import and export aren't there yet.
 
 ## Planned for the first version
 
