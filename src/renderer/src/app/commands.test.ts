@@ -14,7 +14,7 @@ const setup = (ctx: CommandContext) => {
 
 describe('command registry', () => {
   it('runs a handler only while it is enabled', () => {
-    const { registry, set } = setup({ hasArrangement: false, dialogOpen: false })
+    const { registry, set } = setup({ hasArrangement: false, dialogOpen: false, showcase: false })
     const handler = vi.fn()
     registry.register('file.close', handler, { isEnabled: (c) => c.hasArrangement })
     registry.run('file.close')
@@ -25,7 +25,7 @@ describe('command registry', () => {
   })
 
   it('passes the payload to the handler', () => {
-    const { registry } = setup({ hasArrangement: true, dialogOpen: false })
+    const { registry } = setup({ hasArrangement: true, dialogOpen: false, showcase: false })
     const handler = vi.fn()
     registry.register('edit.nudge', handler)
     registry.run('edit.nudge', { key: 'ArrowUp' })
@@ -33,7 +33,7 @@ describe('command registry', () => {
   })
 
   it('reports enabled and checked commands for the menus', () => {
-    const { registry } = setup({ hasArrangement: false, dialogOpen: false })
+    const { registry } = setup({ hasArrangement: false, dialogOpen: false, showcase: false })
     registry.register('file.new', () => undefined)
     registry.register('file.close', () => undefined, { isEnabled: (c) => c.hasArrangement })
     registry.register('view.roll', () => undefined, { isChecked: () => true })
@@ -44,7 +44,7 @@ describe('command registry', () => {
   })
 
   it('disables everything while a dialog is open', () => {
-    const { registry } = setup({ hasArrangement: true, dialogOpen: true })
+    const { registry } = setup({ hasArrangement: true, dialogOpen: true, showcase: false })
     const handler = vi.fn()
     registry.register('file.new', handler)
     expect(registry.menuState().enabled).toEqual([])
@@ -53,13 +53,13 @@ describe('command registry', () => {
   })
 
   it('never enables an unregistered command', () => {
-    const { registry } = setup({ hasArrangement: true, dialogOpen: false })
+    const { registry } = setup({ hasArrangement: true, dialogOpen: false, showcase: false })
     expect(registry.menuState().enabled).toEqual([])
     expect(registry.isEnabled('view.zoomIn')).toBe(false)
   })
 
   it('lets a later registration replace an earlier one, and unregister', () => {
-    const { registry } = setup({ hasArrangement: true, dialogOpen: false })
+    const { registry } = setup({ hasArrangement: true, dialogOpen: false, showcase: false })
     const first = vi.fn()
     const second = vi.fn()
     registry.register('file.new', first)

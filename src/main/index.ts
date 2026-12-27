@@ -4,6 +4,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  powerSaveBlocker,
   session,
   type FileFilter,
   type IpcMainEvent,
@@ -26,15 +27,19 @@ import {
 import {
   confirmUnsavedSchema,
   documentInfoSchema,
+  fullScreenSchema,
   keyLabelsSchema,
   menuStateSchema,
   noPayloadSchema,
   readFileSchema,
+  readThumbnailSchema,
   removeRecentSchema,
   saveFileSchema,
   settingsPatchSchema,
   showErrorSchema,
+  showcaseStateSchema,
   textFocusSchema,
+  thumbnailSaveSchema,
 } from '@shared/ipc-schemas'
 import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
 import type { CommandId } from '@shared/shortcuts'
@@ -44,6 +49,8 @@ import { createLeaving } from './leaving'
 import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
+import { createThumbnailStore, type ThumbnailStore } from './thumbnails'
+import { createWindowMode } from './window-mode'
 
 const rendererIndexFile = join(__dirname, '../renderer/index.html')
 const devServerUrl = !app.isPackaged ? process.env['ELECTRON_RENDERER_URL'] : undefined
@@ -129,6 +136,19 @@ const leaving = createLeaving({
   },
 })
 
+const windowMode = createWindowMode({
+  platform: appPlatform(),
+  // Hiding the bar keeps its shortcuts working; removing the menu would not.
+  setMenuBarVisible: (on) => {
+    // The app has one window.
+    for (const window of BrowserWindow.getAllWindows()) window.setMenuBarVisibility(on)
+  },
+  startBlocker: () => powerSaveBlocker.start('prevent-display-sleep'),
+  stopBlocker: (id) => {
+    powerSaveBlocker.stop(id)
+  },
+})
+
 function windowTitle(info: DocumentInfo): string {
   return info ? `${info.title} — ${APP_NAME}` : APP_NAME
 }
@@ -189,7 +209,26 @@ function createWindow(): void {
   mainWindow.on('close', (event) => {
     leaving.closing(event)
   })
+  const reportFullScreen = (on: boolean): void => {
+    windowMode.fullScreenChanged(on)
+    mainWindow.webContents.send(IPC_CHANNELS.windowFullScreenChanged, on)
+  }
+  mainWindow.on('enter-full-screen', () => {
+    reportFullScreen(true)
+  })
+  mainWindow.on('leave-full-screen', () => {
+    // On Windows the event comes just before the window changes, which undoes anything
+    // done to the menu bar here.
+    setImmediate(() => {
+      if (!mainWindow.isDestroyed()) reportFullScreen(false)
+    })
+  })
+  mainWindow.webContents.on('render-process-gone', () => {
+    windowMode.reset()
+  })
   mainWindow.on('closed', () => {
+    windowMode.reset()
+    windowMode.fullScreenChanged(false)
     documentInfo = null
     // On macOS the menu bar outlives the window, and the page can't report for it now.
     if (process.platform === 'darwin') {
@@ -319,6 +358,7 @@ function registerFileHandlers(): void {
     const store = await settings()
     await store.removeRecent(path)
     recentChanged(store)
+    forgetOldThumbnails(store)
     return store.view()
   })
   ipcMain.handle(IPC_CHANNELS.fileTakeLaunchPaths, (event, payload: unknown) => {
@@ -378,13 +418,40 @@ function registerFileHandlers(): void {
   })
 }
 
+function registerThumbnailHandlers(): void {
+  ipcMain.on(IPC_CHANNELS.thumbnailSave, (event, payload: unknown) => {
+    const parsed = thumbnailSaveSchema.safeParse(payload)
+    if (!fromOwnPage(event) || !parsed.success || !paths.has(parsed.data.path)) return
+    thumbnails()
+      .save(parsed.data.path, parsed.data.png)
+      .catch(() => {
+        // The start screen shows the placeholder instead.
+      })
+  })
+  ipcMain.handle(IPC_CHANNELS.thumbnailRead, (event, payload: unknown) => {
+    const { path } = checked(event, readThumbnailSchema, payload)
+    return paths.has(path) ? thumbnails().read(path) : null
+  })
+}
+
 function registerIpcHandlers(): void {
   registerFileHandlers()
+  registerThumbnailHandlers()
   ipcMain.on(IPC_CHANNELS.menuSetState, (event, payload: unknown) => {
     const parsed = menuStateSchema.safeParse(payload)
     if (!fromOwnPage(event) || !parsed.success) return
     menuInputs.state = parsed.data
     rebuildMenu()
+  })
+  ipcMain.on(IPC_CHANNELS.windowSetFullScreen, (event, payload: unknown) => {
+    const parsed = fullScreenSchema.safeParse(payload)
+    if (!fromOwnPage(event) || !parsed.success) return
+    BrowserWindow.fromWebContents(event.sender)?.setFullScreen(parsed.data)
+  })
+  ipcMain.on(IPC_CHANNELS.windowSetShowcase, (event, payload: unknown) => {
+    const parsed = showcaseStateSchema.safeParse(payload)
+    if (!fromOwnPage(event) || !parsed.success) return
+    windowMode.showcaseChanged(parsed.data)
   })
   ipcMain.on(IPC_CHANNELS.menuSetKeyLabels, (event, payload: unknown) => {
     const parsed = keyLabelsSchema.safeParse(payload)
@@ -433,6 +500,16 @@ async function rememberRecent(path: string, title: string): Promise<void> {
     return
   }
   recentChanged(store)
+  forgetOldThumbnails(store)
+}
+
+/** Only files in the recent list keep a picture. */
+function forgetOldThumbnails(store: SettingsStore): void {
+  thumbnails()
+    .keepOnly(store.get().recent.map((entry) => entry.path))
+    .catch(() => {
+      // Old pictures stay on disk until the list changes again.
+    })
 }
 
 /** Keeps the menu, the path registry and the start screen in step with the recent list. */
@@ -506,6 +583,12 @@ function settings(): Promise<SettingsStore> {
     home: app.getPath('home'),
   })
   return settingsStore
+}
+
+let thumbnailStore: ThumbnailStore | null = null
+function thumbnails(): ThumbnailStore {
+  thumbnailStore ??= createThumbnailStore(join(app.getPath('userData'), 'thumbnails'))
+  return thumbnailStore
 }
 
 void app.whenReady().then(() => {

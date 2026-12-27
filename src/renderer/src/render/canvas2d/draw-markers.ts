@@ -1,10 +1,8 @@
 // Change labels, add tabs and mid-measure tempo notches (UI_SPEC §6.4), drawn in
 // note-area coordinates after the grid and before the notes, so notes cross them.
-import { DOT_ADVANCE, DOT_PATH, GLYPH_ADVANCE, GLYPH_PATHS } from '../glyphs'
 import {
   labelRect,
   lineDirection,
-  markerLine,
   notchRect,
   planMarkers,
   tabOutline,
@@ -14,70 +12,27 @@ import {
 } from '../markers'
 import type { DrawContext, FrameInput } from '../renderer'
 import { FONT_FAMILY, TYPE_SCALE } from '../tokens'
-import { visibleTickRange, type Rect } from '../transform'
+import { tickLine, visibleTickRange, type Rect } from '../transform'
+import { drawParts, partsWidth } from './text-parts'
 
 const TAB_ALPHA = 0.45
 const NOTCH_WIDTH = 2
 /** Room left in the line on each side of a label. */
 const GAP_PAD = 6
-/** Glyph paths sit in a 24-unit box; a note head reaches down to about y 21. */
 const GLYPH_SCALE = 0.62
-const GLYPH_BASELINE = 21
 /** From the box's middle down to the text baseline, for 11px Manrope. */
 const BASELINE_DROP = 4
 
 const LABEL_FONT = `500 ${String(TYPE_SCALE.label)}px ${FONT_FAMILY}`
 
-const paths = new Map<string, Path2D>()
-const pathFor = (d: string): Path2D => {
-  let path = paths.get(d)
-  if (!path) {
-    path = new Path2D(d)
-    paths.set(d, path)
-  }
-  return path
-}
-
-const partWidth = (ctx: DrawContext, part: LabelPart): number => {
-  if ('text' in part) return ctx.measureText(part.text).width
-  if ('glyph' in part) return GLYPH_ADVANCE[part.glyph] * GLYPH_SCALE
-  const dot = part.noteValue.dotted ? DOT_ADVANCE : 0
-  return (GLYPH_ADVANCE[part.noteValue.glyph] + dot) * GLYPH_SCALE
-}
-
 export const labelWidth = (ctx: DrawContext, parts: readonly LabelPart[]): number => {
   ctx.font = LABEL_FONT
-  return parts.reduce((sum, p) => sum + partWidth(ctx, p), 0)
+  return partsWidth(ctx, parts, GLYPH_SCALE)
 }
 
 /** The label's drawn box, so hit-testing matches what's on screen. */
 export const labelBox = (ctx: DrawContext, frame: FrameInput, label: MarkerLabel): Rect =>
   labelRect(frame.view, label.tick, labelWidth(ctx, label.parts))
-
-const fillGlyph = (ctx: DrawContext, d: string, x: number, baseline: number): void => {
-  ctx.save()
-  ctx.translate(x, baseline - GLYPH_BASELINE * GLYPH_SCALE)
-  ctx.scale(GLYPH_SCALE, GLYPH_SCALE)
-  ctx.fill(pathFor(d))
-  ctx.restore()
-}
-
-const drawLabelText = (ctx: DrawContext, box: Rect, parts: readonly LabelPart[]): void => {
-  const baseline = box.y + box.height / 2 + BASELINE_DROP
-  let x = box.x
-  for (const part of parts) {
-    if ('text' in part) {
-      ctx.fillText(part.text, x, baseline)
-    } else if ('glyph' in part) {
-      fillGlyph(ctx, GLYPH_PATHS[part.glyph], x, baseline)
-    } else {
-      const { glyph, dotted } = part.noteValue
-      fillGlyph(ctx, GLYPH_PATHS[glyph], x, baseline)
-      if (dotted) fillGlyph(ctx, DOT_PATH, x + GLYPH_ADVANCE[glyph] * GLYPH_SCALE, baseline)
-    }
-    x += partWidth(ctx, part)
-  }
-}
 
 /** Keeps a 1px line on a pixel center and inside the area, like the grid's lines. */
 const crisp = (c: number, extent: number): number =>
@@ -86,7 +41,7 @@ const crisp = (c: number, extent: number): number =>
 const drawLabeledLine = (ctx: DrawContext, frame: FrameInput, box: Rect, tick: number): void => {
   const { width, height } = frame.view.viewport
   // Downbeat lines run along one screen axis; `s` is the distance along it.
-  const line = markerLine(frame.view, tick)
+  const line = tickLine(frame.view, tick)
   const horizontal = lineDirection(line).y === 0
   const across = horizontal ? crisp(line.from.y, height) : crisp(line.from.x, width)
   const at = (s: number) => (horizontal ? { x: s, y: across } : { x: across, y: s })
@@ -123,7 +78,7 @@ export const drawMarkers = (
     ctx.strokeStyle = colors['grid.downbeatChanged']
     drawLabeledLine(ctx, frame, box, label.tick)
     ctx.fillStyle = colors['label.change']
-    drawLabelText(ctx, box, label.parts)
+    drawParts(ctx, label.parts, box.x, box.y + box.height / 2 + BASELINE_DROP, GLYPH_SCALE)
   }
 
   ctx.strokeStyle = colors['label.change']

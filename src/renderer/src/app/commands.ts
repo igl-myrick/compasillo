@@ -3,7 +3,7 @@
 import type { MenuState } from '@shared/ipc'
 import { COMMAND_IDS, type CommandId } from '@shared/shortcuts'
 
-export type CommandContext = { hasArrangement: boolean; dialogOpen: boolean }
+export type CommandContext = { hasArrangement: boolean; dialogOpen: boolean; showcase: boolean }
 
 /** What a key press hands to its command; menus and buttons pass nothing. */
 export type CommandPayload = { key?: string }

@@ -72,7 +72,10 @@ const withoutTempName = (e: unknown, temp: string, target: string): unknown => {
  * full, no permission) leaves the old file as it was. The rename makes a new file, so
  * what writing in place would respect is handled here: links, permissions, read-only.
  */
-export const writeFileAtomic = async (path: string, text: string): Promise<void> => {
+export const writeFileAtomic = async (
+  path: string,
+  content: string | Uint8Array,
+): Promise<void> => {
   const existing = await existingFile(path)
   if (existing) await access(existing.target, constants.W_OK)
   const target = existing?.target ?? path
@@ -82,7 +85,7 @@ export const writeFileAtomic = async (path: string, text: string): Promise<void>
     try {
       // The mode given to open is narrowed by the umask; this one isn't.
       if (existing) await ifSupported(file.chmod(existing.mode))
-      await file.writeFile(text, 'utf8')
+      await file.writeFile(content, 'utf8')
       // On disk before the rename, so a power cut can't leave an empty file in its place.
       await ifSupported(file.sync())
     } finally {

@@ -23,6 +23,8 @@ export type EditorOverlay = {
   split: { pitch: number } | null
   /** The measure whose add tab is hovered or has its popup open. */
   hoverTab: number | null
+  /** The playhead's cap shows only with the pointer near it or dragging it. */
+  playhead: 'idle' | 'near' | 'dragging'
 }
 
 export const EMPTY_OVERLAY: EditorOverlay = {
@@ -34,4 +36,5 @@ export const EMPTY_OVERLAY: EditorOverlay = {
   flash: null,
   split: null,
   hoverTab: null,
+  playhead: 'idle',
 }

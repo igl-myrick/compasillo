@@ -3,6 +3,8 @@ import { keyboardPitchAxis, uniformPitchAxis } from './pitch-axis'
 import {
   musicAt,
   noteRect,
+  tickLine,
+  timeDirection,
   visiblePitchRange,
   visibleTickRange,
   type Orientation,
@@ -94,5 +96,30 @@ describe('visible ranges', () => {
       high: 63,
     })
     expect(visiblePitchRange(view('roll'))).toEqual({ low: 60, high: 71 })
+  })
+})
+
+describe('timeDirection', () => {
+  it('points up in falling and right in the roll', () => {
+    expect(timeDirection(view('falling'))).toEqual({ x: 0, y: -1 })
+    expect(timeDirection(view('roll'))).toEqual({ x: 1, y: 0 })
+  })
+})
+
+describe('tickLine', () => {
+  const viewport = { width: 800, height: 600 }
+  it('crosses the whole note area at the tick, from its top-left end', () => {
+    expect(tickLine(view('falling', { viewport }), 480)).toEqual({
+      from: { x: 0, y: 552 },
+      to: { x: 800, y: 552 },
+    })
+    expect(tickLine(view('roll', { viewport }), 480)).toEqual({
+      from: { x: 48, y: 0 },
+      to: { x: 48, y: 600 },
+    })
+  })
+  it('follows the scroll', () => {
+    const line = tickLine(view('roll', { viewport, scrollTick: 240 }), 480)
+    expect(line.from.x).toBeCloseTo(24)
   })
 })

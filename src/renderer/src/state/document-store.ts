@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import type { History, HistoryEntry } from '../model/history'
 import type { Project } from '../model/types'
+import { playback } from './playback'
 import { useProjectStore } from './project-store'
 import { useUiStore } from './ui-store'
 import { useViewStore } from './view-store'
@@ -90,6 +91,7 @@ export const startArrangement = (
   // Main hears about every step, and remembers path and title together: drop the old
   // path first, so it is never paired with the new title.
   useDocumentStore.getState().reset()
+  playback.reset()
   useProjectStore.getState().openProject(project)
   if (opened) useDocumentStore.getState().markOpened(opened.path, opened.needsSave)
   else useDocumentStore.getState().markNew()

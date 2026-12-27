@@ -1,6 +1,7 @@
 // Canvas layout, zoom and scroll. This module and the transform are the only places
 // that know which screen axis is time; everything else works in (tick, pitch).
 import { MAX_TICK } from '@shared/constants'
+import { lastNoteEnd } from '../model/last-note-end'
 import { inForce } from '../model/time/changes'
 import { measureLengthTicks, nextMeasureStartAtOrAfter } from '../model/time/meter'
 import type { MeterChange, Project } from '../model/types'
@@ -79,14 +80,6 @@ const meterAt = (meters: readonly MeterChange[], tick: number): MeterChange => {
   return current
 }
 
-const lastNoteEnd = (project: Project): number => {
-  let end = 0
-  for (const track of project.tracks) {
-    for (const n of track.notes) end = Math.max(end, n.startTick + n.durationTicks)
-  }
-  return end
-}
-
 export const contentEndTick = (project: Project): number => {
   const meters = project.meterChanges
   const end = lastNoteEnd(project)
@@ -121,6 +114,19 @@ export const zoomAt = (
     pxPerTick,
     scrollTick: clampScroll(tickAtAnchor - anchor / pxPerTick, project),
   }
+}
+
+/** While following, the roll turns the page here, and puts the playhead there. */
+const PAGE_AT = 0.9
+const PAGE_TO = 0.1
+
+/** The scroll that keeps the playhead in view: on the keyboard's edge, or paging in the roll. */
+export const followScroll = (state: ViewState, layout: CanvasLayout, tick: number): number => {
+  if (state.orientation === 'falling') return Math.max(0, tick)
+  const width = timeExtentPx('roll', layout)
+  const at = (tick - state.scrollTick) * state.pxPerTick
+  if (at >= 0 && at <= PAGE_AT * width) return state.scrollTick
+  return Math.max(0, tick - (PAGE_TO * width) / state.pxPerTick)
 }
 
 export const scrollTimeBy = (state: ViewState, px: number, project: Project): ViewState => ({

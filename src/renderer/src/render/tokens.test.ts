@@ -64,6 +64,7 @@ describe('COLOR_TOKENS', () => {
       'note.hover': 'rgba(255,255,255,.14)',
       scrim: 'rgba(5,8,18,.7)',
       playhead: '#ffffff',
+      'playhead.quiet': 'rgba(255,255,255,.32)',
       insertion: '#dfe5ff',
       'key.white': '#e8ebf3',
       'key.black': '#0f1426',

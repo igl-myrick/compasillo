@@ -5,14 +5,15 @@ import { useProjectStore } from '../../state/project-store'
 import { GridSelector } from './GridSelector'
 import { HandControl } from './HandControl'
 import { NewNoteLength } from './NewNoteLength'
+import { Transport } from './Transport'
 import styles from './BottomBar.module.css'
 
-// Transport, position and tempo join this bar in later slices.
 export function BottomBar(): React.JSX.Element {
   const undoable = useProjectStore((s) => canUndo(s.history))
   const redoable = useProjectStore((s) => canRedo(s.history))
   return (
     <footer className={styles.bar}>
+      <Transport />
       <GridSelector />
       <NewNoteLength />
       <HandControl />

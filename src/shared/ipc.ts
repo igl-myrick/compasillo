@@ -60,6 +60,8 @@ export interface IpcChannels {
   'settings:remove-recent': { request: { path: string }; response: SettingsView }
   /** Files passed at launch or while no page was ready; returned once, then cleared. */
   'file:take-launch-paths': { request: undefined; response: string[] }
+  /** A recent file's picture (PNG); null when there is none. */
+  'thumbnail:read': { request: { path: string }; response: Uint8Array | null }
 }
 
 /**
@@ -85,6 +87,14 @@ export interface IpcEvents {
   'file:open-path': string
   /** main → renderer: main changed the settings itself (the recent list after a save or an open) */
   'settings:changed': SettingsView
+  /** renderer → main */
+  'window:set-full-screen': boolean
+  /** renderer → main: whether Showcase is open and playing, for the menu bar and display sleep */
+  'window:set-showcase': { active: boolean; playing: boolean }
+  /** main → renderer: by the button, the menu, a shortcut or the system */
+  'window:full-screen-changed': boolean
+  /** renderer → main: a picture (PNG) of the file just saved or opened */
+  'thumbnail:save': { path: string; png: Uint8Array }
 }
 
 export const IPC_CHANNELS = {
@@ -108,6 +118,11 @@ export const IPC_CHANNELS = {
   fileTakeLaunchPaths: 'file:take-launch-paths',
   fileOpenPath: 'file:open-path',
   settingsChanged: 'settings:changed',
+  windowSetFullScreen: 'window:set-full-screen',
+  windowSetShowcase: 'window:set-showcase',
+  windowFullScreenChanged: 'window:full-screen-changed',
+  thumbnailSave: 'thumbnail:save',
+  thumbnailRead: 'thumbnail:read',
 } as const satisfies Record<string, keyof IpcChannels | keyof IpcEvents>
 
 /** The API the preload script exposes to the renderer as `window.api`. */
@@ -136,4 +151,10 @@ export interface PreloadApi {
   onOpenPath(cb: (path: string) => void): () => void
   /** Returns a function that stops listening. */
   onSettingsChanged(cb: (view: SettingsView) => void): () => void
+  setFullScreen(on: boolean): void
+  setShowcase(state: IpcEvents['window:set-showcase']): void
+  /** Returns a function that stops listening. */
+  onFullScreenChanged(cb: (on: boolean) => void): () => void
+  saveThumbnail(path: string, png: Uint8Array): void
+  readThumbnail(path: string): Promise<IpcChannels['thumbnail:read']['response']>
 }

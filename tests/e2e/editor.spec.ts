@@ -88,7 +88,7 @@ test('slice smoke: create an arrangement, zoom, scroll and switch views', async 
     await expect.poll(() => menuItem(app, 'file.close')).toMatchObject({ enabled: true })
     // The arrangement was never saved, so leaving asks first.
     await answerMessageBoxes(app, 1)
-    await page.getByRole('button', { name: 'Start' }).click()
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(page.getByRole('button', { name: 'New arrangement' })).toBeVisible()
     await expect.poll(() => menuItem(app, 'file.close')).toMatchObject({ enabled: false })
   } finally {

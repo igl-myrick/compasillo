@@ -17,6 +17,8 @@ export type Settings = {
   snap: boolean
   auditionNotes: boolean
   handSideBars: boolean
+  /** Showcase starts playing as soon as it opens. */
+  showcaseAutoplay: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   snap: true,
   auditionNotes: true,
   handSideBars: false,
+  showcaseAutoplay: false,
 }
 
 /** Recent titles are only shown in the list; a longer one is shortened when added. */
@@ -65,6 +68,7 @@ const settingsSchema = z.object({
   snap: z.boolean().catch(DEFAULT_SETTINGS.snap),
   auditionNotes: z.boolean().catch(DEFAULT_SETTINGS.auditionNotes),
   handSideBars: z.boolean().catch(DEFAULT_SETTINGS.handSideBars),
+  showcaseAutoplay: z.boolean().catch(DEFAULT_SETTINGS.showcaseAutoplay),
 })
 
 /** Never throws. */
@@ -74,7 +78,7 @@ export const parseSettings = (raw: unknown): Settings => {
 }
 
 export type SettingsPatch = Partial<
-  Pick<Settings, 'grid' | 'snap' | 'auditionNotes' | 'handSideBars'>
+  Pick<Settings, 'grid' | 'snap' | 'auditionNotes' | 'handSideBars' | 'showcaseAutoplay'>
 >
 
 /**
@@ -87,6 +91,7 @@ export const settingsPatchSchema = z
     snap: z.boolean().optional(),
     auditionNotes: z.boolean().optional(),
     handSideBars: z.boolean().optional(),
+    showcaseAutoplay: z.boolean().optional(),
   })
   .transform(
     (patch): SettingsPatch =>

@@ -122,3 +122,53 @@ On macOS and Linux:
 - [ ] View → Full Screen (Ctrl+Cmd+F on macOS, F11 on Linux) enters and leaves full screen, on the start screen and in the Editor.
 - [ ] After clicking Falling, Roll, L or R with the mouse, the arrow keys move the selected notes.
 - [ ] With notes selected and Split… or the color picker open, Cmd+arrow (Ctrl+arrow on Linux) leaves the notes where they are.
+
+## Slice 6: Playback in the Editor (branch `slice-6/showcase`)
+
+On macOS and Linux:
+
+- [ ] Space plays and pauses, Home goes back to the start (Fn+Left on a Mac laptop), and Cmd+G (Ctrl+G on Linux) opens Go to Measure.
+- [ ] The playhead meets each note as it sounds, also with Bluetooth headphones.
+- [ ] Pausing in a busy passage stops the notes cleanly: no extra notes and no click. The same goes for pausing right after the window comes back from being minimized.
+- [ ] Playback carries on evenly while the window is minimized or covered, and after it comes back.
+- [ ] Unplugging or switching the audio device while playing doesn't stop the playhead, and sound comes back in step with it.
+
+## Slice 6: Showcase (branch `slice-6/showcase`)
+
+On macOS and Linux:
+
+- [ ] In Showcase, the Full screen button and Ctrl+Cmd+F (F11 on Linux) enter and leave full screen. Esc leaves full screen first, then Showcase.
+- [ ] macOS: clicking Full screen and then ‹ Editor straight away ends in the Editor, not in full screen.
+- [ ] Linux: the menu bar is hidden in full screen, its shortcuts still work there (Ctrl+S, F11), and it's back after leaving full screen.
+- [ ] The display stays awake while Showcase plays, and can sleep again once it's paused.
+- [ ] The controls and the mouse cursor hide while playing, and moving the mouse brings them back for about 2 seconds.
+- [ ] After clicking a button, switching to another app and back, Space still plays and pauses.
+- [ ] Note names (Look drawer, in a key with flats and one with sharps) are sharp and readable, with ♯ and ♭ as clear music symbols, also on a Retina or scaled display. Guide lines are thin and even.
+- [ ] The title card and note names are in the app's own font from the first frame, right after starting the app.
+- [ ] Key glow and the background gradients look smooth, without visible bands or boxes.
+- [ ] In the Look drawer, dragging Fall speed with the mouse or trackpad updates the text under it, and one Undo takes the whole drag back. With the slider focused, the arrow keys move it and not the selected notes.
+- [ ] On the start screen, each recent file shows a small picture of its opening, sharp on a Retina or scaled display. It changes after the file's opening notes, hand colors or background are changed and saved.
+- [ ] Showcase ▶ on a recent file opens it straight in Showcase. ‹ Start and Esc go back to the start screen without asking to save.
+- [ ] A real piece, screen-recorded from the title card to the end, is a clean video: no controls, no mouse cursor, nothing skipped, and sound in step with the picture.
+
+## Showcase frame rate
+
+Run by hand, since CI machines have no real GPU. It plays a dense piece (40 notes a second) full screen for 20 seconds at the display's own size, then at 4K-equivalent, and fails if more than 1% of the frames at the display's own size take over 20 ms:
+
+```sh
+pnpm build
+pnpm exec playwright test -c playwright.perf.config.ts
+```
+
+| Date | Machine | Canvas | Median | 95% | 99% | Over 20 ms |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | Windows 11 laptop, Ryzen 7 7730U | 1920×1080 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
+| 2026-12-24 | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
+| 2026-12-26 | Windows 11 laptop, Ryzen 7 7730U | 1920×1080 | 16.7 ms | 16.8 ms | 16.8 ms | 0% |
+| 2026-12-26 | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.8 ms | 0% |
+| 2026-12-26, slice finished | Windows 11 laptop, Ryzen 7 7730U | 1920×1080 | 16.7 ms | 16.8 ms | 16.8 ms | 0% |
+| 2026-12-26, slice finished | Windows 11 laptop, Ryzen 7 7730U | 3840×2160 | 16.7 ms | 16.8 ms | 16.9 ms | 0% |
+
+The 2026-12-24 runs are from before the Showcase looks were drawn. Since 2026-12-26 the piece is drawn with all of them: a gradient background, guide lines, note names, hand side bars and key glow. The title card is on too, but it's over before the measuring starts.
+
+- [ ] Run it on a Linux desktop with a dedicated GPU.

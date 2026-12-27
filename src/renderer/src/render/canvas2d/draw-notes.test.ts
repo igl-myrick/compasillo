@@ -36,6 +36,7 @@ const frameFor = (
     grid: 'eighth',
     newNoteTicks: 240,
     handBars: false,
+    playheadTick: null,
     theme: buildTheme(),
     overlay: { ...EMPTY_OVERLAY, ...overlay },
     view: viewParams({ orientation, pxPerTick: 0.1, scrollTick: 0, pitchScrollPx: 0 }, layout),
@@ -44,7 +45,7 @@ const frameFor = (
 
 type NoteFill = { color: unknown; rect: unknown[] }
 
-/** Each fill() with the style and the roundRect in effect when it ran. */
+/** Each fill() in a plain color, with the roundRect in effect when it ran; the sheen is left out. */
 const fills = (calls: RecordedCall[]): NoteFill[] => {
   const out: NoteFill[] = []
   let color: unknown
@@ -52,9 +53,20 @@ const fills = (calls: RecordedCall[]): NoteFill[] => {
   for (const c of calls) {
     if (c.op === 'set:fillStyle') color = c.args[0]
     else if (c.op === 'roundRect') rect = c.args
-    else if (c.op === 'fill') out.push({ color, rect })
+    else if (c.op === 'fill' && typeof color === 'string') out.push({ color, rect })
   }
   return out
+}
+
+/** How many notes got the sheen: a fill in a gradient. */
+const sheens = (calls: RecordedCall[]): number => {
+  let style: unknown
+  let count = 0
+  for (const c of calls) {
+    if (c.op === 'set:fillStyle') style = c.args[0]
+    else if (c.op === 'fill' && typeof style === 'object') count++
+  }
+  return count
 }
 
 const draw = (frame: FrameInput): RecordedCall[] => {
@@ -474,5 +486,32 @@ describe('hand side bars and hover', () => {
     const r = noteRect(frame.view, a)
     const hover = fills(draw(frame)).find((f) => f.color === buildTheme().colors['note.hover'])
     expect(hover?.rect.slice(0, 4)).toEqual([r.x, r.y, r.width, r.height])
+  })
+})
+
+describe('the sheen', () => {
+  const project = withNotes([
+    note({ id: 'a', pitch: 60 }),
+    note({ id: 'b', pitch: 64, durationTicks: 960 }),
+  ])
+
+  it.each(['falling', 'roll'] as const)('is on every note in %s, from one gradient', (view) => {
+    const calls = draw(frameFor(view, project))
+    expect(sheens(calls)).toBe(2)
+    expect(calls.filter((c) => c.op === 'createLinearGradient')).toHaveLength(1)
+    expect(calls.filter((c) => c.op === 'addColorStop').map((c) => c.args)).toEqual([
+      [0, 'rgba(255,255,255,.18)'],
+      [0.5, 'rgba(255,255,255,0)'],
+    ])
+  })
+
+  it('isn’t on a refused preview', () => {
+    const preview = {
+      notes: [note({ id: 'a', pitch: 62 })],
+      refused: true,
+      hitIds: new Set<string>(),
+    }
+    // Only the other note's.
+    expect(sheens(draw(frameFor('falling', project, { preview })))).toBe(1)
   })
 })

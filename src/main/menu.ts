@@ -244,7 +244,13 @@ export const buildMenuTemplate = (input: MenuInput): Item[] => {
       item('view.project', 'Project…'),
       item('view.look', 'Look…'),
       SEPARATOR,
-      item('view.showcase', 'Showcase'),
+      {
+        label: 'Showcase',
+        submenu: [
+          item('view.showcase', 'Start from Beginning'),
+          item('view.showcaseFromPlayhead', 'Start from Current Location'),
+        ],
+      },
       item('view.fullScreen', 'Full Screen', { role: 'togglefullscreen' }),
     ],
   }

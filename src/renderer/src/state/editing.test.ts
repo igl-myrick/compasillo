@@ -16,6 +16,7 @@ import {
   tryEdit,
   undoEdit,
 } from './editing'
+import { playback } from './playback'
 import { useProjectStore } from './project-store'
 import { useSelectionStore } from './selection-store'
 import { useViewStore } from './view-store'
@@ -214,7 +215,7 @@ describe('clipboard', () => {
   })
 
   it('refuses a paste onto the originals and changes nothing', () => {
-    useSelectionStore.getState().setSelection(addTwo())
+    useSelectionStore.getState().pickNotes(addTwo())
     copySelection()
     const before = useProjectStore.getState()
     const r = pasteClipboard()
@@ -273,5 +274,58 @@ describe('a velocity nudge at the limit', () => {
     const after = useProjectStore.getState()
     expect(after.history.past).toHaveLength(before.history.past.length)
     expect(after.project).toBe(before.project)
+  })
+})
+
+describe('pasting at the playhead (D23)', () => {
+  const pastedAt = (): number | undefined => {
+    const [id] = selection()
+    return useProjectStore.getState().project?.tracks[0]?.notes.find((n) => n.id === id)?.startTick
+  }
+  const pick = (id: string): void => {
+    useSelectionStore.getState().pickNotes([id])
+  }
+
+  beforeEach(() => {
+    playback.reset()
+    useViewStore.setState({ snap: true })
+    useViewStore.getState().setGrid('eighth')
+    pick(addOne())
+    copySelection()
+  })
+
+  it('goes to the playhead after a seek, although notes are selected', () => {
+    playback.seek(1920)
+    pasteClipboard()
+    expect(pastedAt()).toBe(1920)
+    undoEdit()
+    pasteClipboard()
+    expect(pastedAt()).toBe(1920)
+  })
+
+  it('stays there when the selected notes are copied after the seek', () => {
+    playback.seek(1920)
+    copySelection()
+    pasteClipboard()
+    expect(pastedAt()).toBe(1920)
+  })
+
+  it('goes to a note clicked after that', () => {
+    const other = addOne(72, 960)
+    playback.seek(1920)
+    pick(other)
+    pasteClipboard()
+    expect(pastedAt()).toBe(960)
+  })
+
+  it('snaps to the nearest grid line only while snap is on', () => {
+    playback.seek(1000)
+    pasteClipboard()
+    expect(pastedAt()).toBe(960)
+    undoEdit()
+    useViewStore.getState().toggleSnap()
+    pasteClipboard()
+    expect(pastedAt()).toBe(1000)
+    useViewStore.getState().toggleSnap()
   })
 })

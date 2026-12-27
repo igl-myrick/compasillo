@@ -5,11 +5,13 @@ import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import { setMetadata } from '../../model/commands/project'
 import { loadProject } from '../../model/persistence'
+import type { Project } from '../../model/types'
 import { isDirty, startArrangement, useDocumentStore } from '../../state/document-store'
 import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
+import { useThumbnailStore } from '../../state/thumbnail-store'
 import { useUiStore } from '../../state/ui-store'
-import { createFileActions, type FileApi } from './file-actions'
+import { createFileActions, REPAIR_BANNER, type FileApi } from './file-actions'
 
 // Read as text by Vite, so the test needs no Node APIs in the renderer's type project.
 import basicV1 from '../../../../../tests/fixtures/projects/basic-v1.cmps?raw'
@@ -35,6 +37,7 @@ type Calls = {
   readFile: string[]
   confirmUnsaved: string[]
   showError: { message: string; detail: string | undefined }[]
+  saveThumbnail: { path: string; png: Uint8Array }[]
 }
 
 /** A fake preload API: records every call and answers from a script. */
@@ -43,7 +46,13 @@ const fakeApi = (script: {
   choice?: UnsavedChoice
   open?: OpenResult
 }): { api: FileApi; calls: Calls } => {
-  const calls: Calls = { saveFile: [], readFile: [], confirmUnsaved: [], showError: [] }
+  const calls: Calls = {
+    saveFile: [],
+    readFile: [],
+    confirmUnsaved: [],
+    showError: [],
+    saveThumbnail: [],
+  }
   const api: FileApi = {
     openFileDialog: () => Promise.resolve(script.open ?? { ok: false, reason: 'canceled' }),
     readFile: (path) => {
@@ -63,6 +72,10 @@ const fakeApi = (script: {
       return Promise.resolve()
     },
     setDocumentState: () => undefined,
+    saveThumbnail: (path, png) => {
+      calls.saveThumbnail.push({ path, png })
+    },
+    readThumbnail: () => Promise.resolve(null),
   }
   return { api, calls }
 }
@@ -235,6 +248,133 @@ describe('openPath and close', () => {
     const { api } = fakeApi({ choice: 'cancel' })
     await createFileActions(api).close()
     expect(useUiStore.getState().screen).toBe('editor')
+  })
+})
+
+describe('openInShowcase', () => {
+  const opened = (name: string): OpenResult => ({
+    ok: true,
+    file: { path: '/b.cmps', text: fixture(name) },
+  })
+  const openInShowcase = async (open: OpenResult) => {
+    const { api, calls } = fakeApi({ open })
+    const showcase = () => {
+      useUiStore.getState().openShowcase('start')
+    }
+    await createFileActions(api, undefined, undefined, showcase).openInShowcase('/b.cmps')
+    return calls
+  }
+
+  it('opens the file in Showcase, to go back to the start screen from', async () => {
+    const calls = await openInShowcase(opened('basic-v1.cmps'))
+    expect(calls.readFile).toEqual(['/b.cmps'])
+    expect(useProjectStore.getState().project?.title).toBe('Fixture')
+    expect(useUiStore.getState().screen).toBe('showcase')
+    expect(useUiStore.getState().showcaseFrom).toBe('start')
+    expect(isDirty()).toBe(false)
+  })
+
+  it('a repaired file opens in the Editor, where its notice is seen', async () => {
+    await openInShowcase(opened('overlapping-v1.cmps'))
+    expect(useUiStore.getState().screen).toBe('editor')
+    expect(useUiStore.getState().banner).toBe(REPAIR_BANNER)
+  })
+
+  it.each([
+    ['isn’t a project', opened('wrong-format.json')],
+    ['can’t be read', { ok: false, reason: 'io', message: 'ENOENT' }],
+  ] satisfies [string, OpenResult][])(
+    'a file that %s shows the message and stays on the start screen',
+    async (_name, open) => {
+      const calls = await openInShowcase(open)
+      expect(calls.showError).toHaveLength(1)
+      expect(useUiStore.getState().screen).toBe('start')
+      expect(useProjectStore.getState().project).toBeNull()
+    },
+  )
+})
+
+describe('thumbnails', () => {
+  const png = new Uint8Array([1])
+  const settled = () => new Promise((r) => setTimeout(r, 0))
+  const version = () => useThumbnailStore.getState().version
+
+  it('a save sends one, of what was saved', async () => {
+    newArrangement('Saved')
+    const { api, calls } = fakeApi({ save: { ok: true, path: '/s.cmps' } })
+    const drawn: string[] = []
+    const render = (project: Project) => {
+      drawn.push(project.title)
+      return Promise.resolve(png)
+    }
+    const before = version()
+    await createFileActions(api, undefined, render).save(false)
+    await settled()
+    expect(calls.saveThumbnail).toEqual([{ path: '/s.cmps', png }])
+    expect(drawn).toEqual(['Saved'])
+    expect(version()).toBe(before + 1)
+  })
+
+  it('an open sends one', async () => {
+    const { api, calls } = fakeApi({
+      open: { ok: true, file: { path: '/b.cmps', text: fixture('basic-v1.cmps') } },
+    })
+    await createFileActions(api, undefined, () => Promise.resolve(png)).openPath('/b.cmps')
+    await settled()
+    expect(calls.saveThumbnail).toEqual([{ path: '/b.cmps', png }])
+  })
+
+  it.each([
+    ['fails', () => Promise.reject(new Error('no canvas'))],
+    ['gives nothing', () => Promise.resolve(null)],
+  ])('a save still succeeds, quietly, when drawing %s', async (_name, render) => {
+    newArrangement()
+    const { api, calls } = fakeApi({ save: { ok: true, path: '/s.cmps' } })
+    expect(await createFileActions(api, undefined, render).save(false)).toBe(true)
+    await settled()
+    expect(calls.saveThumbnail).toEqual([])
+    expect(calls.showError).toEqual([])
+    expect(isDirty()).toBe(false)
+  })
+
+  it('a canceled save sends none', async () => {
+    newArrangement()
+    const { api, calls } = fakeApi({ save: { ok: false, reason: 'canceled' } })
+    await createFileActions(api, undefined, () => Promise.resolve(png)).save(false)
+    await settled()
+    expect(calls.saveThumbnail).toEqual([])
+  })
+
+  it('closing the app can wait until the picture is stored', async () => {
+    newArrangement()
+    const { api, calls } = fakeApi({ save: { ok: true, path: '/s.cmps' } })
+    const drawing = deferred<Uint8Array | null>()
+    const written = deferred<null>()
+    const actions = createFileActions(
+      { ...api, readThumbnail: () => written.promise },
+      undefined,
+      () => drawing.promise,
+    )
+    await actions.thumbnailStored()
+    await actions.save(false)
+    let stored = false
+    void actions.thumbnailStored().then(() => {
+      stored = true
+    })
+    drawing.resolve(png)
+    await settled()
+    expect(calls.saveThumbnail).toHaveLength(1)
+    expect(stored).toBe(false)
+    written.resolve(null)
+    await settled()
+    expect(stored).toBe(true)
+  })
+
+  it('saving doesn’t wait for the drawing', async () => {
+    newArrangement()
+    const { api } = fakeApi({ save: { ok: true, path: '/s.cmps' } })
+    const never = () => new Promise<null>(() => undefined)
+    expect(await createFileActions(api, undefined, never).save(false)).toBe(true)
   })
 })
 

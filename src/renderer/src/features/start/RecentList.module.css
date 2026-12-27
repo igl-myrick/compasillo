@@ -69,8 +69,8 @@
 
 .thumb {
   flex: none;
-  width: 44px;
-  height: 30px;
+  width: 72px;
+  height: 48px;
   border: 1px solid var(--border-2);
   border-radius: var(--radius-chip);
   background: var(--surface-inset);

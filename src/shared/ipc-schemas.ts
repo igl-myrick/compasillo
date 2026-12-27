@@ -13,6 +13,10 @@ export const menuStateSchema = z.strictObject({
 
 export const textFocusSchema = z.boolean()
 
+export const fullScreenSchema = z.boolean()
+
+export const showcaseStateSchema = z.strictObject({ active: z.boolean(), playing: z.boolean() })
+
 /** Only codes used by position bindings are kept; each label is one short character. */
 export const keyLabelsSchema = z
   .record(z.string(), z.string().max(4))
@@ -57,6 +61,21 @@ export const confirmUnsavedSchema = z.strictObject({ title: displayTitle })
 export const showErrorSchema = z.strictObject({
   message: z.string().max(MAX_MESSAGE),
   detail: z.string().max(MAX_MESSAGE).optional(),
+})
+
+export const readThumbnailSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH_LENGTH) })
+
+const MAX_THUMBNAIL_BYTES = 256 * 1024
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+
+export const thumbnailSaveSchema = z.strictObject({
+  path: z.string().min(1).max(MAX_PATH_LENGTH),
+  png: z
+    .instanceof(Uint8Array)
+    .refine(
+      (bytes) =>
+        bytes.length <= MAX_THUMBNAIL_BYTES && PNG_SIGNATURE.every((b, i) => bytes[i] === b),
+    ),
 })
 
 export { settingsPatchSchema } from './settings-schema'

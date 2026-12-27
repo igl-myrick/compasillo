@@ -41,6 +41,14 @@ describe('parseSettings', () => {
     expect(RECENT_LIMIT).toBe(10)
   })
 
+  it('auto-play in Showcase is off unless it is really on', () => {
+    expect(parseSettings({ snap: false }).showcaseAutoplay).toBe(false)
+    const parsed = parseSettings({ snap: false, showcaseAutoplay: 'yes' })
+    expect(parsed.showcaseAutoplay).toBe(false)
+    expect(parsed.snap).toBe(false)
+    expect(parseSettings({ showcaseAutoplay: true }).showcaseAutoplay).toBe(true)
+  })
+
   it('keeps a valid soundfont path and unknown fields are ignored', () => {
     const parsed = parseSettings({ soundfontPath: '/sf/piano.sf2', extra: 1 })
     expect(parsed.soundfontPath).toBe('/sf/piano.sf2')

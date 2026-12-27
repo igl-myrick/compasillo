@@ -10,6 +10,11 @@ interface SelectionState {
   selection: readonly string[]
   /** The empty spot last clicked. Read it through shownInsertion or editing's targetTick. */
   insertion: InsertionPoint | null
+  /**
+   * The playhead is where the user is working, so paste goes there even with notes
+   * selected (D23): since the last play or seek, or since everything was cleared.
+   */
+  atPlayhead: boolean
   /** The in-app clipboard (D23): session only, not the system clipboard. */
   clipboard: readonly ClipboardNote[]
   /** For the app's own selecting (after an edit, undo): the insertion point is kept. */
@@ -17,6 +22,8 @@ interface SelectionState {
   /** The user selected notes themselves, which forgets the insertion point. */
   pickNotes(ids: readonly string[]): void
   setInsertion(point: InsertionPoint | null): void
+  /** After a play or a seek. The selection stays. */
+  moveToPlayhead(): void
   setClipboard(notes: readonly ClipboardNote[]): void
   clear(): void
 }
@@ -24,21 +31,25 @@ interface SelectionState {
 export const useSelectionStore = create<SelectionState>()((set) => ({
   selection: [],
   insertion: null,
+  atPlayhead: true,
   clipboard: [],
   setSelection: (selection) => {
     set({ selection })
   },
   pickNotes: (selection) => {
-    set({ selection, insertion: null })
+    set({ selection, insertion: null, atPlayhead: false })
   },
   setInsertion: (insertion) => {
-    set({ insertion })
+    set(insertion ? { insertion, atPlayhead: false } : { insertion })
+  },
+  moveToPlayhead: () => {
+    set({ insertion: null, atPlayhead: true })
   },
   setClipboard: (clipboard) => {
     set({ clipboard })
   },
   clear: () => {
-    set({ selection: [], insertion: null })
+    set({ selection: [], insertion: null, atPlayhead: true })
   },
 }))
 

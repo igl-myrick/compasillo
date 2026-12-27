@@ -9,6 +9,7 @@ import { useThemeStore } from '../../state/theme-store'
 import { useUiStore } from '../../state/ui-store'
 import { ColorPicker, PICKER_WIDTH } from './ColorPicker'
 import styles from './LookDrawer.module.css'
+import { ShowcaseSection } from './ShowcaseSection'
 
 const HANDS: ReadonlyArray<{ hand: HandColorKey; label: string }> = [
   { hand: 'left', label: 'Left hand' },
@@ -35,13 +36,14 @@ const besideDrawer = (swatch: HTMLElement): Rect => {
   }
 }
 
-/** UI_SPEC §8.2. Its Showcase section arrives with Showcase, in slice 6. */
+/** UI_SPEC §8.2. */
 export function LookDrawer(): React.JSX.Element | null {
   const track = useProjectStore((s) => s.project?.tracks[0])
+  const showcase = useProjectStore((s) => s.project?.showcase)
   // The theme's colors, so the swatches follow a drag in the picker too.
   const colors = useThemeStore((s) => s.theme.colors)
   const [picker, setPicker] = useState<OpenPicker | null>(null)
-  if (!track) return null
+  if (!track || !showcase) return null
   const trackId = track.id
 
   const commit = (hand: HandColorKey, color: string | null): void => {
@@ -96,6 +98,7 @@ export function LookDrawer(): React.JSX.Element | null {
             </button>
           </div>
         </section>
+        <ShowcaseSection showcase={showcase} />
       </Drawer>
       {picker && (
         <ColorPicker

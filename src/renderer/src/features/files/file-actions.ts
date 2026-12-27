@@ -4,19 +4,29 @@
 import { APP_NAME } from '@shared/constants'
 import type { OpenedFile, OpenResult, PreloadApi } from '@shared/ipc'
 import { loadProject, serializeProject } from '../../model/persistence'
+import type { Project } from '../../model/types'
 import {
   currentEntry,
   isDirty,
   startArrangement,
   useDocumentStore,
 } from '../../state/document-store'
+import { playback } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
+import { useThumbnailStore } from '../../state/thumbnail-store'
 import { useUiStore } from '../../state/ui-store'
 import { IO_OPEN_MESSAGE, SAVE_FAILED_MESSAGE, loadErrorMessage } from './load-messages'
 
 export type FileApi = Pick<
   PreloadApi,
-  'openFileDialog' | 'readFile' | 'saveFile' | 'confirmUnsaved' | 'showError' | 'setDocumentState'
+  | 'openFileDialog'
+  | 'readFile'
+  | 'saveFile'
+  | 'confirmUnsaved'
+  | 'showError'
+  | 'setDocumentState'
+  | 'saveThumbnail'
+  | 'readThumbnail'
 >
 
 export interface FileActions {
@@ -25,9 +35,13 @@ export interface FileActions {
   save(saveAs: boolean): Promise<boolean>
   openFromDialog(): Promise<void>
   openPath(path: string): Promise<void>
+  /** Straight into Showcase, except a repaired file, whose notice is only in the Editor. */
+  openInShowcase(path: string): Promise<void>
   /** Parses and opens; on failure shows the message and changes nothing. */
   openText(file: OpenedFile): Promise<boolean>
   close(): Promise<void>
+  /** Resolves once the newest picture is on disk, or right away if none is on its way. */
+  thumbnailStored(): Promise<void>
 }
 
 export const REPAIR_BANNER =
@@ -35,11 +49,14 @@ export const REPAIR_BANNER =
 
 /**
  * `commitTyping` commits text still being typed in a field, so a save includes it and
- * the unsaved prompt knows about it.
+ * the unsaved prompt knows about it. `renderThumbnail` draws the recent list's picture.
+ * `showShowcase` switches from the arrangement just opened to Showcase.
  */
 export const createFileActions = (
   api: FileApi,
   commitTyping: () => void = () => {},
+  renderThumbnail: (project: Project) => Promise<Uint8Array | null> = () => Promise.resolve(null),
+  showShowcase: () => void = () => {},
 ): FileActions => {
   // One action at a time: a file double-clicked while a Save dialog is up must wait, or
   // the save would finish on the wrong arrangement. The functions named …Now run inside
@@ -51,6 +68,20 @@ export const createFileActions = (
     return run
   }
 
+  let thumbnail: Promise<void> = Promise.resolve()
+  /** Not waited for, and never reported: without a picture the list shows a placeholder. */
+  const updateThumbnail = (project: Project, path: string): void => {
+    const store = async (): Promise<void> => {
+      const png = await renderThumbnail(project)
+      if (!png) return
+      api.saveThumbnail(path, png)
+      useThumbnailStore.getState().saved()
+      // Main answers only after writing it.
+      await api.readThumbnail(path)
+    }
+    thumbnail = store().catch(() => undefined)
+  }
+
   const saveNow = async (saveAs: boolean): Promise<boolean> => {
     commitTyping()
     const { project } = useProjectStore.getState()
@@ -60,6 +91,7 @@ export const createFileActions = (
     const result = await api.saveFile({ text: serializeProject(project), saveAs })
     if (result.ok) {
       useDocumentStore.getState().markSaved(result.path, entry)
+      updateThumbnail(project, result.path)
       return true
     }
     if (result.reason === 'io') await api.showError(SAVE_FAILED_MESSAGE, result.message)
@@ -76,20 +108,22 @@ export const createFileActions = (
     return choice === 'discard'
   }
 
-  const openText = async (file: OpenedFile): Promise<boolean> => {
+  const openText = async (file: OpenedFile, inShowcase = false): Promise<boolean> => {
     const result = loadProject(file.text)
     if (!result.ok) {
       await api.showError(loadErrorMessage(result.error.code, APP_NAME))
       return false
     }
     startArrangement(result.project, { path: file.path, needsSave: result.needsSave })
+    updateThumbnail(result.project, file.path)
     if (result.repairs.length > 0) useUiStore.getState().showBanner(REPAIR_BANNER)
+    else if (inShowcase) showShowcase()
     return true
   }
 
-  const openResult = async (result: OpenResult): Promise<void> => {
+  const openResult = async (result: OpenResult, inShowcase = false): Promise<void> => {
     if (result.ok) {
-      await openText(result.file)
+      await openText(result.file, inShowcase)
       return
     }
     if (result.reason === 'io') await api.showError(IO_OPEN_MESSAGE, result.message)
@@ -110,9 +144,16 @@ export const createFileActions = (
         if (!(await confirmLeaveNow())) return
         await openResult(await api.readFile(path))
       }),
+    openInShowcase: (path) =>
+      queued(async () => {
+        if (!(await confirmLeaveNow())) return
+        await openResult(await api.readFile(path), true)
+      }),
+    thumbnailStored: () => thumbnail,
     close: () =>
       queued(async () => {
         if (!(await confirmLeaveNow())) return
+        playback.reset()
         useProjectStore.getState().closeProject()
         useDocumentStore.getState().reset()
         useUiStore.getState().setScreen('start')
