@@ -416,6 +416,7 @@ Mockup: [`showcase.html`](docs/ui-mockups/showcase.html). Full window; native fu
 - **Controls:** hidden while playing. Moving the mouse shows a floating bottom bar (restart, play/pause, current time, scrubber, total time), **‹ Editor** (or ‹ Start) top-left and **Full screen** top-right. They fade after 2 s without movement, playing or not, and as soon as playback resumes; keyboard focus on a control keeps them up. Dragging the scrubber pauses the sound while the picture follows, then carries on if it was playing. The cursor hides with them. Space, Home and Esc work with nothing showing (Esc leaves full screen first, then Showcase).
 - **Ending:** after the last note, 2 s of empty screen with unlit keys, then playback stops and the controls appear.
 - Opening Showcase never dirties the project (D14).
+- An arrangement imported straight into Showcase shows both **‹ Start** and **‹ Editor**, until it has been opened in the Editor. Esc is ‹ Start.
 
 ---
 
@@ -463,7 +464,19 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 **Review:** all in-app text needs the maintainer's approval before a slice is done (`ARCHITECTURE_SPEC.md` §9). That includes the wording in this file, which is a starting point.
 
 **Import banner** (slim, top of Editor, after a MIDI import; only lines that apply; **Details** expands, ✕ dismisses):
-"Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · 5/4 converted to … · hands split at middle C"
+"Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · note lengths halved to fit the tempo limit · 2 tempos limited to 10–400 BPM · 5/1 converted to 10/2 · drums left out · 4 notes past the length limit · hands split at middle C · some notes may be silent"
+
+**Details** has one line for each thing that changed:
+- "3 notes overlapped another note of the same pitch and were trimmed or removed."
+- "Pedal: 210 notes were lengthened to the pedal's release."
+- "Tempo 480 BPM became 240 BPM, with notes half as long. It sounds the same."
+- "Measure 5: tempo 480 BPM changed to 400 BPM."
+- "Measure 9: meter 5/1 converted to 10/2." or "Measure 9: meter 255/8 isn't supported and was left out."
+- "2 meter or key changes were moved to the next measure start."
+- "42 drum notes were left out."
+- "4 notes were past the longest length an arrangement can have, and were cut short or left out."
+- "Hands were set by pitch: the higher part is the right hand."
+- "Some notes are outside the soundfont's range and may be silent."
 
 **Repaired on open** (same banner style): "There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite."
 
@@ -472,6 +485,8 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 **Can't open** (native dialog, one line plus OK):
 - "This file isn't a [app] project."
 - "This MIDI file couldn't be read."
+- "This MIDI file has no notes to import."
+- "This soundfont couldn't be loaded."
 - "This project was made with a newer version of [app]."
 - "This file couldn't be opened." plus the system reason, for I/O errors.
 
