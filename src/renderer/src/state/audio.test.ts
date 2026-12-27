@@ -5,6 +5,7 @@ import { addNotes } from '../model/commands/notes'
 import { createProject } from '../model/factory'
 import { sequentialIds } from '../model/ids'
 import { createAudioController, useAudioStore, type AudioDeps } from './audio'
+import { createKeyboardInput } from '../features/editor/keyboard-input'
 import { performEdit } from './editing'
 import { useProjectStore } from './project-store'
 
@@ -112,6 +113,93 @@ describe('audition', () => {
       audio.audition([id])
     }).not.toThrow()
     expect(errors).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('playInput', () => {
+  const setup = () => {
+    const engine = createFakeEngine()
+    const audio = createAudioController({
+      createEngine: () => Promise.resolve(engine),
+      readSoundfont: soundfont,
+    })
+    const keys = createKeyboardInput()
+    const stop = audio.playInput(keys)
+    return { engine, audio, keys, stop }
+  }
+
+  it('sounds a key until it is let go, also with Preview Note Audio off', async () => {
+    const { engine, audio, keys } = setup()
+    await audio.startAudio()
+    useAudioStore.getState().togglePreview()
+    keys.hold(64)
+    expect(engine.events).toEqual([['on', 64, 80]])
+    keys.hold(null)
+    expect(engine.events).toEqual([
+      ['on', 64, 80],
+      ['off', 64],
+    ])
+  })
+
+  it('sounds over the music', async () => {
+    const { engine, audio, keys } = setup()
+    const playing = await audio.playbackEngine()
+    playing.setSource({ notes: [], tempos: [{ tick: 0, bpm: 120 }], endTick: 9600 })
+    playing.play(0)
+    keys.hold(64)
+    expect(engine.events).toEqual([['on', 64, 80]])
+    expect(playing.playing).toBe(true)
+    playing.pause()
+  })
+
+  it('starts a key pressed while the piano was loading, if it is still held', async () => {
+    const { engine, audio, keys } = setup()
+    keys.hold(60)
+    keys.hold(64)
+    expect(engine.events).toEqual([])
+    await audio.startAudio()
+    await vi.waitFor(() => {
+      expect(engine.events).toEqual([['on', 64, 80]])
+    })
+  })
+
+  it('strikes a key pressed twice while the piano was loading only once', async () => {
+    const { engine, audio, keys } = setup()
+    keys.hold(60)
+    keys.hold(null)
+    keys.hold(60)
+    await audio.startAudio()
+    await vi.waitFor(() => {
+      expect(engine.events.length).toBeGreaterThan(0)
+    })
+    await Promise.resolve()
+    expect(engine.events).toEqual([['on', 60, 80]])
+  })
+
+  it('a preview that ends doesn’t cut a held key short', async () => {
+    vi.useFakeTimers()
+    try {
+      const { engine, audio, keys } = setup()
+      await audio.startAudio()
+      audio.audition([placeNote(60)])
+      keys.hold(60)
+      vi.advanceTimersByTime(2000)
+      expect(engine.events).toEqual([
+        ['on', 60, 80],
+        ['off', 60],
+        ['on', 60, 80],
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lets go of a held key when the input goes away', async () => {
+    const { engine, audio, keys, stop } = setup()
+    await audio.startAudio()
+    keys.hold(64)
+    stop()
+    expect(engine.events.at(-1)).toEqual(['off', 64])
   })
 })
 

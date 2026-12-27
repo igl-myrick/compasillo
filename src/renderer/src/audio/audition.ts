@@ -19,7 +19,7 @@ const lengthSeconds = (tempos: readonly TempoChange[], note: AuditionNote): numb
 export const createAuditioner = (
   engine: AudioEngine,
   setTimer: (cb: () => void, ms: number) => unknown,
-): { play(notes: readonly AuditionNote[], project: Project): void } => {
+): { play(notes: readonly AuditionNote[], project: Project): void; stop(): void } => {
   let generation = 0
   let sounding: number[] = []
 
@@ -31,6 +31,7 @@ export const createAuditioner = (
   }
 
   return {
+    stop,
     play(notes, project) {
       if (!engine.ready) return
       stop()

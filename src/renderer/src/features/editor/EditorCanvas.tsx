@@ -7,7 +7,7 @@ import type { Renderer } from '../../render/renderer'
 import { visibleTickRange } from '../../render/transform'
 import { viewParams } from '../../render/viewport'
 import { wheelAction } from '../../render/wheel'
-import { startAudio, useAudioStore } from '../../state/audio'
+import { playInput, startAudio, useAudioStore } from '../../state/audio'
 import { liveView, settleView, stopFollowing } from '../../state/follow'
 import { playback, usePlaybackStore } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
@@ -17,6 +17,7 @@ import { useThemeStore } from '../../state/theme-store'
 import { useUiStore } from '../../state/ui-store'
 import { useViewStore } from '../../state/view-store'
 import type { PointerInput } from './gestures'
+import { createKeyboardInput } from './keyboard-input'
 import { createPointerSession } from './pointer-session'
 import { PointerMessage } from './PointerMessage'
 import styles from './EditorCanvas.module.css'
@@ -56,7 +57,19 @@ export function EditorCanvas(): React.JSX.Element {
       if (overlay.flash && performance.now() < overlay.flash.until) invalidate()
     }
 
+    const keys = createKeyboardInput()
+    const offKeySound = playInput(keys)
+    // For e2e tests.
+    const offKeyAttribute = keys.subscribe({
+      noteOn: (pitch) => {
+        host.dataset['heldKey'] = String(pitch)
+      },
+      noteOff: () => {
+        host.dataset['heldKey'] = ''
+      },
+    })
     const session = createPointerSession({
+      keys,
       labelWidth: (label) => surface?.renderer.measureLabel(label) ?? 0,
       width: () => host.clientWidth,
       invalidate,
@@ -192,6 +205,8 @@ export function EditorCanvas(): React.JSX.Element {
     canvas.addEventListener('pointermove', onPointerMove)
     canvas.addEventListener('pointerup', onPointerUp)
     canvas.addEventListener('pointercancel', session.cancel)
+    canvas.addEventListener('lostpointercapture', session.releaseKey)
+    window.addEventListener('blur', session.releaseKey)
     canvas.addEventListener('pointerleave', session.leave)
     canvas.addEventListener('dblclick', onDoubleClick)
     const redraw = (): void => {
@@ -229,6 +244,8 @@ export function EditorCanvas(): React.JSX.Element {
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', session.cancel)
+      canvas.removeEventListener('lostpointercapture', session.releaseKey)
+      window.removeEventListener('blur', session.releaseKey)
       canvas.removeEventListener('pointerleave', session.leave)
       canvas.removeEventListener('dblclick', onDoubleClick)
       offSplit()
@@ -242,6 +259,8 @@ export function EditorCanvas(): React.JSX.Element {
       offStatus()
       window.removeEventListener('keydown', onKeyDown, { capture: true })
       session.dispose()
+      offKeyAttribute()
+      offKeySound()
     }
   }, [])
 

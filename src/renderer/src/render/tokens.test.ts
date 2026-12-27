@@ -67,6 +67,8 @@ describe('COLOR_TOKENS', () => {
       'playhead.quiet': 'rgba(255,255,255,.32)',
       insertion: '#dfe5ff',
       'key.white': '#e8ebf3',
+      'key.whiteHeld': '#bcc2d2',
+      'key.blackHeld': '#3d4560',
       'key.black': '#0f1426',
       'key.frame': '#2a3360',
     })
