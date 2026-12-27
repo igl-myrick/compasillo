@@ -68,7 +68,7 @@ export const noteIndexOf = (project: Project): NoteIndex => {
 
 /** The glow rises to full strength, then settles to this while the note is held. */
 const GLOW_HELD = 0.6
-const GLOW_RISE_S = 0.08
+const GLOW_RISE_S = 0.04
 const GLOW_SETTLE_S = 0.15
 export const GLOW_FADE_S = 0.25
 
