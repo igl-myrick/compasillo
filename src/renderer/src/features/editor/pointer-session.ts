@@ -90,7 +90,7 @@ export interface PointerSession {
   leave: () => void
   doubleClick: (p: PointerInput) => void
   /** What the pointer and selection add to the current frame. */
-  overlay: () => EditorOverlay
+  overlay: (frameTimeMs?: number) => EditorOverlay
   dispose: () => void
 }
 
@@ -143,6 +143,13 @@ const dragPreview = (
   return { notes, refused: !result.ok, hitIds }
 }
 
+const sameView = (a: ViewParams, b: ViewParams): boolean =>
+  a.orientation === b.orientation &&
+  a.time.pxPerTick === b.time.pxPerTick &&
+  a.scrollTick === b.scrollTick &&
+  a.pitchScrollPx === b.pitchScrollPx &&
+  a.pitch === b.pitch
+
 const resizeCursor = (view: ViewParams): string =>
   timeDirection(view).x === 0 ? 'ns-resize' : 'ew-resize'
 
@@ -162,6 +169,8 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   let box: Rect | null = null
   // The selection when a box drag began, for shift-drag to add to.
   let boxBase: readonly string[] | null = null
+  // The view the box was last worked out for.
+  let boxView: ViewParams | null = null
   let dragging = false
   /** Where the pointer last was on the canvas; null when it is elsewhere. */
   let pointerAt: PointerInput | null = null
@@ -195,14 +204,14 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
   let flashSource: ReturnType<typeof getRefusalFlash> = null
   let flashOverlay: EditorOverlay['flash'] = null
 
-  const readEnv = (): Env | null => {
+  const readEnv = (frameTimeMs?: number): Env | null => {
     const project = useProjectStore.getState().project
     const view = useViewStore.getState()
     const layout = view.canvasLayout
     if (!project || !layout) return null
     return {
       layout,
-      view: viewParams(liveView(), layout),
+      view: viewParams(liveView(frameTimeMs), layout),
       project,
       selection: useSelectionStore.getState().selection,
       grid: view.grid,
@@ -456,10 +465,20 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
         const ids = intent.additive ? [...new Set([...boxBase, ...intent.ids])] : intent.ids
         selection.pickNotes(ids)
         box = intent.done ? null : intent.rect
+        boxView = env.view
         if (intent.done) boxBase = null
         host.invalidate()
       }
     }
+  }
+
+  /** Stretches an open box when the view moved, by hand or with the music, under a still pointer. */
+  const refreshBox = (frameTimeMs?: number): void => {
+    if (!box || !boxView || !pointerAt) return
+    const env = readEnv(frameTimeMs)
+    if (!env || sameView(env.view, boxView)) return
+    const p = inNoteArea(pointerAt, env)
+    apply(controller.move(p, env), p, env)
   }
 
   /** While Split is open, a key on the on-screen keyboard picks the split pitch. */
@@ -632,7 +651,8 @@ export const createPointerSession = (host: PointerSessionHost): PointerSession =
       const p = inNoteArea({ ...at, ...pressedAt }, env)
       apply(controller.doubleClick(p, env), p, env)
     },
-    overlay: () => {
+    overlay: (frameTimeMs) => {
+      refreshBox(frameTimeMs)
       const selected = useSelectionStore.getState()
       if (selectionSet.source !== selected.selection) {
         selectionSet = { source: selected.selection, set: new Set(selected.selection) }

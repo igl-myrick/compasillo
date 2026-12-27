@@ -269,6 +269,57 @@ describe('box select', () => {
   })
 })
 
+describe.each<Orientation>(['falling', 'roll'])(
+  'box select over a moving view (%s)',
+  (orientation) => {
+    // Drawing a frame is what brings the box up to date.
+    const frame = () => session.overlay().box
+    const later = (): void => {
+      useViewStore.getState().scrollTime(6000 * useViewStore.getState().pxPerTick)
+    }
+
+    it('stretches as the view scrolls under a still pointer, and keeps notes out of view', () => {
+      open([note('a', 60, 960), note('b', 60, 7680)], orientation)
+      drag(at(480, 57), at(2400, 63))
+      expect(selection()).toEqual(['a'])
+      later()
+      const box = frame()
+      expect([...selection()].sort()).toEqual(['a', 'b'])
+      const start = at(480, 57)
+      const { noteArea } = current().layout
+      expect(box?.x).toBeCloseTo(start.x - noteArea.x)
+      expect(box?.y).toBeCloseTo(start.y - noteArea.y)
+    })
+
+    it('follows a zoom under a still pointer', () => {
+      open([note('a', 60, 960), note('b', 60, 4800)], orientation)
+      drag(at(480, 57), at(2400, 63))
+      useViewStore.getState().zoomBy(0.25, 0)
+      frame()
+      expect([...selection()].sort()).toEqual(['a', 'b'])
+    })
+
+    it('adds to the selection with Shift', () => {
+      open([note('z', 90, 0), note('a', 60, 960), note('b', 60, 7680)], orientation)
+      useSelectionStore.getState().pickNotes(['z'])
+      drag(at(480, 57), at(2400, 63), { shift: true })
+      later()
+      frame()
+      expect([...selection()].sort()).toEqual(['a', 'b', 'z'])
+    })
+
+    it('stops following once released or canceled', () => {
+      open([note('a', 60, 960), note('b', 60, 7680)], orientation)
+      const end = at(2400, 63)
+      drag(at(480, 57), end)
+      release(end)
+      later()
+      expect(frame()).toBeNull()
+      expect(selection()).toEqual(['a'])
+    })
+  },
+)
+
 describe('markers', () => {
   const tab = (): Point => middle(tabRect(current().view, 1920))
 
@@ -449,6 +500,17 @@ describe('while the music plays', () => {
   it('a click selects the note drawn under the pointer', () => {
     click(live())
     expect(selection()).toEqual(['b'])
+  })
+
+  it('a box keeps its start while the view follows the playhead', () => {
+    const from = live()
+    // Below note b and to its left, ending above it.
+    drag({ x: from.x - 60, y: from.y + 40 }, { x: from.x + 20, y: from.y - 40 })
+    expect(selection()).toEqual(['b'])
+    vi.spyOn(playback, 'positionTick').mockImplementation(() => 9600)
+    session.overlay()
+    expect(selection()).toEqual(['b'])
+    expect(session.overlay().box?.height).toBeLessThan(-400)
   })
 
   it('hovering a tab opens nothing', () => {

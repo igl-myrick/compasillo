@@ -40,7 +40,7 @@ export function EditorCanvas(): React.JSX.Element {
       const view = useViewStore.getState()
       const layout = view.canvasLayout
       if (!project || !layout) return
-      const overlay = session.overlay()
+      const overlay = session.overlay(frameTime)
       renderer.draw({
         project,
         layout,
