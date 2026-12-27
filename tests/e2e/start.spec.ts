@@ -10,7 +10,7 @@ test('start screen offers a new arrangement and the menus follow it', async () =
     await expect(page.getByRole('heading', { name: APP_NAME })).toBeVisible()
     await expect(page.getByRole('button', { name: 'New arrangement' })).toBeEnabled()
     await expect(page.getByRole('button', { name: 'Open…' })).toBeEnabled()
-    await expect(page.getByRole('button', { name: 'Import MIDI…' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Import MIDI…' })).toBeEnabled()
 
     // The renderer reports its menu state once it has started.
     await expect

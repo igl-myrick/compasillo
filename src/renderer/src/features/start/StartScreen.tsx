@@ -2,11 +2,11 @@ import { APP_NAME } from '@shared/constants'
 import { runCommand } from '../../app/app-commands'
 import { useTooltip } from '../../components/Button'
 import { useUiStore } from '../../state/ui-store'
+import { ImportMenu } from './ImportMenu'
 import { RecentList } from './RecentList'
 import styles from './StartScreen.module.css'
 
-// UI_SPEC §5. Import arrives in slice 7; it's shown disabled so the layout matches the
-// mockup. Credits joins the footer in slice 7.
+// UI_SPEC §5. Credits joins the footer later in slice 7.
 export function StartScreen(): React.JSX.Element {
   const version = useUiStore((s) => s.version)
   const newTooltip = useTooltip('New arrangement', 'file.new')
@@ -35,9 +35,7 @@ export function StartScreen(): React.JSX.Element {
         >
           Open…
         </button>
-        <button type="button" className={styles.action} disabled>
-          Import MIDI…
-        </button>
+        <ImportMenu className={styles.action ?? ''} />
       </div>
       <RecentList />
       <footer className={styles.footer}>

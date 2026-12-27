@@ -7,7 +7,7 @@ import { showcaseTimeline } from '../../render/showcase-timeline'
 import { canPlay, playback, usePlaybackStore } from '../../state/playback'
 import { useUiStore } from '../../state/ui-store'
 import { usePositionTick } from '../../state/use-position'
-import { leaveShowcase } from './open-showcase'
+import { continueInEditor, leaveShowcase } from './open-showcase'
 import styles from './ShowcaseScreen.module.css'
 import { timeText } from './time-text'
 
@@ -55,6 +55,8 @@ export function ShowcaseControls({
   visible: boolean
 }): React.JSX.Element {
   const from = useUiStore((s) => s.showcaseFrom)
+  // Set until an arrangement imported straight into Showcase has been in the Editor.
+  const imported = useUiStore((s) => s.importReport !== null)
   const fullScreen = useUiStore((s) => s.fullScreen)
   const status = usePlaybackStore((s) => s.status)
   // Nobody sees it move while hidden, so React stays out of the way of the drawing.
@@ -68,9 +70,16 @@ export function ShowcaseControls({
   const active = status !== 'stopped'
   return (
     <>
-      <Button className={`${styles.floating ?? ''} ${styles.back ?? ''}`} onClick={leaveShowcase}>
-        <span aria-hidden="true">‹</span> {from === 'start' ? 'Start' : 'Editor'}
-      </Button>
+      <div className={styles.back}>
+        <Button className={styles.floating} onClick={leaveShowcase}>
+          <span aria-hidden="true">‹</span> {from === 'start' ? 'Start' : 'Editor'}
+        </Button>
+        {from === 'start' && imported && (
+          <Button className={styles.floating} onClick={continueInEditor}>
+            <span aria-hidden="true">‹</span> Editor
+          </Button>
+        )}
+      </div>
       <Button
         className={`${styles.floating ?? ''} ${styles.fullScreen ?? ''}`}
         tooltip={fullScreen ? 'Exit full screen' : 'Full screen'}

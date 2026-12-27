@@ -23,6 +23,12 @@ export type OpenResult =
   | { ok: false; reason: 'canceled' | 'not-allowed' }
   | { ok: false; reason: 'io'; message: string }
 
+/** `name` is the file's name without its extension. The renderer never learns the path. */
+export type ImportDialogResult =
+  | { ok: true; name: string; bytes: Uint8Array }
+  | { ok: false; reason: 'canceled' }
+  | { ok: false; reason: 'io'; message: string }
+
 export type SaveResult =
   | { ok: true; path: string }
   | { ok: false; reason: 'canceled' }
@@ -47,6 +53,8 @@ export interface IpcChannels {
   }
   /** Shows the Open dialog; the chosen file is read and returned. */
   'file:open-dialog': { request: undefined; response: OpenResult }
+  /** Shows the Import dialog; the chosen MIDI file is read and returned. */
+  'midi:import-dialog': { request: undefined; response: ImportDialogResult }
   /** Only a path main handed out earlier; anything else is 'not-allowed'. */
   'file:read': { request: { path: string }; response: OpenResult }
   /** Writes to the document's path, or asks for one when there's none or saveAs is set. */
@@ -105,6 +113,7 @@ export const IPC_CHANNELS = {
   menuSetTextFocus: 'menu:set-text-focus',
   menuSetKeyLabels: 'menu:set-key-labels',
   fileOpenDialog: 'file:open-dialog',
+  midiImportDialog: 'midi:import-dialog',
   fileRead: 'file:read',
   fileSave: 'file:save',
   documentConfirmUnsaved: 'document:confirm-unsaved',
@@ -135,6 +144,7 @@ export interface PreloadApi {
   setTextFocus(focused: boolean): void
   setKeyLabels(labels: Record<string, string>): void
   openFileDialog(): Promise<OpenResult>
+  importMidiDialog(): Promise<ImportDialogResult>
   readFile(path: string): Promise<OpenResult>
   saveFile(request: SaveRequest): Promise<SaveResult>
   confirmUnsaved(title: string): Promise<UnsavedChoice>

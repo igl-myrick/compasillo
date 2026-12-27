@@ -2,7 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import type { CommandId, Platform } from '@shared/shortcuts'
 import { menuStateSchema } from '@shared/ipc-schemas'
-import { acceleratorFor, buildMenuTemplate } from './menu'
+import { WINDOWLESS_COMMANDS, acceleratorFor, buildMenuTemplate } from './menu'
 
 type Item = MenuItemConstructorOptions
 
@@ -41,6 +41,11 @@ const openRecentMenu = (items: Item[]): Item => {
   if (!item) throw new Error('no Open Recent')
   return item
 }
+
+it('Import MIDI… works on macOS with no window open', () => {
+  const item = find(build('darwin', [...WINDOWLESS_COMMANDS]), 'file.import')
+  expect(item.enabled).toBe(true)
+})
 
 describe('View › Full Screen', () => {
   it.each(['win32', 'linux', 'darwin'] as const)('works on %s with no page state', (platform) => {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { importReport } from '../midi/testing/import-report'
 import { commandsBlocked, markerPopoverOf, openDrawerOf, splitOf, useUiStore } from './ui-store'
 
 const ui = () => useUiStore.getState()
@@ -108,5 +109,34 @@ describe('opening Showcase', () => {
     ui().openShowcase('start')
     expect(ui().dialog).toBeNull()
     expect(ui().showcaseFrom).toBe('start')
+  })
+})
+
+describe('the notice at the top of the Editor', () => {
+  const report = importReport({ notes: 3 })
+  const notices = () => [ui().banner, ui().importReport]
+
+  it('is one or the other: showing either clears the first', () => {
+    ui().showBanner('Repaired')
+    ui().showImportReport(report)
+    expect(notices()).toEqual([null, report])
+    ui().showBanner('Repaired')
+    expect(notices()).toEqual(['Repaired', null])
+  })
+
+  it('is dismissed either way, and gone on the start screen', () => {
+    ui().showImportReport(report)
+    ui().dismissBanner()
+    expect(notices()).toEqual([null, null])
+    ui().showImportReport(report)
+    ui().setScreen('start')
+    expect(notices()).toEqual([null, null])
+  })
+
+  it('outlasts Showcase, so an import straight into it still has its report', () => {
+    ui().showImportReport(report)
+    ui().openShowcase('start')
+    ui().setScreen('editor')
+    expect(notices()).toEqual([null, report])
   })
 })

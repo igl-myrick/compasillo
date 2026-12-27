@@ -151,6 +151,9 @@ export const registerAppCommands = (): void => {
   registerCommand('file.open', () => {
     void fileActions.openFromDialog()
   })
+  registerCommand('file.import', () => {
+    void fileActions.importMidi('editor')
+  })
   registerCommand(
     'file.save',
     () => {

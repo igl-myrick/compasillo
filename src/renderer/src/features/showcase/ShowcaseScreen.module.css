@@ -19,7 +19,6 @@
 
 /* Hidden with opacity only, so Tab still reaches a control and brings them all back. */
 .floating {
-  position: absolute;
   background: color-mix(in srgb, var(--surface-1) 82%, transparent);
   transition: opacity 0.2s;
 }
@@ -30,17 +29,22 @@
 }
 
 .back {
+  position: absolute;
+  display: flex;
+  gap: var(--space-2);
   top: var(--space-4);
   left: var(--space-4);
 }
 
 .fullScreen {
+  position: absolute;
   top: var(--space-4);
   right: var(--space-4);
 }
 
 /* Above the keyboard, which is at most 140px tall. */
 .bar {
+  position: absolute;
   bottom: 156px;
   left: 50%;
   display: flex;

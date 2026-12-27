@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { AppPlatform } from '@shared/ipc'
+import type { ImportReport } from '../midi/import-midi'
 import type { Rect } from '../render/transform'
 
 export type Screen = 'start' | 'editor' | 'showcase'
@@ -48,6 +49,8 @@ interface UiState {
   gestureActive: boolean
   /** A one-line notice at the top of the editor, e.g. after a file was repaired. */
   banner: string | null
+  /** What a MIDI import changed; shown in the banner's place, never beside it. */
+  importReport: ImportReport | null
   setScreen(screen: Screen): void
   /** Only shows it; open-showcase.ts sets up playback. */
   openShowcase(from: ShowcaseFrom): void
@@ -60,6 +63,8 @@ interface UiState {
   setKeyLabels(labels: Readonly<Record<string, string>>): void
   setGestureActive(active: boolean): void
   showBanner(text: string): void
+  showImportReport(report: ImportReport): void
+  /** Dismisses the import report too. */
   dismissBanner(): void
   openSplit(pitch: number): void
   setSplitPitch(pitch: number): void
@@ -79,8 +84,13 @@ export const useUiStore = create<UiState>()((set) => ({
   keyLabels: {},
   gestureActive: false,
   banner: null,
+  importReport: null,
   setScreen: (screen) => {
-    set(screen === 'start' ? { screen, panel: null, banner: null } : { screen, panel: null })
+    set(
+      screen === 'start'
+        ? { screen, panel: null, banner: null, importReport: null }
+        : { screen, panel: null },
+    )
   },
   openShowcase: (showcaseFrom) => {
     set({ screen: 'showcase', showcaseFrom, panel: null, dialog: null })
@@ -107,10 +117,13 @@ export const useUiStore = create<UiState>()((set) => ({
     set({ gestureActive })
   },
   showBanner: (banner) => {
-    set({ banner })
+    set({ banner, importReport: null })
+  },
+  showImportReport: (importReport) => {
+    set({ importReport, banner: null })
   },
   dismissBanner: () => {
-    set({ banner: null })
+    set({ banner: null, importReport: null })
   },
   openSplit: (pitch) => {
     set({ panel: { kind: 'split', pitch } })

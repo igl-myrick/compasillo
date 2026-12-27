@@ -21,7 +21,7 @@ vi.mock('../../state/audio', async (original) => {
     playbackEngine: () => Promise.resolve(engine),
   }
 })
-const { leaveShowcase, openShowcase } = await import('./open-showcase')
+const { continueInEditor, leaveShowcase, openShowcase } = await import('./open-showcase')
 
 const setFullScreen = vi.fn()
 const ui = () => useUiStore.getState()
@@ -120,6 +120,16 @@ describe('leaveShowcase', () => {
     expect(close).toHaveBeenCalledTimes(1)
     expect(ui().screen).toBe('showcase')
   })
+})
+
+it('continueInEditor stops and starts the Editor from the beginning', async () => {
+  openShowcase('start')
+  await playback.play()
+  continueInEditor()
+  expect(ui().screen).toBe('editor')
+  expect(usePlaybackStore.getState().status).toBe('stopped')
+  expect(playback.positionTick()).toBe(0)
+  expect(close).not.toHaveBeenCalled()
 })
 
 it('another arrangement opening over Showcase gets the Editor’s range', () => {

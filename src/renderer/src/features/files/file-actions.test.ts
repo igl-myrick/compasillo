@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { APP_NAME } from '@shared/constants'
-import type { OpenResult, SaveRequest, SaveResult, UnsavedChoice } from '@shared/ipc'
+import type {
+  ImportDialogResult,
+  OpenResult,
+  SaveRequest,
+  SaveResult,
+  UnsavedChoice,
+} from '@shared/ipc'
 import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
 import { setMetadata } from '../../model/commands/project'
@@ -11,6 +17,7 @@ import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useThumbnailStore } from '../../state/thumbnail-store'
 import { useUiStore } from '../../state/ui-store'
+import { buildMidi, note } from '../../midi/testing/build-midi'
 import { createFileActions, REPAIR_BANNER, type FileApi } from './file-actions'
 
 // Read as text by Vite, so the test needs no Node APIs in the renderer's type project.
@@ -35,6 +42,7 @@ const fixture = (name: string): string => {
 type Calls = {
   saveFile: SaveRequest[]
   readFile: string[]
+  importDialogs: number
   confirmUnsaved: string[]
   showError: { message: string; detail: string | undefined }[]
   saveThumbnail: { path: string; png: Uint8Array }[]
@@ -45,10 +53,12 @@ const fakeApi = (script: {
   save?: SaveResult
   choice?: UnsavedChoice
   open?: OpenResult
+  midi?: ImportDialogResult
 }): { api: FileApi; calls: Calls } => {
   const calls: Calls = {
     saveFile: [],
     readFile: [],
+    importDialogs: 0,
     confirmUnsaved: [],
     showError: [],
     saveThumbnail: [],
@@ -58,6 +68,10 @@ const fakeApi = (script: {
     readFile: (path) => {
       calls.readFile.push(path)
       return Promise.resolve(script.open ?? { ok: false, reason: 'not-allowed' })
+    },
+    importMidiDialog: () => {
+      calls.importDialogs++
+      return Promise.resolve(script.midi ?? { ok: false, reason: 'canceled' })
     },
     saveFile: (request) => {
       calls.saveFile.push(request)
@@ -290,6 +304,80 @@ describe('openInShowcase', () => {
       expect(calls.showError).toHaveLength(1)
       expect(useUiStore.getState().screen).toBe('start')
       expect(useProjectStore.getState().project).toBeNull()
+    },
+  )
+})
+
+describe('importMidi', () => {
+  const good: ImportDialogResult = {
+    ok: true,
+    name: 'My tune',
+    bytes: buildMidi({ tracks: [[...note(60, 0, 480), ...note(48, 0, 480)]] }),
+  }
+  const showcase = () => {
+    useUiStore.getState().openShowcase('start')
+  }
+  const importMidi = async (
+    script: Parameters<typeof fakeApi>[0],
+    target: 'editor' | 'showcase' = 'editor',
+  ) => {
+    const { api, calls } = fakeApi(script)
+    await createFileActions(api, undefined, undefined, showcase).importMidi(target)
+    return calls
+  }
+
+  it('asks about unsaved work first, and Cancel shows no dialog', async () => {
+    newArrangement()
+    const calls = await importMidi({ choice: 'cancel', midi: good })
+    expect(calls.confirmUnsaved).toEqual(['Song'])
+    expect(calls.importDialogs).toBe(0)
+  })
+
+  it('opens the file in the Editor, titled, unsaved and with a report', async () => {
+    await importMidi({ midi: good })
+    expect(useProjectStore.getState().project?.title).toBe('My tune')
+    expect(useDocumentStore.getState().path).toBeNull()
+    expect(isDirty()).toBe(true)
+    expect(useUiStore.getState().screen).toBe('editor')
+    expect(useUiStore.getState().importReport?.notes).toBe(2)
+  })
+
+  it('opens it in Showcase, from the start screen, keeping the report', async () => {
+    await importMidi({ midi: good }, 'showcase')
+    expect(useUiStore.getState().screen).toBe('showcase')
+    expect(useUiStore.getState().showcaseFrom).toBe('start')
+    expect(useUiStore.getState().importReport?.notes).toBe(2)
+  })
+
+  it.each([
+    ['canceled', { ok: false, reason: 'canceled' }, []],
+    [
+      'unreadable',
+      { ok: true, name: 'x', bytes: new Uint8Array([1, 2, 3]) },
+      [{ message: "This MIDI file couldn't be read.", detail: undefined }],
+    ],
+    [
+      'without notes',
+      { ok: true, name: 'x', bytes: buildMidi({ tracks: [[]] }) },
+      [{ message: 'This MIDI file has no notes to import.', detail: undefined }],
+    ],
+    [
+      'gone',
+      { ok: false, reason: 'io', message: 'ENOENT' },
+      [{ message: "This file couldn't be opened.", detail: 'ENOENT' }],
+    ],
+  ] satisfies [string, ImportDialogResult, Calls['showError']][])(
+    '%s: keeps the open arrangement and its undo history',
+    async (_name, midi, errors) => {
+      newArrangement()
+      performEdit(setMetadata, { title: 'Edited' })
+      useDocumentStore.getState().markSaved('/a.cmps')
+      const { project, history } = useProjectStore.getState()
+      const calls = await importMidi({ midi })
+      expect(calls.showError).toEqual(errors)
+      expect(useProjectStore.getState().project).toBe(project)
+      expect(useProjectStore.getState().history).toBe(history)
+      expect(useUiStore.getState().importReport).toBeNull()
     },
   )
 })

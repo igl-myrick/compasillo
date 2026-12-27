@@ -13,12 +13,13 @@ import {
 } from 'electron'
 import { existsSync } from 'fs'
 import { dirname, join } from 'path'
-import { APP_ID, APP_NAME, PROJECT_EXTENSION } from '@shared/constants'
+import { APP_ID, APP_NAME, MIDI_EXTENSIONS, PROJECT_EXTENSION } from '@shared/constants'
 import {
   IPC_CHANNELS,
   type AppInfo,
   type AppPlatform,
   type DocumentInfo,
+  type ImportDialogResult,
   type MenuState,
   type OpenResult,
   type SaveResult,
@@ -46,6 +47,7 @@ import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, WINDOWLESS_COMMANDS, buildMenuTemplate } from './menu'
 import { projectPathsFromArgv } from './launch-paths'
 import { createLeaving } from './leaving'
+import { readMidiFile } from './midi-files'
 import { createSettingsStore, type SettingsStore } from './settings'
 import { readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
@@ -123,6 +125,11 @@ let documentInfo: DocumentInfo = null
 const PROJECT_FILTERS: FileFilter[] = [
   { name: `${APP_NAME} projects`, extensions: [PROJECT_EXTENSION] },
   // Files are identified by content, so any file may be opened.
+  { name: 'All files', extensions: ['*'] },
+]
+
+const MIDI_FILTERS: FileFilter[] = [
+  { name: 'MIDI files', extensions: [...MIDI_EXTENSIONS] },
   { name: 'All files', extensions: ['*'] },
 ]
 
@@ -286,16 +293,29 @@ async function showMessageBox(
   return result.response
 }
 
-async function openFromDialog(event: IpcMainInvokeEvent): Promise<OpenResult> {
+/** The one file chosen, or null when canceled. */
+async function chooseFile(
+  event: IpcMainInvokeEvent,
+  filters: FileFilter[],
+): Promise<string | null> {
   const window = BrowserWindow.fromWebContents(event.sender)
-  const options = { properties: ['openFile' as const], filters: PROJECT_FILTERS }
+  const options = { properties: ['openFile' as const], filters }
   const result = await (window
     ? dialog.showOpenDialog(window, options)
     : dialog.showOpenDialog(options))
-  const path = result.filePaths[0]
-  if (result.canceled || !path) return { ok: false, reason: 'canceled' }
+  return result.canceled ? null : (result.filePaths[0] ?? null)
+}
+
+async function openFromDialog(event: IpcMainInvokeEvent): Promise<OpenResult> {
+  const path = await chooseFile(event, PROJECT_FILTERS)
+  if (!path) return { ok: false, reason: 'canceled' }
   paths.allow(path)
   return readProjectFile(path)
+}
+
+async function importFromDialog(event: IpcMainInvokeEvent): Promise<ImportDialogResult> {
+  const path = await chooseFile(event, MIDI_FILTERS)
+  return path ? readMidiFile(path) : { ok: false, reason: 'canceled' }
 }
 
 async function saveDocument(
@@ -334,6 +354,10 @@ function registerFileHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.fileOpenDialog, (event, payload: unknown) => {
     checked(event, noPayloadSchema, payload)
     return openFromDialog(event)
+  })
+  ipcMain.handle(IPC_CHANNELS.midiImportDialog, (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    return importFromDialog(event)
   })
   ipcMain.handle(IPC_CHANNELS.fileRead, async (event, payload: unknown): Promise<OpenResult> => {
     const { path } = checked(event, readFileSchema, payload)

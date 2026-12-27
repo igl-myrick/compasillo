@@ -55,6 +55,12 @@ export const MAX_TICK = 2 ** 28 - 1
 /** The bundled default soundfont, in `resources/soundfonts/`. Read by main only. */
 export const DEFAULT_SOUNDFONT_FILE = 'YDP-GrandPiano-20160804.sf3'
 
+/** MIDI file extensions, without the leading dot. */
+export const MIDI_EXTENSIONS = ['mid', 'midi'] as const
+
+/** Far beyond any piano piece; a larger file isn't worth reading into memory. */
+export const MAX_MIDI_BYTES = 64 * 1024 * 1024
+
 /** The grid values (D7), coarsest first. The grid model and the settings file share them. */
 export const GRID_IDS = [
   'whole',

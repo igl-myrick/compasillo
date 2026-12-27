@@ -24,7 +24,12 @@ export const TEXT_COMMANDS: ReadonlySet<CommandId> = new Set<CommandId>([
 ])
 
 /** What works with no window open (macOS): each opens one and runs there. */
-export const WINDOWLESS_COMMANDS: readonly CommandId[] = ['file.new', 'file.open', 'app.settings']
+export const WINDOWLESS_COMMANDS: readonly CommandId[] = [
+  'file.new',
+  'file.open',
+  'file.import',
+  'app.settings',
+]
 
 // Characters Electron accepts as an accelerator key, besides A–Z and 0–9.
 const ACCELERATOR_PUNCTUATION = new Set(')!@#$%^&*(:;+=<,_->.?/~`{][|\\}"\''.split(''))
