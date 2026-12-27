@@ -66,8 +66,9 @@ export const noteIndexOf = (project: Project): NoteIndex => {
   return index
 }
 
-/** The glow settles from full strength to this while the note is held. */
+/** The glow rises to full strength, then settles to this while the note is held. */
 const GLOW_HELD = 0.6
+const GLOW_RISE_S = 0.08
 const GLOW_SETTLE_S = 0.15
 export const GLOW_FADE_S = 0.25
 
@@ -77,7 +78,10 @@ export const glowAt = (note: Note, tick: number, tempos: readonly TempoChange[])
   const start = tickToSeconds(tempos, note.startTick)
   const end = tickToSeconds(tempos, endOf(note))
   const now = tickToSeconds(tempos, tick)
-  const left = Math.max(0, 1 - (Math.min(now, end) - start) / GLOW_SETTLE_S)
+  // The rise carries on past the end of a very short note, which would barely glow otherwise.
+  const rise = Math.min(1, (now - start) / GLOW_RISE_S)
+  const settling = Math.max(0, Math.min(now, end) - start - GLOW_RISE_S)
+  const left = Math.max(0, 1 - settling / GLOW_SETTLE_S)
   const held = GLOW_HELD + (1 - GLOW_HELD) * left * left
-  return held * Math.min(1, Math.max(0, 1 - (now - end) / GLOW_FADE_S))
+  return rise * held * Math.min(1, Math.max(0, 1 - (now - end) / GLOW_FADE_S))
 }

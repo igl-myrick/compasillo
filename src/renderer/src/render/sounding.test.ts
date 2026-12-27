@@ -78,11 +78,16 @@ describe('glowAt', () => {
   const long = note('a', 960, 960)
   const at = (seconds: number, n = long): number => glowAt(n, 960 + seconds * 960, tempos)
 
-  it('is brightest at the strike and settles over 150 ms', () => {
-    expect(at(0)).toBe(1)
-    expect(at(0.075)).toBeGreaterThan(0.6)
-    expect(at(0.075)).toBeLessThan(1)
-    expect(at(0.15)).toBeCloseTo(0.6, 6)
+  it('fades in over 80 ms from the strike', () => {
+    expect(at(0)).toBe(0)
+    expect(at(0.04)).toBeCloseTo(0.5, 6)
+    expect(at(0.08)).toBeCloseTo(1, 6)
+  })
+
+  it('then settles over 150 ms', () => {
+    expect(at(0.155)).toBeGreaterThan(0.6)
+    expect(at(0.155)).toBeLessThan(1)
+    expect(at(0.23)).toBeCloseTo(0.6, 6)
     expect(at(0.5)).toBeCloseTo(0.6, 6)
   })
 
@@ -98,11 +103,17 @@ describe('glowAt', () => {
   })
 
   it('fades from where it was when the note ends before settling', () => {
-    const short = note('s', 960, 48)
-    const end = at(0.05, short)
+    const short = note('s', 960, 96)
+    const end = at(0.1, short)
     expect(end).toBeGreaterThan(0.6)
-    expect(at(0.0501, short)).toBeCloseTo(end, 2)
-    expect(at(0.3, short)).toBeCloseTo(0, 6)
+    expect(at(0.1001, short)).toBeCloseTo(end, 2)
+    expect(at(0.35, short)).toBeCloseTo(0, 6)
+  })
+
+  it('still glows brightly for a note shorter than the fade-in', () => {
+    const grace = note('g', 960, 24)
+    expect(at(0.08, grace)).toBeGreaterThan(0.75)
+    expect(at(0.275, grace)).toBeCloseTo(0, 6)
   })
 
   it('keeps its timing in seconds across a tempo change', () => {
