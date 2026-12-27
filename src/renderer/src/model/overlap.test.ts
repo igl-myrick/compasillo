@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createProject } from './factory'
 import { sequentialIds } from './ids'
-import { overlapsWith, repairOverlaps } from './overlap'
+import { overlapTrims, overlapsWith, repairOverlaps } from './overlap'
 import type { Note, Project } from './types'
 
 const n = (id: string, pitch: number, startTick: number, durationTicks: number): Note => ({
@@ -20,6 +20,22 @@ const withNotes = (notes: Note[]): Project => {
   track.notes = notes
   return p
 }
+
+describe('overlapTrims', () => {
+  it('gives new durations by index, and null when nothing would be left', () => {
+    const notes = [n('a', 60, 0, 480), n('b', 62, 0, 480), n('c', 60, 240, 480)]
+    expect([...overlapTrims(notes)]).toEqual([[0, 240]])
+  })
+  it('keeps only the longest of three notes that start together', () => {
+    const notes = [n('a', 60, 0, 240), n('b', 60, 0, 480), n('c', 60, 0, 120)]
+    expect(new Map([...overlapTrims(notes)].sort())).toEqual(
+      new Map([
+        [0, null],
+        [2, null],
+      ]),
+    )
+  })
+})
 
 describe('repairOverlaps', () => {
   it('trims the earlier note', () => {
@@ -55,6 +71,14 @@ describe('repairOverlaps', () => {
     )
     expect(project.tracks[0]?.notes.find((x) => x.id === 'long')?.durationTicks).toBe(480)
     expect(overlapsWith([], project.tracks[0]?.notes ?? []).candidateIndexes).toEqual([])
+  })
+  it('repairs many notes quickly, keeping their order', () => {
+    const notes = Array.from({ length: 20_000 }, (_, i) => n(`n${i}`, 60, i * 100, 150))
+    const started = Date.now()
+    const { project, repairs } = repairOverlaps(withNotes(notes))
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(repairs).toHaveLength(19_999)
+    expect(project.tracks[0]?.notes.map((x) => x.id)).toEqual(notes.map((x) => x.id))
   })
   it('leaves the input untouched', () => {
     const input = withNotes([n('a', 60, 0, 480), n('b', 60, 240, 240)])
