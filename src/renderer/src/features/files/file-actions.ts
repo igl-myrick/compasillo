@@ -26,6 +26,7 @@ export type FileApi = Pick<
   | 'showError'
   | 'setDocumentState'
   | 'saveThumbnail'
+  | 'readThumbnail'
 >
 
 export interface FileActions {
@@ -39,6 +40,8 @@ export interface FileActions {
   /** Parses and opens; on failure shows the message and changes nothing. */
   openText(file: OpenedFile): Promise<boolean>
   close(): Promise<void>
+  /** Resolves once the newest picture is on disk, or right away if none is on its way. */
+  thumbnailStored(): Promise<void>
 }
 
 export const REPAIR_BANNER =
@@ -65,16 +68,18 @@ export const createFileActions = (
     return run
   }
 
+  let thumbnail: Promise<void> = Promise.resolve()
   /** Not waited for, and never reported: without a picture the list shows a placeholder. */
   const updateThumbnail = (project: Project, path: string): void => {
-    renderThumbnail(project).then(
-      (png) => {
-        if (!png) return
-        api.saveThumbnail(path, png)
-        useThumbnailStore.getState().saved()
-      },
-      () => undefined,
-    )
+    const store = async (): Promise<void> => {
+      const png = await renderThumbnail(project)
+      if (!png) return
+      api.saveThumbnail(path, png)
+      useThumbnailStore.getState().saved()
+      // Main answers only after writing it.
+      await api.readThumbnail(path)
+    }
+    thumbnail = store().catch(() => undefined)
   }
 
   const saveNow = async (saveAs: boolean): Promise<boolean> => {
@@ -144,6 +149,7 @@ export const createFileActions = (
         if (!(await confirmLeaveNow())) return
         await openResult(await api.readFile(path), true)
       }),
+    thumbnailStored: () => thumbnail,
     close: () =>
       queued(async () => {
         if (!(await confirmLeaveNow())) return

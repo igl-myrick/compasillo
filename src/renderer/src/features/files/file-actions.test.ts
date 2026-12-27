@@ -75,6 +75,7 @@ const fakeApi = (script: {
     saveThumbnail: (path, png) => {
       calls.saveThumbnail.push({ path, png })
     },
+    readThumbnail: () => Promise.resolve(null),
   }
   return { api, calls }
 }
@@ -342,6 +343,31 @@ describe('thumbnails', () => {
     await createFileActions(api, undefined, () => Promise.resolve(png)).save(false)
     await settled()
     expect(calls.saveThumbnail).toEqual([])
+  })
+
+  it('closing the app can wait until the picture is stored', async () => {
+    newArrangement()
+    const { api, calls } = fakeApi({ save: { ok: true, path: '/s.cmps' } })
+    const drawing = deferred<Uint8Array | null>()
+    const written = deferred<null>()
+    const actions = createFileActions(
+      { ...api, readThumbnail: () => written.promise },
+      undefined,
+      () => drawing.promise,
+    )
+    await actions.thumbnailStored()
+    await actions.save(false)
+    let stored = false
+    void actions.thumbnailStored().then(() => {
+      stored = true
+    })
+    drawing.resolve(png)
+    await settled()
+    expect(calls.saveThumbnail).toHaveLength(1)
+    expect(stored).toBe(false)
+    written.resolve(null)
+    await settled()
+    expect(stored).toBe(true)
   })
 
   it('saving doesn’t wait for the drawing', async () => {

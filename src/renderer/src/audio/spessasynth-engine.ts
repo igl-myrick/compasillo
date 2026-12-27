@@ -14,6 +14,9 @@ const CHANNEL = 0
 const PLAYBACK_CHANNELS = 8
 const channelOf = (run: number): number => 1 + (run % PLAYBACK_CHANNELS)
 const BANK_ID = 'main'
+/** MIDI's channel volume. The synth fades to a new value, so changing it never clicks. */
+const CHANNEL_VOLUME = 7
+const DEFAULT_VOLUME = 100
 
 const asError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(String(error))
@@ -38,6 +41,12 @@ export const createSpessasynthEngine = (): AudioEngine => {
     noteOff: (run, pitch, time) => {
       synth?.noteOff(channelOf(run), pitch, { time })
     },
+    muteRun: (run, time) => {
+      synth?.controllerChange(channelOf(run), CHANNEL_VOLUME, 0, { time })
+    },
+    unmuteRun: (run) => {
+      synth?.controllerChange(channelOf(run), CHANNEL_VOLUME, DEFAULT_VOLUME)
+    },
     setTimer: (cb, ms) => {
       const timer = setTimeout(cb, ms)
       return () => {
@@ -49,6 +58,8 @@ export const createSpessasynthEngine = (): AudioEngine => {
     transport.setHidden(document.hidden)
   }
   document.addEventListener('visibilitychange', onVisibility)
+  // It may have been hidden while the soundfont was being read.
+  onVisibility()
 
   return {
     get ready() {

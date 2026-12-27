@@ -10,6 +10,8 @@ export const createSilentEngine = (): AudioEngine => {
     latency: () => 0,
     noteOn: () => undefined,
     noteOff: () => undefined,
+    muteRun: () => undefined,
+    unmuteRun: () => undefined,
     setTimer: (cb, ms) => {
       const timer = setTimeout(cb, ms)
       return () => {

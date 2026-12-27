@@ -20,12 +20,17 @@ const note = (startTick: number, over: Partial<PlayableNote> = {}): PlayableNote
 
 type Sent = { on: boolean; run: number; pitch: number; time: number; sentAt: number }
 
+/** The synth plays every note at least this long, however soon its end comes. */
+const MIN_NOTE_S = 0.03
+
 const setup = (source: Partial<PlaybackSource> = {}) => {
   const time = createManualTime()
   let audioOffset = 0
   let frozenAt: number | null = null
   const audioNow = (): number => frozenAt ?? time.now() - audioOffset
   const sent: Sent[] = []
+  /** When each run went silent for good. */
+  const mutedFrom = new Map<number, number>()
   const transport = createTransport({
     now: audioNow,
     frameNow: () => time.now() * 1000,
@@ -33,6 +38,12 @@ const setup = (source: Partial<PlaybackSource> = {}) => {
     noteOn: (run, pitch, _velocity, at) =>
       sent.push({ on: true, run, pitch, time: at, sentAt: audioNow() }),
     noteOff: (run, pitch, at) => sent.push({ on: false, run, pitch, time: at, sentAt: audioNow() }),
+    muteRun: (run, at) => {
+      mutedFrom.set(run, at)
+    },
+    unmuteRun: (run) => {
+      mutedFrom.delete(run)
+    },
     setTimer: time.setTimer,
   })
   const full: PlaybackSource = {
@@ -60,7 +71,12 @@ const setup = (source: Partial<PlaybackSource> = {}) => {
       const [run, pitch] = key.split(':').map(Number)
       out.push({ run: run ?? 0, pitch: pitch ?? 0, from, to: Infinity })
     }
-    return out.filter((h) => h.to > h.from + 1e-9)
+    return out
+      .map((h) => ({
+        ...h,
+        to: Math.min(Math.max(h.to, h.from + MIN_NOTE_S), mutedFrom.get(h.run) ?? Infinity),
+      }))
+      .filter((h) => h.to > h.from + 1e-9)
   }
   return {
     time,
@@ -156,6 +172,17 @@ describe('pausing and seeking', () => {
     expect(fresh.map((h) => h.pitch)).toEqual([64, 60])
     const long = fresh.find((h) => h.pitch === 60)
     expect((long?.to ?? 0) - (long?.from ?? 0)).toBeCloseTo(0.5)
+  })
+
+  it('lets what was sounding ring out on pause: only the notes still queued are muted', () => {
+    const { transport, time, heard } = setup()
+    transport.play(0)
+    time.advance(0.45)
+    const pausedAt = time.now()
+    transport.pause()
+    time.advance(2)
+    expect(heard()).toHaveLength(1)
+    expect(heard()[0]?.to).toBeCloseTo(pausedAt, 6)
   })
 
   it('keeps its place while paused', () => {
@@ -273,7 +300,7 @@ describe('ending, muting and holding', () => {
 
 describe('an audio clock that stops and resumes', () => {
   it('brings the sound back in step with the picture', () => {
-    const notes = Array.from({ length: 40 }, (_, i) => note(i * 480))
+    const notes = Array.from({ length: 40 }, (_, i) => note(i * 480, { pitch: 40 + i }))
     const { transport, time, sent, freezeAudio, thawAudio } = setup({ notes, endTick: 19200 })
     transport.play(0)
     time.advance(1)
@@ -283,11 +310,11 @@ describe('an audio clock that stops and resumes', () => {
     expect(picture).toBeGreaterThan(3000)
     thawAudio()
     time.advance(1)
-    const restarted = sent.filter((s) => s.on).at(-1)
-    const expected = transport.positionTick()
-    // The newest note sent belongs to where the picture is now, not 2.5 s behind it.
-    expect(sent.filter((s) => s.on).length).toBeLessThan(8)
-    expect(restarted).toBeDefined()
-    expect(expected).toBeGreaterThan(picture)
+    // The newest note struck is the one at the picture's place (or the next, sent ahead),
+    // not six notes behind it.
+    const newest = (sent.filter((s) => s.on).at(-1)?.pitch ?? 0) - 40
+    const atPicture = Math.floor(transport.positionTick() / 480)
+    expect(newest - atPicture).toBeGreaterThanOrEqual(0)
+    expect(newest - atPicture).toBeLessThanOrEqual(1)
   })
 })

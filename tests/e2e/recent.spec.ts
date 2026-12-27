@@ -112,10 +112,36 @@ test('a recent file shows a picture of its opening, or a placeholder without one
   try {
     const page = await second.app.firstWindow()
     await expect(recentList(page).getByRole('button', { name: /Pictured/ })).toBeVisible()
+    // The placeholder also shows until main has answered.
+    expect(await page.evaluate((path) => window.api.readThumbnail(path), saved)).toBeNull()
     await expect(recentList(page).getByTestId('thumbnail-placeholder')).toBeVisible()
     await expect(recentList(page).locator('img')).toHaveCount(0)
   } finally {
     await closeApp(second.app, userData)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+test('saving while quitting still updates the picture', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'recent-e2e-'))
+  const saved = join(folder, 'Quit.cmps')
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    await createArrangement(page, 'Quit')
+    await answerSaveDialog(app, saved)
+    // The unsaved prompt's Save.
+    await answerMessageBoxes(app, 0)
+    const closed = app.waitForEvent('close')
+    await app.evaluate(({ app }) => {
+      setTimeout(() => {
+        app.quit()
+      }, 0)
+    })
+    await closed
+    expect(readdirSync(join(userData, 'thumbnails'))).toHaveLength(1)
+  } finally {
+    await closeApp(app, userData)
     rmSync(folder, { recursive: true, force: true })
   }
 })

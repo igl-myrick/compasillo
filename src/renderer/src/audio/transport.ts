@@ -28,6 +28,10 @@ export type TransportDeps = {
    */
   noteOn(run: number, pitch: number, velocity: number, time: number): void
   noteOff(run: number, pitch: number, time: number): void
+  /** Makes all of a run silent from `time` on; until then, its notes ring out. */
+  muteRun(run: number, time: number): void
+  /** Called as a run starts, since runs may share what muteRun silenced. */
+  unmuteRun(run: number): void
   /** Returns a function that cancels it. */
   setTimer(cb: () => void, ms: number): () => void
 }
@@ -99,12 +103,17 @@ export const createTransport = (deps: TransportDeps): Transport => {
     })
   }
 
-  /** Ends what sounds now, and each queued note at the moment it would start. */
+  /**
+   * Ends what sounds now, and each queued note at the moment it would start. A synth plays
+   * even such a note briefly, so the run is muted from the first of them on.
+   */
   const silence = (): void => {
     const now = deps.now()
     for (const l of live) {
       if (l.offAt === null || l.offAt > now) deps.noteOff(run, l.pitch, Math.max(l.onAt, now))
     }
+    const firstQueued = Math.min(...live.map((l) => (l.onAt > now ? l.onAt : Infinity)))
+    if (firstQueued < Infinity) deps.muteRun(run, firstQueued)
     live = []
   }
 
@@ -186,6 +195,7 @@ export const createTransport = (deps: TransportDeps): Transport => {
   const begin = (fromTick: number): void => {
     silence()
     run++
+    deps.unmuteRun(run)
     playing = true
     setAnchor(fromTick)
     lastAudio = NaN

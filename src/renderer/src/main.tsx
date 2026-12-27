@@ -6,6 +6,7 @@ import { startKeyboard } from './app/keyboard'
 import { startMenuBridge } from './app/menu-bridge'
 import { fileActions } from './features/files/app-file-actions'
 import { startDocumentSync } from './features/files/document-sync'
+import { isDirty } from './state/document-store'
 import { applySettingsView, startSettingsSync } from './state/settings-store'
 import { startThemeSync } from './state/theme-sync'
 import { useUiStore } from './state/ui-store'
@@ -17,6 +18,19 @@ const root = rootElement
 
 // The chrome and the canvas read the same theme, which follows the project's hand colors.
 startThemeSync()
+
+/** A save on the way out also draws the start screen's picture, which isn't worth a long wait. */
+const MAX_THUMBNAIL_WAIT_MS = 1000
+
+async function closeWhenSaved(): Promise<void> {
+  if (!(await fileActions.confirmLeave())) return
+  const wasDirty = isDirty()
+  const tooLong = new Promise((resolve) => setTimeout(resolve, MAX_THUMBNAIL_WAIT_MS))
+  await Promise.race([fileActions.thumbnailStored(), tooLong])
+  // Something was edited during the wait, so ask about that too.
+  if (!wasDirty && isDirty()) await closeWhenSaved()
+  else window.api.confirmClose()
+}
 
 async function start(): Promise<void> {
   // The platform comes from main, never from the user agent.
@@ -45,9 +59,7 @@ async function start(): Promise<void> {
   // Closing the window or quitting with unsaved changes: main holds the close until
   // the user has answered here.
   window.api.onCloseRequested(() => {
-    void fileActions.confirmLeave().then((ok) => {
-      if (ok) window.api.confirmClose()
-    })
+    void closeWhenSaved()
   })
   startKeyboard(info.platform)
 

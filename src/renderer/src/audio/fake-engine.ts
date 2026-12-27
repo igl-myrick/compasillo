@@ -27,6 +27,8 @@ export const createFakeEngine = (): FakeEngine => {
     latency: () => 0,
     noteOn: (_run, pitch) => void played.push(pitch),
     noteOff: () => undefined,
+    muteRun: () => undefined,
+    unmuteRun: () => undefined,
     setTimer: time.setTimer,
   })
   const setSource = transport.setSource
