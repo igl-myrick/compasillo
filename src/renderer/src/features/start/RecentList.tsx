@@ -54,7 +54,7 @@ function Thumbnail({ path }: { path: string }): React.JSX.Element {
   )
 }
 
-// UI_SPEC §5. Each row opens its file; the side button is Showcase (slice 6) or, for a
+// UI_SPEC §5. Each row opens its file; the side button is Showcase or, for a
 // file that has gone missing, Remove.
 export function RecentList(): React.JSX.Element | null {
   const recent = useSettingsStore((s) => s.recent)
@@ -90,7 +90,12 @@ export function RecentList(): React.JSX.Element | null {
               )}
             </button>
             {entry.exists ? (
-              <Button className={styles.side} disabled>
+              <Button
+                className={styles.side}
+                onClick={() => {
+                  void fileActions.openInShowcase(entry.path)
+                }}
+              >
                 Showcase ▶
               </Button>
             ) : (

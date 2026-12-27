@@ -34,6 +34,8 @@ export interface FileActions {
   save(saveAs: boolean): Promise<boolean>
   openFromDialog(): Promise<void>
   openPath(path: string): Promise<void>
+  /** Straight into Showcase, except a repaired file, whose notice is only in the Editor. */
+  openInShowcase(path: string): Promise<void>
   /** Parses and opens; on failure shows the message and changes nothing. */
   openText(file: OpenedFile): Promise<boolean>
   close(): Promise<void>
@@ -45,11 +47,13 @@ export const REPAIR_BANNER =
 /**
  * `commitTyping` commits text still being typed in a field, so a save includes it and
  * the unsaved prompt knows about it. `renderThumbnail` draws the recent list's picture.
+ * `showShowcase` switches from the arrangement just opened to Showcase.
  */
 export const createFileActions = (
   api: FileApi,
   commitTyping: () => void = () => {},
   renderThumbnail: (project: Project) => Promise<Uint8Array | null> = () => Promise.resolve(null),
+  showShowcase: () => void = () => {},
 ): FileActions => {
   // One action at a time: a file double-clicked while a Save dialog is up must wait, or
   // the save would finish on the wrong arrangement. The functions named …Now run inside
@@ -99,7 +103,7 @@ export const createFileActions = (
     return choice === 'discard'
   }
 
-  const openText = async (file: OpenedFile): Promise<boolean> => {
+  const openText = async (file: OpenedFile, inShowcase = false): Promise<boolean> => {
     const result = loadProject(file.text)
     if (!result.ok) {
       await api.showError(loadErrorMessage(result.error.code, APP_NAME))
@@ -108,12 +112,13 @@ export const createFileActions = (
     startArrangement(result.project, { path: file.path, needsSave: result.needsSave })
     updateThumbnail(result.project, file.path)
     if (result.repairs.length > 0) useUiStore.getState().showBanner(REPAIR_BANNER)
+    else if (inShowcase) showShowcase()
     return true
   }
 
-  const openResult = async (result: OpenResult): Promise<void> => {
+  const openResult = async (result: OpenResult, inShowcase = false): Promise<void> => {
     if (result.ok) {
-      await openText(result.file)
+      await openText(result.file, inShowcase)
       return
     }
     if (result.reason === 'io') await api.showError(IO_OPEN_MESSAGE, result.message)
@@ -133,6 +138,11 @@ export const createFileActions = (
       queued(async () => {
         if (!(await confirmLeaveNow())) return
         await openResult(await api.readFile(path))
+      }),
+    openInShowcase: (path) =>
+      queued(async () => {
+        if (!(await confirmLeaveNow())) return
+        await openResult(await api.readFile(path), true)
       }),
     close: () =>
       queued(async () => {

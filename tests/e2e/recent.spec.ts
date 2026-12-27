@@ -51,7 +51,14 @@ test('a saved file appears in the recent list and opens from it and from the men
     const row = recentList(page).getByRole('button', { name: /Recent one/ })
     await expect(row).toBeVisible()
     await expect(row).toContainText('today')
-    await expect(recentList(page).getByRole('button', { name: 'Showcase ▶' })).toBeDisabled()
+
+    // Straight into Showcase and back, with nothing to save.
+    await recentList(page).getByRole('button', { name: 'Showcase ▶' }).click()
+    await expect(page.getByTestId('showcase')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(row).toBeVisible()
+    expect(await messageBoxes(app)).toEqual([])
 
     await row.click()
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()

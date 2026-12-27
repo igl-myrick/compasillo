@@ -11,7 +11,7 @@ import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useThumbnailStore } from '../../state/thumbnail-store'
 import { useUiStore } from '../../state/ui-store'
-import { createFileActions, type FileApi } from './file-actions'
+import { createFileActions, REPAIR_BANNER, type FileApi } from './file-actions'
 
 // Read as text by Vite, so the test needs no Node APIs in the renderer's type project.
 import basicV1 from '../../../../../tests/fixtures/projects/basic-v1.cmps?raw'
@@ -248,6 +248,49 @@ describe('openPath and close', () => {
     await createFileActions(api).close()
     expect(useUiStore.getState().screen).toBe('editor')
   })
+})
+
+describe('openInShowcase', () => {
+  const opened = (name: string): OpenResult => ({
+    ok: true,
+    file: { path: '/b.cmps', text: fixture(name) },
+  })
+  const openInShowcase = async (open: OpenResult) => {
+    const { api, calls } = fakeApi({ open })
+    const showcase = () => {
+      useUiStore.getState().openShowcase('start')
+    }
+    await createFileActions(api, undefined, undefined, showcase).openInShowcase('/b.cmps')
+    return calls
+  }
+
+  it('opens the file in Showcase, to go back to the start screen from', async () => {
+    const calls = await openInShowcase(opened('basic-v1.cmps'))
+    expect(calls.readFile).toEqual(['/b.cmps'])
+    expect(useProjectStore.getState().project?.title).toBe('Fixture')
+    expect(useUiStore.getState().screen).toBe('showcase')
+    expect(useUiStore.getState().showcaseFrom).toBe('start')
+    expect(isDirty()).toBe(false)
+  })
+
+  it('a repaired file opens in the Editor, where its notice is seen', async () => {
+    await openInShowcase(opened('overlapping-v1.cmps'))
+    expect(useUiStore.getState().screen).toBe('editor')
+    expect(useUiStore.getState().banner).toBe(REPAIR_BANNER)
+  })
+
+  it.each([
+    ['isn’t a project', opened('wrong-format.json')],
+    ['can’t be read', { ok: false, reason: 'io', message: 'ENOENT' }],
+  ] satisfies [string, OpenResult][])(
+    'a file that %s shows the message and stays on the start screen',
+    async (_name, open) => {
+      const calls = await openInShowcase(open)
+      expect(calls.showError).toHaveLength(1)
+      expect(useUiStore.getState().screen).toBe('start')
+      expect(useProjectStore.getState().project).toBeNull()
+    },
+  )
 })
 
 describe('thumbnails', () => {
