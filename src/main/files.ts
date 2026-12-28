@@ -101,8 +101,8 @@ export const writeFileAtomic = async (
 // Characters Windows forbids in file names; macOS and Linux forbid a subset.
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f]/g
 
-/** A file name for the Save dialog, from the arrangement's title. */
-export const defaultFileName = (title: string): string => {
+/** A file name for the Save and Export dialogs, from the arrangement's title. */
+export const defaultFileName = (title: string, extension: string = PROJECT_EXTENSION): string => {
   const name = title.replace(FORBIDDEN, '').replace(/^[\s.]+|[\s.]+$/g, '')
-  return `${name || DEFAULT_TITLE}.${PROJECT_EXTENSION}`
+  return `${name || DEFAULT_TITLE}.${extension}`
 }

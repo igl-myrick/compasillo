@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { APP_NAME } from '@shared/constants'
 import type {
+  ExportResult,
   ImportDialogResult,
   OpenResult,
   SaveRequest,
@@ -9,6 +10,7 @@ import type {
 } from '@shared/ipc'
 import { createProject } from '../../model/factory'
 import { sequentialIds } from '../../model/ids'
+import { addNotes } from '../../model/commands/notes'
 import { setMetadata } from '../../model/commands/project'
 import { loadProject } from '../../model/persistence'
 import type { Project } from '../../model/types'
@@ -17,6 +19,7 @@ import { performEdit } from '../../state/editing'
 import { useProjectStore } from '../../state/project-store'
 import { useThumbnailStore } from '../../state/thumbnail-store'
 import { useUiStore } from '../../state/ui-store'
+import { importMidi } from '../../midi/import-midi'
 import { buildMidi, note } from '../../midi/testing/build-midi'
 import { createFileActions, REPAIR_BANNER, type FileApi } from './file-actions'
 
@@ -43,6 +46,7 @@ type Calls = {
   saveFile: SaveRequest[]
   readFile: string[]
   importDialogs: number
+  exportMidi: Uint8Array[]
   confirmUnsaved: string[]
   showError: { message: string; detail: string | undefined }[]
   saveThumbnail: { path: string; png: Uint8Array }[]
@@ -54,11 +58,13 @@ const fakeApi = (script: {
   choice?: UnsavedChoice
   open?: OpenResult
   midi?: ImportDialogResult
+  export?: ExportResult
 }): { api: FileApi; calls: Calls } => {
   const calls: Calls = {
     saveFile: [],
     readFile: [],
     importDialogs: 0,
+    exportMidi: [],
     confirmUnsaved: [],
     showError: [],
     saveThumbnail: [],
@@ -72,6 +78,10 @@ const fakeApi = (script: {
     importMidiDialog: () => {
       calls.importDialogs++
       return Promise.resolve(script.midi ?? { ok: false, reason: 'canceled' })
+    },
+    exportMidi: (bytes) => {
+      calls.exportMidi.push(bytes)
+      return Promise.resolve(script.export ?? { ok: true })
     },
     saveFile: (request) => {
       calls.saveFile.push(request)
@@ -317,7 +327,7 @@ describe('importMidi', () => {
   const showcase = () => {
     useUiStore.getState().openShowcase('start')
   }
-  const importMidi = async (
+  const runImport = async (
     script: Parameters<typeof fakeApi>[0],
     target: 'editor' | 'showcase' = 'editor',
   ) => {
@@ -328,13 +338,13 @@ describe('importMidi', () => {
 
   it('asks about unsaved work first, and Cancel shows no dialog', async () => {
     newArrangement()
-    const calls = await importMidi({ choice: 'cancel', midi: good })
+    const calls = await runImport({ choice: 'cancel', midi: good })
     expect(calls.confirmUnsaved).toEqual(['Song'])
     expect(calls.importDialogs).toBe(0)
   })
 
   it('opens the file in the Editor, titled, unsaved and with a report', async () => {
-    await importMidi({ midi: good })
+    await runImport({ midi: good })
     expect(useProjectStore.getState().project?.title).toBe('My tune')
     expect(useDocumentStore.getState().path).toBeNull()
     expect(isDirty()).toBe(true)
@@ -343,7 +353,7 @@ describe('importMidi', () => {
   })
 
   it('opens it in Showcase, from the start screen, keeping the report', async () => {
-    await importMidi({ midi: good }, 'showcase')
+    await runImport({ midi: good }, 'showcase')
     expect(useUiStore.getState().screen).toBe('showcase')
     expect(useUiStore.getState().showcaseFrom).toBe('start')
     expect(useUiStore.getState().importReport?.notes).toBe(2)
@@ -373,11 +383,66 @@ describe('importMidi', () => {
       performEdit(setMetadata, { title: 'Edited' })
       useDocumentStore.getState().markSaved('/a.cmps')
       const { project, history } = useProjectStore.getState()
-      const calls = await importMidi({ midi })
+      const calls = await runImport({ midi })
       expect(calls.showError).toEqual(errors)
       expect(useProjectStore.getState().project).toBe(project)
       expect(useProjectStore.getState().history).toBe(history)
       expect(useUiStore.getState().importReport).toBeNull()
+    },
+  )
+})
+
+describe('exportMidi', () => {
+  const withNote = (): void => {
+    newArrangement()
+    performEdit(addNotes, {
+      trackId: useProjectStore.getState().project?.tracks[0]?.id ?? '',
+      notes: [{ pitch: 60, startTick: 0, durationTicks: 480, velocity: 80, hand: null }],
+    })
+  }
+
+  it('writes the notes, with text still being typed as the title', async () => {
+    withNote()
+    const { api, calls } = fakeApi({})
+    await createFileActions(api, () => {
+      performEdit(setMetadata, { title: 'Typed' })
+    }).exportMidi()
+    const [bytes] = calls.exportMidi
+    const read = importMidi(bytes ?? new Uint8Array(), '', () => 'id')
+    expect(read.ok && read.report.notes).toBe(1)
+    expect(new TextDecoder().decode(bytes)).toContain('Typed')
+  })
+
+  it('leaves the arrangement unsaved, with its path and history', async () => {
+    withNote()
+    useDocumentStore.getState().markSaved('/a.cmps')
+    performEdit(setMetadata, { title: 'Edited' })
+    const { project, history } = useProjectStore.getState()
+    const { api, calls } = fakeApi({})
+    await createFileActions(api).exportMidi()
+    expect(calls.exportMidi).toHaveLength(1)
+    expect(isDirty()).toBe(true)
+    expect(useDocumentStore.getState().path).toBe('/a.cmps')
+    expect(useProjectStore.getState().project).toBe(project)
+    expect(useProjectStore.getState().history).toBe(history)
+    expect(calls.saveFile).toEqual([])
+    expect(calls.showError).toEqual([])
+  })
+
+  it.each([
+    ['canceled', { ok: false, reason: 'canceled' }, []],
+    [
+      'a failure',
+      { ok: false, reason: 'io', message: 'ENOSPC' },
+      [{ message: "This file couldn't be saved.", detail: 'ENOSPC' }],
+    ],
+  ] satisfies [string, ExportResult, Calls['showError']][])(
+    '%s shows only what went wrong',
+    async (_name, result, errors) => {
+      withNote()
+      const { api, calls } = fakeApi({ export: result })
+      await createFileActions(api).exportMidi()
+      expect(calls.showError).toEqual(errors)
     },
   )
 })

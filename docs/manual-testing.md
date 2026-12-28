@@ -184,6 +184,16 @@ On macOS and Linux:
 - [ ] Import into Showcase opens the piece there. ‹ Start asks to save, and ‹ Editor goes on to the Editor with the import summary at the top.
 - [ ] A file whose name has an accent or non-Latin letters imports with the right title.
 
+## Slice 7: MIDI export
+
+On macOS and Linux:
+
+- [ ] Export MIDI… in the File menu (Cmd+E, Ctrl+E on Linux) shows a native dialog that starts in the project's folder, or in Documents for an unsaved arrangement, and suggests the title as the file name. It's grayed out until the arrangement has notes.
+- [ ] Typing a name without `.mid` still exports a file that Import MIDI… reads. Note whether your dialog added the extension.
+- [ ] Exporting onto a file that already exists asks before replacing it.
+- [ ] Exporting doesn't clear the unsaved mark, and doesn't change the title bar.
+- [ ] The exported file opens in another program, such as MuseScore, with the two hands apart and the right key, meter and tempo.
+
 ## Showcase frame rate
 
 Run by hand, since CI machines have no real GPU. It plays a dense piece (40 notes a second) full screen for 20 seconds at the display's own size, then at 4K-equivalent, and fails if more than 1% of the frames at the display's own size take over 20 ms:

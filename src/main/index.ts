@@ -19,6 +19,7 @@ import {
   type AppInfo,
   type AppPlatform,
   type DocumentInfo,
+  type ExportResult,
   type ImportDialogResult,
   type MenuState,
   type OpenResult,
@@ -28,6 +29,7 @@ import {
 import {
   confirmUnsavedSchema,
   documentInfoSchema,
+  exportMidiSchema,
   fullScreenSchema,
   keyLabelsSchema,
   menuStateSchema,
@@ -128,10 +130,9 @@ const PROJECT_FILTERS: FileFilter[] = [
   { name: 'All files', extensions: ['*'] },
 ]
 
-const MIDI_FILTERS: FileFilter[] = [
-  { name: 'MIDI files', extensions: [...MIDI_EXTENSIONS] },
-  { name: 'All files', extensions: ['*'] },
-]
+const MIDI_FILTER: FileFilter = { name: 'MIDI files', extensions: [...MIDI_EXTENSIONS] }
+
+const MIDI_FILTERS: FileFilter[] = [MIDI_FILTER, { name: 'All files', extensions: ['*'] }]
 
 const leaving = createLeaving({
   closeWindow: () => {
@@ -318,6 +319,37 @@ async function importFromDialog(event: IpcMainInvokeEvent): Promise<ImportDialog
   return path ? readMidiFile(path) : { ok: false, reason: 'canceled' }
 }
 
+/** Where to save, starting in the arrangement's folder; null when canceled. */
+async function chooseTarget(
+  event: IpcMainInvokeEvent,
+  extension: string,
+  filters: FileFilter[],
+): Promise<string | null> {
+  const folder = documentInfo?.path ? dirname(documentInfo.path) : app.getPath('documents')
+  const options = {
+    defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '', extension)),
+    filters,
+    // Linux replaces an existing file unasked without this; the others always ask.
+    properties: ['showOverwriteConfirmation' as const],
+  }
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const result = await (window
+    ? dialog.showSaveDialog(window, options)
+    : dialog.showSaveDialog(options))
+  return result.canceled ? null : result.filePath || null
+}
+
+async function exportMidi(event: IpcMainInvokeEvent, bytes: Uint8Array): Promise<ExportResult> {
+  const target = await chooseTarget(event, MIDI_EXTENSIONS[0], [MIDI_FILTER])
+  if (!target) return { ok: false, reason: 'canceled' }
+  try {
+    await writeFileAtomic(target, bytes)
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, reason: 'io', message: e instanceof Error ? e.message : String(e) }
+  }
+}
+
 async function saveDocument(
   event: IpcMainInvokeEvent,
   text: string,
@@ -325,19 +357,8 @@ async function saveDocument(
 ): Promise<SaveResult> {
   let target = !saveAs && documentInfo?.path ? documentInfo.path : null
   if (!target) {
-    const folder = documentInfo?.path ? dirname(documentInfo.path) : app.getPath('documents')
-    const options = {
-      defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '')),
-      filters: PROJECT_FILTERS,
-      // Linux replaces an existing file unasked without this; the others always ask.
-      properties: ['showOverwriteConfirmation' as const],
-    }
-    const window = BrowserWindow.fromWebContents(event.sender)
-    const result = await (window
-      ? dialog.showSaveDialog(window, options)
-      : dialog.showSaveDialog(options))
-    if (result.canceled || !result.filePath) return { ok: false, reason: 'canceled' }
-    target = result.filePath
+    target = await chooseTarget(event, PROJECT_EXTENSION, PROJECT_FILTERS)
+    if (!target) return { ok: false, reason: 'canceled' }
     paths.allow(target)
   }
   try {
@@ -358,6 +379,10 @@ function registerFileHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.midiImportDialog, (event, payload: unknown) => {
     checked(event, noPayloadSchema, payload)
     return importFromDialog(event)
+  })
+  ipcMain.handle(IPC_CHANNELS.midiExport, (event, payload: unknown) => {
+    const { bytes } = checked(event, exportMidiSchema, payload)
+    return exportMidi(event, bytes)
   })
   ipcMain.handle(IPC_CHANNELS.fileRead, async (event, payload: unknown): Promise<OpenResult> => {
     const { path } = checked(event, readFileSchema, payload)

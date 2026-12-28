@@ -3,6 +3,7 @@
 // side parses and serializes.
 import { APP_NAME } from '@shared/constants'
 import type { OpenedFile, OpenResult, PreloadApi } from '@shared/ipc'
+import { exportMidi } from '../../midi/export-midi'
 import { importMidi } from '../../midi/import-midi'
 import { loadProject, serializeProject } from '../../model/persistence'
 import type { Project } from '../../model/types'
@@ -29,6 +30,7 @@ export type FileApi = Pick<
   PreloadApi,
   | 'openFileDialog'
   | 'importMidiDialog'
+  | 'exportMidi'
   | 'readFile'
   | 'saveFile'
   | 'confirmUnsaved'
@@ -48,6 +50,8 @@ export interface FileActions {
   openInShowcase(path: string): Promise<void>
   /** Opens a MIDI file as a new, unsaved arrangement; on failure changes nothing. */
   importMidi(target: 'editor' | 'showcase'): Promise<void>
+  /** Writes a MIDI copy; the arrangement stays as unsaved as it was. */
+  exportMidi(): Promise<void>
   /** Parses and opens; on failure shows the message and changes nothing. */
   openText(file: OpenedFile): Promise<boolean>
   close(): Promise<void>
@@ -159,6 +163,16 @@ export const createFileActions = (
     if (target === 'showcase') showShowcase()
   }
 
+  const exportMidiNow = async (): Promise<void> => {
+    commitTyping()
+    const { project } = useProjectStore.getState()
+    if (!project) return
+    const result = await api.exportMidi(exportMidi(project))
+    if (!result.ok && result.reason === 'io') {
+      await api.showError(SAVE_FAILED_MESSAGE, result.message)
+    }
+  }
+
   return {
     confirmLeave: () => queued(confirmLeaveNow),
     save: (saveAs) => queued(() => saveNow(saveAs)),
@@ -182,6 +196,7 @@ export const createFileActions = (
       queued(async () => {
         if (await confirmLeaveNow()) await importMidiNow(target)
       }),
+    exportMidi: () => queued(exportMidiNow),
     thumbnailStored: () => thumbnail,
     close: () =>
       queued(async () => {

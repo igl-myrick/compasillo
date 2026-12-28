@@ -55,6 +55,9 @@ export const startCommandSync = (): (() => void) => {
 const hasArrangement = (ctx: CommandContext): boolean => ctx.hasArrangement
 /** For what only the Editor has: its views, drawers and playhead. */
 const inEditor = (ctx: CommandContext): boolean => ctx.hasArrangement && !ctx.showcase
+/** Something to hear or export. */
+const withNotes = (ctx: CommandContext): boolean =>
+  ctx.hasArrangement && canPlay(useProjectStore.getState().project)
 
 const view = (): ReturnType<typeof useViewStore.getState> => useViewStore.getState()
 
@@ -113,9 +116,7 @@ const registerShowcaseCommands = (): void => {
 }
 
 const registerPlaybackCommands = (): void => {
-  registerCommand('playback.toggle', playback.toggle, {
-    isEnabled: (ctx) => ctx.hasArrangement && canPlay(useProjectStore.getState().project),
-  })
+  registerCommand('playback.toggle', playback.toggle, { isEnabled: withNotes })
   registerCommand(
     'playback.toStart',
     () => {
@@ -154,6 +155,13 @@ export const registerAppCommands = (): void => {
   registerCommand('file.import', () => {
     void fileActions.importMidi('editor')
   })
+  registerCommand(
+    'file.export',
+    () => {
+      void fileActions.exportMidi()
+    },
+    { isEnabled: withNotes },
+  )
   registerCommand(
     'file.save',
     () => {

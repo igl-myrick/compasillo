@@ -29,6 +29,9 @@ export type ImportDialogResult =
   | { ok: false; reason: 'canceled' }
   | { ok: false; reason: 'io'; message: string }
 
+export type ExportResult =
+  { ok: true } | { ok: false; reason: 'canceled' } | { ok: false; reason: 'io'; message: string }
+
 export type SaveResult =
   | { ok: true; path: string }
   | { ok: false; reason: 'canceled' }
@@ -55,6 +58,8 @@ export interface IpcChannels {
   'file:open-dialog': { request: undefined; response: OpenResult }
   /** Shows the Import dialog; the chosen MIDI file is read and returned. */
   'midi:import-dialog': { request: undefined; response: ImportDialogResult }
+  /** Asks where, then writes. Never touches the arrangement's own file. */
+  'midi:export': { request: { bytes: Uint8Array }; response: ExportResult }
   /** Only a path main handed out earlier; anything else is 'not-allowed'. */
   'file:read': { request: { path: string }; response: OpenResult }
   /** Writes to the document's path, or asks for one when there's none or saveAs is set. */
@@ -114,6 +119,7 @@ export const IPC_CHANNELS = {
   menuSetKeyLabels: 'menu:set-key-labels',
   fileOpenDialog: 'file:open-dialog',
   midiImportDialog: 'midi:import-dialog',
+  midiExport: 'midi:export',
   fileRead: 'file:read',
   fileSave: 'file:save',
   documentConfirmUnsaved: 'document:confirm-unsaved',
@@ -145,6 +151,7 @@ export interface PreloadApi {
   setKeyLabels(labels: Record<string, string>): void
   openFileDialog(): Promise<OpenResult>
   importMidiDialog(): Promise<ImportDialogResult>
+  exportMidi(bytes: Uint8Array): Promise<ExportResult>
   readFile(path: string): Promise<OpenResult>
   saveFile(request: SaveRequest): Promise<SaveResult>
   confirmUnsaved(title: string): Promise<UnsavedChoice>

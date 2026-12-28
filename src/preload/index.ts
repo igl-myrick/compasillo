@@ -4,6 +4,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IPC_CHANNELS,
   type AppInfo,
+  type ExportResult,
   type ImportDialogResult,
   type IpcChannels,
   type OpenResult,
@@ -41,6 +42,8 @@ const api: PreloadApi = {
   openFileDialog: () => ipcRenderer.invoke(IPC_CHANNELS.fileOpenDialog) as Promise<OpenResult>,
   importMidiDialog: () =>
     ipcRenderer.invoke(IPC_CHANNELS.midiImportDialog) as Promise<ImportDialogResult>,
+  exportMidi: (bytes) =>
+    ipcRenderer.invoke(IPC_CHANNELS.midiExport, { bytes }) as Promise<ExportResult>,
   readFile: (path) => ipcRenderer.invoke(IPC_CHANNELS.fileRead, { path }) as Promise<OpenResult>,
   saveFile: (request) => ipcRenderer.invoke(IPC_CHANNELS.fileSave, request) as Promise<SaveResult>,
   confirmUnsaved: (title) =>
