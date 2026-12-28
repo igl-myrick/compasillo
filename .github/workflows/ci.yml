@@ -69,4 +69,4 @@ jobs:
             !dist/mac*
             !dist/builder-*.yml
             !dist/builder-*.yaml
-          retention-days: 7
+          retention-days: 30

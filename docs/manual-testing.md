@@ -1,21 +1,33 @@
 # Manual testing on macOS and Linux
 
-CI runs the unit and end-to-end tests on Windows, macOS and Linux, but some things can only be checked by a person at a real machine: real key presses that go through the native menus, desktop-environment quirks, trackpads, displays and audio. This list collects every item a slice flagged for hand testing. Tick an item when it has been checked, and note the OS version, desktop (for Linux) and keyboard layout.
+CI runs the unit and end-to-end tests on Windows, macOS and Linux, but some things can only be checked by a person at a real machine: real key presses that go through the native menus, desktop-environment quirks, trackpads, displays and audio. This list collects every item a slice flagged for hand testing.
 
-Build from the branch or pull request named on the item (`pnpm install`, then `pnpm dev`, or `pnpm package` for an installer).
+## How to test
+
+**Get an installer.** Open the newest green CI run for the pull request or `main` on GitHub, sign in (a free account is enough), and download `installers-Windows`, `installers-macOS` or `installers-Linux` under Artifacts. They're deleted after 30 days.
+
+- **Windows 10 or 11:** unzip, then run `Compasillo Setup`. The app isn't signed, so if SmartScreen appears, choose More info → Run anyway.
+- **macOS:** unzip, then open the `arm64` DMG on Apple Silicon, or the other one on Intel. Drag the app to Applications and open it. When macOS blocks it, go to System Settings → Privacy & Security → Open Anyway.
+- **Fedora:** unzip, then `sudo dnf install ./*.rpm`
+- **Ubuntu or Debian:** unzip, then `sudo apt install ./*.deb`
+- **Any Linux, without installing:** `chmod +x *.AppImage`, then run it. It doesn't register `.cmps` files.
+
+**Or build it yourself**, with Git, Node.js 24 and pnpm: `pnpm install`, then `pnpm dev` to run it or `pnpm package` for an installer in `dist/`. Each system builds only its own installers. On Linux, the `.rpm` also needs rpm's build tools (`rpm-build` on Fedora, `rpm` on Ubuntu).
+
+**When you tick an item,** note the date, OS version, desktop (on Linux) and keyboard layout.
 
 ## macOS
 
-No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notarized, so the first launch needs right-click → Open.
+No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notarized, so macOS blocks the first launch (see How to test).
 
-### Slice 3: UI fundamentals (PR #4, merged)
+### Slice 3: UI fundamentals
 - [ ] Menus: the app menu, the Window menu, Cmd shortcuts in the menus, and Ctrl+Cmd+F for full screen.
 - [ ] Typing in a text field (Space, E, 3) types the character and doesn't trigger a shortcut.
 - [ ] Trackpad pinch and Cmd+scroll zoom the arrangement, not the whole page.
 - [ ] Moving the window between a Retina and a non-Retina display keeps notes and text crisp.
 - [ ] Shortcut labels on a non-US keyboard layout show that keyboard's characters.
 
-### Slice 4: Editing (PR #5)
+### Slice 4: Editing
 - [ ] Cmd+Z, Cmd+Shift+Z and Cmd+A pressed as keys undo, redo and select all notes. (CI clicks the menu items instead of pressing the keys.)
 - [ ] Cmd+C, Cmd+X, Cmd+V and Cmd+D pressed as keys copy, cut, paste and duplicate notes. Inside a text field they act on the text instead.
 - [ ] Cmd+3 toggles triplet grid values exactly once per press (it shouldn't also fire a second time through the menu).
@@ -24,7 +36,7 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on.
 - [ ] Audio in the packaged app (`pnpm package`, then open the DMG's app): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the app bundle.
 
-### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
+### Slice 5: Arrangement and files
 - [ ] Cmd+S, Cmd+Shift+S and Cmd+O pressed as keys save, save as and open. (CI clicks the menu items instead of pressing the keys.)
 - [ ] The native Open and Save dialogs: the "All files" choice lets you pick a project with another extension, and the Save dialog suggests the title as the file name.
 - [ ] With unsaved changes, Cmd+Q asks Save / Don't Save / Cancel. Cancel keeps the app open with the arrangement; Don't Save quits.
@@ -46,12 +58,12 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Holding an arrow key in the color picker's square changes the color step by step, and one Undo takes it all back.
 - [ ] In the Project drawer, typing a new title and pressing Cmd+S without leaving the field saves the new title.
 
-### Click and copy-drag (branch `fix/click-and-copy-drag`)
+### Click and copy-drag
 - [ ] Cmd-click adds and removes notes, Shift-click selects a box of notes, and Cmd+Shift-click adds one.
 - [ ] Cmd+drag on a note copies it, with the copy cursor, and Option held as well flips snapping. Letting go of Cmd before the mouse button still copies.
 - [ ] Ctrl-click, macOS's right-click, doesn't toggle or copy notes.
 
-### Files and window fixes (branch `fix/files-and-window-leftovers`)
+### Files and window fixes
 - [ ] With the window closed and the app still in the dock, File › New opens a window with the New dialog, File › Open… opens one with the Open dialog, and Settings… one with the Settings dialog. Save, Save As and the close item are grayed out; Open Recent still works.
 - [ ] With a new, unsaved arrangement: Cmd+Q, Save, then Cancel in the Save dialog keeps the app open. Closing the window afterwards with Don't Save leaves the app in the dock.
 - [ ] Saving a project opened through a symbolic link keeps the link (`ls -l`), and saving any project keeps its permissions.
@@ -60,13 +72,13 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 
 Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (GNOME, KDE, …), and note which.
 
-### Slice 3: UI fundamentals (PR #4, merged)
+### Slice 3: UI fundamentals
 - [ ] Typing in a text field (Space, E, 3) types the character and doesn't trigger a shortcut.
 - [ ] Touchpad pinch and Ctrl+scroll zoom the arrangement, not the whole page.
 - [ ] Moving the window between displays with different scaling keeps notes and text crisp.
 - [ ] Shortcut labels on a non-US keyboard layout show that keyboard's characters.
 
-### Slice 4: Editing (PR #5)
+### Slice 4: Editing
 - [ ] Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y and Ctrl+A undo, redo and select all notes.
 - [ ] Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D copy, cut, paste and duplicate notes, each exactly once per press. Inside a text field they act on the text instead.
 - [ ] Alt-drag on a note flips snapping for that drag. Many desktops use Alt-drag to move windows; note whether yours does, and whether the app still gets the drag.
@@ -74,7 +86,7 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] Audio: the first note placed after launch is heard (audio starts on the first click or key press), notes stop after their length, and Playback → Preview Note Audio turns previews off and on. Note the sound system (PipeWire, PulseAudio).
 - [ ] Audio in the packaged app (AppImage, .deb and .rpm from `pnpm package`): previews sound, which shows the audio worklet and its WebAssembly decoder load from inside the packaged app.
 
-### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
+### Slice 5: Arrangement and files
 - [ ] The native Open and Save dialogs appear (GTK or the KDE portal, depending on the desktop). The "All files" choice lets you pick a project with another extension.
 - [ ] Save As… onto a file that already exists asks before replacing it.
 - [ ] Saving with a name typed without `.cmps` still saves a file that Open… reads back. Note whether your dialog added the extension.
@@ -93,17 +105,17 @@ Tested by CI on Ubuntu LTS. Check by hand on Fedora and on any desktop you use (
 - [ ] Holding an arrow key in the color picker's square changes the color step by step, and one Undo takes it all back.
 - [ ] In the Project drawer, typing a new title and pressing Ctrl+S without leaving the field saves the new title.
 
-### Click and copy-drag (branch `fix/click-and-copy-drag`)
+### Click and copy-drag
 - [ ] Ctrl+drag on a note copies it, with the copy cursor. Ctrl+Alt+drag flips snapping for the copy; note whether your desktop takes that drag.
 
-### Files and window fixes (branch `fix/files-and-window-leftovers`)
+### Files and window fixes
 - [ ] Saving a project opened through a symbolic link keeps the link (`ls -l`), and saving any project keeps its permissions. Saving to a USB stick or network folder works.
 
 ## Windows
 
 CI covers Windows, but not an installed app.
 
-### Slice 5: Arrangement and files (branch `slice-5/arrangement-and-files`)
+### Slice 5: Arrangement and files
 - [ ] After installing with the NSIS installer (`pnpm package`), `.cmps` files show the app's icon, and double-clicking one opens it, with the app not running and with it running (the running window comes to the front).
 
 ## Any OS: other keyboard layouts
@@ -115,7 +127,7 @@ CI covers Windows, but not an installed app.
 
 - Windows: Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D (slice 4), checked by the maintainer on 2026-12-04.
 
-## Review fixes (branch `fix/review-findings`)
+## Review fixes
 
 On macOS and Linux:
 
@@ -123,7 +135,7 @@ On macOS and Linux:
 - [ ] After clicking Falling, Roll, L or R with the mouse, the arrow keys move the selected notes.
 - [ ] With notes selected and Split… or the color picker open, Cmd+arrow (Ctrl+arrow on Linux) leaves the notes where they are.
 
-## Slice 6: Playback in the Editor (branch `slice-6/showcase`)
+## Slice 6: Playback in the Editor
 
 On macOS and Linux:
 
@@ -133,7 +145,7 @@ On macOS and Linux:
 - [ ] Playback carries on evenly while the window is minimized or covered, and after it comes back.
 - [ ] Unplugging or switching the audio device while playing doesn't stop the playhead, and sound comes back in step with it.
 
-## Slice 6: Showcase (branch `slice-6/showcase`)
+## Slice 6: Showcase
 
 On macOS and Linux:
 
@@ -151,7 +163,7 @@ On macOS and Linux:
 - [ ] Showcase ▶ on a recent file opens it straight in Showcase. ‹ Start and Esc go back to the start screen without asking to save.
 - [ ] A real piece, screen-recorded from the title card to the end, is a clean video: no controls, no mouse cursor, nothing skipped, and sound in step with the picture.
 
-## Drag-select and the playable keyboard (branch `fix/select-and-keys`)
+## Drag-select and the playable keyboard
 
 On macOS and Linux:
 
@@ -162,7 +174,7 @@ On macOS and Linux:
 - [ ] Switching to another app with a key held (Cmd+Tab, Alt+Tab on Linux) stops the note.
 - [ ] Keys sound over the music while it plays, and no note of the arrangement is cut short.
 
-## Slice 7: MIDI import (branch `slice-7/midi-and-release`)
+## Slice 7: MIDI import
 
 On macOS and Linux:
 

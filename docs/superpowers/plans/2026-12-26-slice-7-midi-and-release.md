@@ -78,7 +78,7 @@
 - `midi-file` reads a cut-off file without an error and gives events with missing numbers. Task 1 rejects such events.
 - `midi-file` writes one byte per character, so titles need UTF-8 encoding first (Task 6).
 - The present overlap repair searches the whole note list for each repair. That's fine for a damaged project, but too slow for a large import. Task 2 fixes it in the shared code.
-- `docs/manual-testing.md` says a Mac's first launch needs right-click → Open. Current macOS needs System Settings → Privacy & Security → Open Anyway (D26). Task 11 corrects it.
+- `docs/manual-testing.md` says a Mac's first launch needs right-click → Open. Current macOS needs System Settings → Privacy & Security → Open Anyway (D26). Corrected after chunk 1.
 
 ## Global Constraints
 
@@ -545,11 +545,10 @@ Text:
   - placing a note loads the bundled soundfont (audio status `ready`, read from a `data-audio` attribute on the editor canvas host)
   - Credits opens and expands a license
   - the soundfont and license files are in the resources folder
-- [ ] **Step 3: Run it in CI** after "Package unsigned installers" on all three OSes, with `pnpm exec playwright test -c playwright.packaged.config.ts`, under `xvfb-run -a` on Linux. Raise the installers' `retention-days` to 30, so testers have time.
+- [ ] **Step 3: Run it in CI** after "Package unsigned installers" on all three OSes, with `pnpm exec playwright test -c playwright.packaged.config.ts`, under `xvfb-run -a` on Linux. (The installers' `retention-days` is already 30.)
 - [ ] **Step 4: Review the menu bar.** On Windows in dark mode, look at the light line under the menu bar and take a screenshot. Add the Linux menu bar check to `docs/manual-testing.md`. Give the maintainer the choice of keeping the native menus or planning a change after the first version. Changing them isn't part of this slice.
 - [ ] **Step 5: Turn `docs/manual-testing.md` into a release checklist.**
-  - Correct the macOS first-launch steps: System Settings → Privacy & Security → Open Anyway.
-  - At the top, add "How to test": download the installers from the pull request's CI run (a free GitHub account is needed), install, and note the OS version, desktop and keyboard.
+  - "How to test" and the macOS first-launch steps were done after chunk 1. Check that they still fit.
   - Mark each open item **Must** or **Later**. Must items are: installing and first launch, opening by double-click, saving and unsaved-work prompts, sound in the packaged app, playback in step, editing shortcuts as real key presses, Showcase full screen and a recorded video, MIDI import and export, and Credits. Everything else is Later.
   - Put the Must items first, for Linux, macOS and Windows, in an order one person can follow in about an hour. Merge duplicates from earlier slices, and don't drop any item.
 - [ ] **Step 6: Commit** with `feat(package): an app icon`, `test(package): a smoke test of the packaged app` and `docs: the release checklist`.
