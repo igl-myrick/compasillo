@@ -346,30 +346,15 @@
   export type ImportSummary = { line: string; details: string[] }
   export const importSummary: (report: ImportReport, keyRange: { low: number; high: number } | null) => ImportSummary
   ```
-  `line` joins its parts with " · ". Only parts that apply appear. Numbers use `toLocaleString('en-US')`, and every count has a singular form.
-
-| When | In the line | In Details |
-|---|---|---|
-| Always | `Imported 1,204 notes` | |
-| Overlaps | `3 overlaps trimmed` | `3 notes overlapped another note of the same pitch and were trimmed or removed.` |
-| Pedal | `pedal folded into note lengths` | none: nothing is lost |
-| Rescaled | `note lengths halved to fit the tempo limit`, or `doubled`, or `divided by 4`, `multiplied by 4` and so on | `Tempo changed from 480 to 240 BPM. It sounds the same.` |
-| Tempo limit | `2 tempos limited to 10–400 BPM` | One each: `Measure 5: tempo 480 BPM changed to 400 BPM.` |
-| Meter | `5/1 converted to 10/2`, or `3 meters converted` | One each: `Measure 9: meter 5/1 converted to 10/2.` or `Measure 9: meter 255/8 isn't supported and was left out.` |
-| Moved changes | | `2 meter or key changes were moved to the next measure start.` |
-| Drums | `drums left out` | `42 drum notes were left out.` |
-| Length cap | `4 notes past the length limit` | `4 notes past the length limit were cut short or left out.` |
-| Hands split | `hands split at middle C` | |
-| Two parts | | `The higher part was set as the right hand.` |
-| Out of range | `some notes may be silent` | `Some notes are outside the soundfont's range and may be silent.` |
+  `line` is `Imported 1,204 notes`, plus ` with warnings` when there are any. `details` has the warnings first. Numbers use `toLocaleString('en-US')`, and every count has a singular form. The exact texts, and which of them are warnings, are in `UI_SPEC.md` §11. (Changed after the chunk 1 report, at the maintainer's request: the line used to list every change.)
 
   Tempos are quarter notes per minute, which is what "BPM" means in MIDI files.
 
-- [ ] **Step 1: Write the failing tests** in `import-summary.test.ts`: one per table row, checking the exact text, singular and plural. A plain file → only `Imported 12 notes` and no details. One clamped tempo → `1 tempo limited to 10–400 BPM`. An unknown `keyRange` (`null`) → no out-of-range line.
+- [ ] **Step 1: Write the failing tests** in `import-summary.test.ts`: one per text, checking the exact text, singular and plural. A plain file → only `Imported 12 notes` and no details. An unknown `keyRange` (`null`) → no out-of-range line.
 - [ ] **Step 2: Run them to verify they fail**, then implement.
-  - The banner shows the line, **Details** (`aria-expanded`, only when there are details) and ✕ ("Dismiss"). Details is a list that scrolls past 40% of the window height.
+  - The banner shows the line, **View summary** (`aria-expanded`, only when there are details) and ✕ ("Dismiss"). The summary is a list that scrolls past 40% of the window height.
   - The import starts loading the piano (`startAudio`), so the out-of-range line can appear once `keyRange` is known.
-- [ ] **Step 3: Extend `midi.spec.ts`:** import `tempo-limits.mid` → the banner contains "limited to 10–400 BPM", Details lists the measure and both tempos, and ✕ closes it. Save the arrangement → the file holds `"bpm": 400`. Import `fast-main-tempo.mid` → the banner contains "note lengths halved", and the saved file holds `"bpm": 240`.
+- [ ] **Step 3: Extend `midi.spec.ts`:** import `tempo-limits.mid` → the banner ends in "with warnings", the summary lists the measure and both tempos, and ✕ closes it. Save the arrangement → the file holds `"bpm": 400`. Import `fast-main-tempo.mid` → the summary contains "note lengths halved", and the saved file holds `"bpm": 240`.
 - [ ] **Step 4: Run** the full check from Global Constraints. Expected: PASS.
 - [ ] **Step 5: Commit** with `feat(editor): a summary of what a MIDI import changed`.
 - [ ] **Step 6: Add this chunk's hand checks** to `docs/manual-testing.md`: the import dialog and its filters, Import MIDI… on macOS with no window open, the ▾ menu by keyboard, and an import into Showcase.

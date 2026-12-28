@@ -1,13 +1,14 @@
 // What a MIDI import changed, in words (UI_SPEC §11).
-import { LIMITS } from '@shared/constants'
 import type { ImportReport } from '../../midi/import-midi'
 
+/** `details` has the warnings first. */
 export type ImportSummary = { line: string; details: string[] }
 
 const number = (n: number): string => n.toLocaleString('en-US')
 
-const count = (n: number, one: string, many = `${one}s`): string =>
-  `${number(n)} ${n === 1 ? one : many}`
+const count = (n: number, one: string): string => `${number(n)} ${one}${n === 1 ? '' : 's'}`
+
+const were = (n: number): string => (n === 1 ? 'was' : 'were')
 
 /** Rescaling only ever halves or doubles, so the factor is a power of two. */
 const rescaleWords = (factor: number): string => {
@@ -16,77 +17,60 @@ const rescaleWords = (factor: number): string => {
   return factor < 1 ? `divided by ${1 / factor}` : `multiplied by ${factor}`
 }
 
-/** `keyRange` is the soundfont's, or null while it's still loading. */
+/**
+ * Warnings are for music that was lost or may sound different. Everything else is
+ * listed without one, or nearly every piano recording would come with a warning.
+ * `keyRange` is the soundfont's, or null while it's still loading.
+ */
 export const importSummary = (
   report: ImportReport,
   keyRange: { low: number; high: number } | null,
 ): ImportSummary => {
-  const parts = [`Imported ${count(report.notes, 'note')}`]
-  const details: string[] = []
+  const warnings: string[] = []
+  const notes: string[] = []
+  const { overlapsTrimmed, movedChanges, drumNotes, pastCap, rescaled } = report
 
-  const { overlapsTrimmed, pedalExtended, rescaled, clampedTempos, convertedMeters } = report
   if (overlapsTrimmed > 0) {
-    const were = overlapsTrimmed === 1 ? 'was' : 'were'
-    parts.push(`${count(overlapsTrimmed, 'overlap')} trimmed`)
-    details.push(
-      `${count(overlapsTrimmed, 'note')} overlapped another note of the same pitch and ${were} trimmed or removed.`,
+    warnings.push(
+      `${count(overlapsTrimmed, 'note')} overlapped another note of the same pitch and ${were(overlapsTrimmed)} trimmed or removed.`,
     )
   }
-  // No details: nothing was lost.
-  if (pedalExtended > 0) parts.push('pedal folded into note lengths')
-  if (rescaled) {
-    parts.push(`note lengths ${rescaleWords(rescaled.factor)} to fit the tempo limit`)
-    details.push(
-      `Tempo changed from ${number(rescaled.from)} to ${number(rescaled.to)} BPM. It sounds the same.`,
+  for (const { measure, from, to } of report.clampedTempos) {
+    warnings.push(
+      `Measure ${number(measure)}: tempo ${number(from)} BPM changed to ${number(to)} BPM.`,
     )
   }
-  if (clampedTempos.length > 0) {
-    const [min, max] = LIMITS.bpm
-    parts.push(`${count(clampedTempos.length, 'tempo')} limited to ${min}–${max} BPM`)
-    for (const { measure, from, to } of clampedTempos) {
-      details.push(
-        `Measure ${number(measure)}: tempo ${number(from)} BPM changed to ${number(to)} BPM.`,
-      )
-    }
+  for (const { measure, from, to } of report.convertedMeters) {
+    const meter = `Measure ${number(measure)}: meter ${from}`
+    if (to === null) warnings.push(`${meter} isn't supported and was left out.`)
+    else notes.push(`${meter} converted to ${to}.`)
   }
-
-  const converted = convertedMeters.filter((m) => m.to !== null)
-  const skipped = convertedMeters.length - converted.length
-  const [only] = converted
-  if (only?.to && converted.length === 1) parts.push(`${only.from} converted to ${only.to}`)
-  else if (converted.length > 1) parts.push(`${count(converted.length, 'meter')} converted`)
-  if (skipped > 0) parts.push(`${count(skipped, 'meter')} left out`)
-  for (const { measure, from, to } of convertedMeters) {
-    const what = to === null ? "isn't supported and was left out" : `converted to ${to}`
-    details.push(`Measure ${number(measure)}: meter ${from} ${what}.`)
-  }
-
-  if (report.movedChanges > 0) {
-    const were = report.movedChanges === 1 ? 'was' : 'were'
-    details.push(
-      `${count(report.movedChanges, 'meter or key change')} ${were} moved to the next measure start.`,
+  if (movedChanges > 0) {
+    warnings.push(
+      `${count(movedChanges, 'meter or key change')} ${were(movedChanges)} moved to the next measure start.`,
     )
   }
-  if (report.drumNotes > 0) {
-    const were = report.drumNotes === 1 ? 'was' : 'were'
-    parts.push('drums left out')
-    details.push(`${count(report.drumNotes, 'drum note')} ${were} left out.`)
+  if (drumNotes > 0) {
+    warnings.push(`${count(drumNotes, 'drum note')} ${were(drumNotes)} left out.`)
   }
-  if (report.pastCap > 0) {
-    const were = report.pastCap === 1 ? 'was' : 'were'
-    parts.push(`${count(report.pastCap, 'note')} past the length limit`)
-    details.push(
-      `${count(report.pastCap, 'note')} past the length limit ${were} cut short or left out.`,
+  if (pastCap > 0) {
+    warnings.push(
+      `${count(pastCap, 'note')} past the length limit ${were(pastCap)} cut short or left out.`,
     )
-  }
-
-  if (report.handSource === 'split') parts.push('hands split at middle C')
-  if (report.handSource === 'two-parts') {
-    details.push('The higher part was set as the right hand.')
   }
   if (keyRange && (report.lowestPitch < keyRange.low || report.highestPitch > keyRange.high)) {
-    parts.push('some notes may be silent')
-    details.push("Some notes are outside the soundfont's range and may be silent.")
+    warnings.push("Some notes are outside the soundfont's range and may be silent.")
   }
-  return { line: parts.join(' · '), details }
+
+  if (rescaled) {
+    notes.unshift(
+      `Tempo changed from ${number(rescaled.from)} to ${number(rescaled.to)}, with note lengths ${rescaleWords(rescaled.factor)} to match.`,
+    )
+  }
+  if (report.pedalExtended > 0) notes.unshift('The pedal was folded into note lengths.')
+  if (report.handSource === 'split') notes.push('Hands were split at middle C.')
+  if (report.handSource === 'two-parts') notes.push('The higher part was set as the right hand.')
+
+  const line = `Imported ${count(report.notes, 'note')}${warnings.length > 0 ? ' with warnings' : ''}`
+  return { line, details: [...warnings, ...notes] }
 }

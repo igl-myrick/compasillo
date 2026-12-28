@@ -9,7 +9,7 @@ import styles from './ImportBanner.module.css'
 function Summary({ report }: { report: ImportReport }): React.JSX.Element {
   const keyRange = useAudioStore((s) => s.keyRange)
   const { line, details } = useMemo(() => importSummary(report, keyRange), [report, keyRange])
-  // Remembered by report, so another import starts with its details closed.
+  // Remembered by report, so another import starts with its summary closed.
   const [openFor, setOpenFor] = useState<ImportReport | null>(null)
   const open = openFor === report
   const detailsId = useId()
@@ -29,7 +29,7 @@ function Summary({ report }: { report: ImportReport }): React.JSX.Element {
               setOpenFor(open ? null : report)
             }}
           >
-            Details
+            View summary
           </button>
         )}
         <button
@@ -45,7 +45,7 @@ function Summary({ report }: { report: ImportReport }): React.JSX.Element {
       </div>
       {open && (
         // Focusable, so a long list scrolls with the keyboard too.
-        <ul id={detailsId} className={styles.list} aria-label="Details" tabIndex={0}>
+        <ul id={detailsId} className={styles.list} aria-label="Import summary" tabIndex={0}>
           {details.map((text, i) => (
             <li key={i}>{text}</li>
           ))}

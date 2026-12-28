@@ -78,14 +78,14 @@ test('the summary lists limited and rescaled tempos, and the saved file has them
     const page = await app.firstWindow()
     await answerOpenDialog(app, midi('tempo-limits.mid'))
     await page.getByRole('button', { name: 'Import MIDI…' }).click()
-    await expect(page.getByText('limited to 10–400 BPM')).toBeVisible()
-    const details = page.getByRole('list', { name: 'Details' })
+    await expect(page.getByText(/^Imported .* with warnings$/)).toBeVisible()
+    const details = page.getByRole('list', { name: 'Import summary' })
     await expect(details).toBeHidden()
-    await page.getByRole('button', { name: 'Details' }).click()
+    await page.getByRole('button', { name: 'View summary' }).click()
     await expect(details).toContainText('Measure 5: tempo 480 BPM changed to 400 BPM.')
     await page.getByRole('button', { name: 'Dismiss' }).click()
     await expect(details).toBeHidden()
-    await expect(page.getByText('limited to 10–400 BPM')).toBeHidden()
+    await expect(page.getByText(/^Imported .* with warnings$/)).toBeHidden()
 
     const saved = async (name: string): Promise<string> => {
       const path = join(folder, name)
@@ -98,15 +98,18 @@ test('the summary lists limited and rescaled tempos, and the saved file has them
 
     await answerOpenDialog(app, midi('fast-main-tempo.mid'))
     await pressAccelerator(app, 'I')
-    await expect(page.getByText('note lengths halved to fit the tempo limit')).toBeVisible()
+    // The tempo note isn't a warning, but it's still there to read.
+    await expect(page.getByText(/^Imported \d+ notes$/)).toBeVisible()
     expect(await saved('fast.cmps')).toContain('"bpm": 240')
 
     // Another file's summary starts closed.
-    await page.getByRole('button', { name: 'Details' }).click()
-    await expect(details).toBeVisible()
+    await page.getByRole('button', { name: 'View summary' }).click()
+    await expect(details).toContainText(
+      'Tempo changed from 480 to 240, with note lengths halved to match.',
+    )
     await answerOpenDialog(app, midi('tempo-limits.mid'))
     await pressAccelerator(app, 'I')
-    await expect(page.getByText('limited to 10–400 BPM')).toBeVisible()
+    await expect(page.getByText(/^Imported .* with warnings$/)).toBeVisible()
     await expect(details).toBeHidden()
   } finally {
     await closeApp(app, userData)
@@ -125,7 +128,7 @@ test('warns about notes the piano can’t play', async () => {
     await expect(page.getByRole('button', { name: 'Import MIDI…' })).toBeVisible()
     await answerOpenDialog(app, file)
     await pressAccelerator(app, 'I')
-    await expect(page.getByText('some notes may be silent')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText('Imported 2 notes with warnings')).toBeVisible({ timeout: 20_000 })
   } finally {
     await closeApp(app, userData)
     rmSync(folder, { recursive: true, force: true })
