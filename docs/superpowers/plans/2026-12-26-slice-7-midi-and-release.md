@@ -352,15 +352,15 @@
 |---|---|---|
 | Always | `Imported 1,204 notes` | |
 | Overlaps | `3 overlaps trimmed` | `3 notes overlapped another note of the same pitch and were trimmed or removed.` |
-| Pedal | `pedal folded into note lengths` | `Pedal: 210 notes were lengthened to the pedal's release.` |
-| Rescaled | `note lengths halved to fit the tempo limit`, or `doubled`, or `divided by 4`, `multiplied by 4` and so on | `Tempo 480 BPM became 240 BPM, with notes half as long. It sounds the same.` For other factors: `twice as long`, `4 times shorter`, `4 times longer`. |
+| Pedal | `pedal folded into note lengths` | none: nothing is lost |
+| Rescaled | `note lengths halved to fit the tempo limit`, or `doubled`, or `divided by 4`, `multiplied by 4` and so on | `Tempo changed from 480 to 240 BPM. It sounds the same.` |
 | Tempo limit | `2 tempos limited to 10–400 BPM` | One each: `Measure 5: tempo 480 BPM changed to 400 BPM.` |
 | Meter | `5/1 converted to 10/2`, or `3 meters converted` | One each: `Measure 9: meter 5/1 converted to 10/2.` or `Measure 9: meter 255/8 isn't supported and was left out.` |
 | Moved changes | | `2 meter or key changes were moved to the next measure start.` |
 | Drums | `drums left out` | `42 drum notes were left out.` |
-| Length cap | `4 notes past the length limit` | `4 notes were past the longest length an arrangement can have, and were cut short or left out.` |
+| Length cap | `4 notes past the length limit` | `4 notes past the length limit were cut short or left out.` |
 | Hands split | `hands split at middle C` | |
-| Two parts | | `Hands were set by pitch: the higher part is the right hand.` |
+| Two parts | | `The higher part was set as the right hand.` |
 | Out of range | `some notes may be silent` | `Some notes are outside the soundfont's range and may be silent.` |
 
   Tempos are quarter notes per minute, which is what "BPM" means in MIDI files.

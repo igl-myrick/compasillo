@@ -33,41 +33,30 @@ describe('importSummary', () => {
       '1 overlap trimmed',
       ['1 note overlapped another note of the same pitch and was trimmed or removed.'],
     ],
-    [
-      'pedal',
-      { pedalExtended: 210 },
-      'pedal folded into note lengths',
-      ["Pedal: 210 notes were lengthened to the pedal's release."],
-    ],
-    [
-      'one pedaled note',
-      { pedalExtended: 1 },
-      'pedal folded into note lengths',
-      ["Pedal: 1 note was lengthened to the pedal's release."],
-    ],
+    ['pedal', { pedalExtended: 210 }, 'pedal folded into note lengths', []],
     [
       'halved',
       rescaled(480, 240, 0.5),
       'note lengths halved to fit the tempo limit',
-      ['Tempo 480 BPM became 240 BPM, with notes half as long. It sounds the same.'],
+      ['Tempo changed from 480 to 240 BPM. It sounds the same.'],
     ],
     [
       'doubled',
       rescaled(8, 16, 2),
       'note lengths doubled to fit the tempo limit',
-      ['Tempo 8 BPM became 16 BPM, with notes twice as long. It sounds the same.'],
+      ['Tempo changed from 8 to 16 BPM. It sounds the same.'],
     ],
     [
       'divided by 4',
       rescaled(1000, 250, 0.25),
       'note lengths divided by 4 to fit the tempo limit',
-      ['Tempo 1,000 BPM became 250 BPM, with notes 4 times shorter. It sounds the same.'],
+      ['Tempo changed from 1,000 to 250 BPM. It sounds the same.'],
     ],
     [
       'multiplied by 4',
       rescaled(3, 12, 4),
       'note lengths multiplied by 4 to fit the tempo limit',
-      ['Tempo 3 BPM became 12 BPM, with notes 4 times longer. It sounds the same.'],
+      ['Tempo changed from 3 to 12 BPM. It sounds the same.'],
     ],
     [
       'one tempo',
@@ -130,24 +119,20 @@ describe('importSummary', () => {
       'the length cap',
       { pastCap: 4 },
       '4 notes past the length limit',
-      [
-        '4 notes were past the longest length an arrangement can have, and were cut short or left out.',
-      ],
+      ['4 notes past the length limit were cut short or left out.'],
     ],
     [
       'one note past the cap',
       { pastCap: 1 },
       '1 note past the length limit',
-      [
-        '1 note was past the longest length an arrangement can have, and was cut short or left out.',
-      ],
+      ['1 note past the length limit was cut short or left out.'],
     ],
     ['a split', { handSource: 'split' }, 'hands split at middle C', []],
     [
       'two parts',
       { handSource: 'two-parts' },
       null,
-      ['Hands were set by pitch: the higher part is the right hand.'],
+      ['The higher part was set as the right hand.'],
     ],
   ])('%s', (_name, changes, part, details) => {
     expect(summary(changes)).toEqual({

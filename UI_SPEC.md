@@ -468,14 +468,13 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 
 **Details** has one line for each thing that changed:
 - "3 notes overlapped another note of the same pitch and were trimmed or removed."
-- "Pedal: 210 notes were lengthened to the pedal's release."
-- "Tempo 480 BPM became 240 BPM, with notes half as long. It sounds the same."
+- "Tempo changed from 480 to 240 BPM. It sounds the same."
 - "Measure 5: tempo 480 BPM changed to 400 BPM."
 - "Measure 9: meter 5/1 converted to 10/2." or "Measure 9: meter 255/8 isn't supported and was left out."
 - "2 meter or key changes were moved to the next measure start."
 - "42 drum notes were left out."
-- "4 notes were past the longest length an arrangement can have, and were cut short or left out."
-- "Hands were set by pitch: the higher part is the right hand."
+- "4 notes past the length limit were cut short or left out."
+- "The higher part was set as the right hand."
 - "Some notes are outside the soundfont's range and may be silent."
 
 **Repaired on open** (same banner style): "There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite."

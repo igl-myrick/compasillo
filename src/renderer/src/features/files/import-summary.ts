@@ -10,12 +10,10 @@ const count = (n: number, one: string, many = `${one}s`): string =>
   `${number(n)} ${n === 1 ? one : many}`
 
 /** Rescaling only ever halves or doubles, so the factor is a power of two. */
-const rescaleWords = (factor: number): { lengths: string; notes: string } => {
-  if (factor === 0.5) return { lengths: 'halved', notes: 'half as long' }
-  if (factor === 2) return { lengths: 'doubled', notes: 'twice as long' }
-  return factor < 1
-    ? { lengths: `divided by ${1 / factor}`, notes: `${1 / factor} times shorter` }
-    : { lengths: `multiplied by ${factor}`, notes: `${factor} times longer` }
+const rescaleWords = (factor: number): string => {
+  if (factor === 0.5) return 'halved'
+  if (factor === 2) return 'doubled'
+  return factor < 1 ? `divided by ${1 / factor}` : `multiplied by ${factor}`
 }
 
 /** `keyRange` is the soundfont's, or null while it's still loading. */
@@ -34,18 +32,12 @@ export const importSummary = (
       `${count(overlapsTrimmed, 'note')} overlapped another note of the same pitch and ${were} trimmed or removed.`,
     )
   }
-  if (pedalExtended > 0) {
-    const were = pedalExtended === 1 ? 'was' : 'were'
-    parts.push('pedal folded into note lengths')
-    details.push(
-      `Pedal: ${count(pedalExtended, 'note')} ${were} lengthened to the pedal's release.`,
-    )
-  }
+  // No details: nothing was lost.
+  if (pedalExtended > 0) parts.push('pedal folded into note lengths')
   if (rescaled) {
-    const { lengths, notes } = rescaleWords(rescaled.factor)
-    parts.push(`note lengths ${lengths} to fit the tempo limit`)
+    parts.push(`note lengths ${rescaleWords(rescaled.factor)} to fit the tempo limit`)
     details.push(
-      `Tempo ${number(rescaled.from)} BPM became ${number(rescaled.to)} BPM, with notes ${notes}. It sounds the same.`,
+      `Tempo changed from ${number(rescaled.from)} to ${number(rescaled.to)} BPM. It sounds the same.`,
     )
   }
   if (clampedTempos.length > 0) {
@@ -84,13 +76,13 @@ export const importSummary = (
     const were = report.pastCap === 1 ? 'was' : 'were'
     parts.push(`${count(report.pastCap, 'note')} past the length limit`)
     details.push(
-      `${count(report.pastCap, 'note')} ${were} past the longest length an arrangement can have, and ${were} cut short or left out.`,
+      `${count(report.pastCap, 'note')} past the length limit ${were} cut short or left out.`,
     )
   }
 
   if (report.handSource === 'split') parts.push('hands split at middle C')
   if (report.handSource === 'two-parts') {
-    details.push('Hands were set by pitch: the higher part is the right hand.')
+    details.push('The higher part was set as the right hand.')
   }
   if (keyRange && (report.lowestPitch < keyRange.low || report.highestPitch > keyRange.high)) {
     parts.push('some notes may be silent')
