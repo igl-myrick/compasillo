@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { exportMidi } from '../../src/renderer/src/midi/export-midi'
 import { importMidi, type ImportReport } from '../../src/renderer/src/midi/import-midi'
+import { comparable, unchanged } from '../../src/renderer/src/midi/testing/comparable'
 import { sequentialIds } from '../../src/renderer/src/model/ids'
 import { repairOverlaps } from '../../src/renderer/src/model/overlap'
 import { checkInvariants } from '../../src/renderer/src/model/validate'
@@ -81,4 +83,13 @@ describe('MIDI fixtures', () => {
       expect(repairOverlaps(project).repairs).toEqual([])
     },
   )
+
+  it.each(files)('%s comes back the same after an export', (file) => {
+    const first = importMidi(readFileSync(resolve(folder, file)), file, sequentialIds('n'))
+    if (!first.ok) throw new Error(first.error)
+    const second = importMidi(exportMidi(first.project), file, sequentialIds('m'))
+    if (!second.ok) throw new Error(second.error)
+    expect(comparable(second.project)).toEqual(comparable(first.project))
+    expect(second.report).toMatchObject({ ...unchanged, handSource: 'names' })
+  })
 })
