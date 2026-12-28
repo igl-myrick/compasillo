@@ -59,6 +59,17 @@ jobs:
         run: pnpm package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+          # electron-builder skips signing in pull requests to protect certificates.
+          # There are none here, and Apple Silicon needs the ad-hoc signature.
+          # Reconsider this before ever adding a real certificate.
+          CSC_FOR_PULL_REQUEST: true
+
+      - name: Check the Mac apps' signatures
+        if: runner.os == 'macOS'
+        run: |
+          for app in dist/mac*/*.app; do
+            codesign --verify --deep --strict --verbose=2 "$app"
+          done
 
       - uses: actions/upload-artifact@v7.0.2
         with:
