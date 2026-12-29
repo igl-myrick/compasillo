@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join, sep } from 'path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@shared/settings-schema'
 import { createSettingsStore } from './settings'
 
@@ -24,6 +24,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.useRealTimers()
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -71,10 +72,15 @@ describe('createSettingsStore', () => {
   })
 
   it('waits out a short lock at startup', async () => {
+    // Holding the retry timer keeps a read from landing while the file is being
+    // swapped, when it would rightly find no settings at all.
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
     await mkdir(file)
     const opening = createSettingsStore(file, deps)
+    while (vi.getTimerCount() === 0) await new Promise((done) => setImmediate(done))
     await rm(file, { recursive: true })
     await writeFile(file, JSON.stringify({ grid: 'half' }))
+    vi.runAllTimers()
     expect((await opening).get().grid).toBe('half')
   })
 
