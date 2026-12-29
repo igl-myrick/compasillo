@@ -11,8 +11,8 @@ import {
   type IpcMainInvokeEvent,
   type MessageBoxOptions,
 } from 'electron'
-import { existsSync } from 'fs'
-import { dirname, join } from 'path'
+import { existsSync, realpathSync } from 'fs'
+import { basename, dirname, join } from 'path'
 import { APP_ID, APP_NAME, MIDI_EXTENSIONS, PROJECT_EXTENSION } from '@shared/constants'
 import {
   IPC_CHANNELS,
@@ -44,7 +44,13 @@ import {
   textFocusSchema,
   thumbnailSaveSchema,
 } from '@shared/ipc-schemas'
-import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
+import {
+  createPathRegistry,
+  defaultFileName,
+  readProjectFile,
+  withExtension,
+  writeFileAtomic,
+} from './files'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, WINDOWLESS_COMMANDS, buildMenuTemplate } from './menu'
 import { projectPathsFromArgv } from './launch-paths'
@@ -322,12 +328,12 @@ async function importFromDialog(event: IpcMainInvokeEvent): Promise<ImportDialog
 /** Where to save, starting in the arrangement's folder; null when canceled. */
 async function chooseTarget(
   event: IpcMainInvokeEvent,
-  extension: string,
+  extensions: readonly [string, ...string[]],
   filters: FileFilter[],
 ): Promise<string | null> {
   const folder = documentInfo?.path ? dirname(documentInfo.path) : app.getPath('documents')
   const options = {
-    defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '', extension)),
+    defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '', extensions[0])),
     filters,
     // Linux replaces an existing file unasked without this; the others always ask.
     properties: ['showOverwriteConfirmation' as const],
@@ -336,11 +342,27 @@ async function chooseTarget(
   const result = await (window
     ? dialog.showSaveDialog(window, options)
     : dialog.showSaveDialog(options))
-  return result.canceled ? null : result.filePath || null
+  if (result.canceled || !result.filePath) return null
+  // The dialogs on Windows and macOS add a missing extension themselves.
+  if (process.platform !== 'linux') return result.filePath
+  const target = withExtension(result.filePath, extensions)
+  // The dialog only asked about the name as typed.
+  if (target !== result.filePath && existsSync(target)) {
+    const response = await showMessageBox(event, {
+      type: 'warning',
+      message: `“${basename(target)}” already exists. Do you want to replace it?`,
+      buttons: ['Replace', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    })
+    if (response !== 0) return null
+  }
+  return target
 }
 
 async function exportMidi(event: IpcMainInvokeEvent, bytes: Uint8Array): Promise<ExportResult> {
-  const target = await chooseTarget(event, MIDI_EXTENSIONS[0], [MIDI_FILTER])
+  const target = await chooseTarget(event, MIDI_EXTENSIONS, [MIDI_FILTER])
   if (!target) return { ok: false, reason: 'canceled' }
   try {
     await writeFileAtomic(target, bytes)
@@ -357,7 +379,7 @@ async function saveDocument(
 ): Promise<SaveResult> {
   let target = !saveAs && documentInfo?.path ? documentInfo.path : null
   if (!target) {
-    target = await chooseTarget(event, PROJECT_EXTENSION, PROJECT_FILTERS)
+    target = await chooseTarget(event, [PROJECT_EXTENSION], PROJECT_FILTERS)
     if (!target) return { ok: false, reason: 'canceled' }
     paths.allow(target)
   }
@@ -629,9 +651,19 @@ function settings(): Promise<SettingsStore> {
   settingsStore ??= createSettingsStore(join(app.getPath('userData'), 'settings.json'), {
     now: () => new Date(),
     exists: (path) => existsSync(path),
+    realPath,
     home: app.getPath('home'),
   })
   return settingsStore
+}
+
+/** Links followed, and on Windows the name's real capitals. */
+function realPath(path: string): string {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return path
+  }
 }
 
 let thumbnailStore: ThumbnailStore | null = null

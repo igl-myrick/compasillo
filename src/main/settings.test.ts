@@ -10,9 +10,12 @@ let file = ''
 let clock = 0
 const home = join(tmpdir(), 'home-of-test')
 const existing = new Set<string>()
+/** Links, and the file each leads to. */
+const links = new Map<string, string>()
 const deps = {
   now: () => new Date(Date.UTC(2026, 0, 1) + clock++ * 1000),
   exists: (path: string) => existing.has(path),
+  realPath: (path: string) => links.get(path) ?? path,
   home,
 }
 
@@ -21,6 +24,7 @@ beforeEach(async () => {
   file = join(dir, 'settings.json')
   clock = 0
   existing.clear()
+  links.clear()
 })
 
 afterEach(async () => {
@@ -111,6 +115,17 @@ describe('createSettingsStore', () => {
     expect(recent.map((r) => r.path)).toEqual(['/a.cmps', '/b.cmps'])
     expect(recent[0]?.title).toBe('A again')
     expect(recent[0]?.openedAt).toBe(new Date(Date.UTC(2026, 0, 1) + 2000).toISOString())
+  })
+
+  it('a file opened through a link replaces its own entry, and the other way around', async () => {
+    links.set('/link.cmps', '/a.cmps')
+    const store = await createSettingsStore(file, deps)
+    await store.addRecent('/a.cmps', 'A')
+    await store.addRecent('/b.cmps', 'B')
+    await store.addRecent('/link.cmps', 'A')
+    expect(store.get().recent.map((r) => r.path)).toEqual(['/link.cmps', '/b.cmps'])
+    await store.addRecent('/a.cmps', 'A')
+    expect(store.get().recent.map((r) => r.path)).toEqual(['/a.cmps', '/b.cmps'])
   })
 
   it('keeps the ten newest paths', async () => {

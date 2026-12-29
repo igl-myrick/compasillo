@@ -2,7 +2,7 @@
 import { randomBytes } from 'crypto'
 import { constants } from 'fs'
 import { access, lstat, open, readFile, realpath, rename, rm, stat } from 'fs/promises'
-import { basename, dirname, join, resolve } from 'path'
+import { basename, dirname, extname, join, resolve } from 'path'
 import { PROJECT_EXTENSION, DEFAULT_TITLE } from '@shared/constants'
 import type { OpenResult } from '@shared/ipc'
 
@@ -97,6 +97,10 @@ export const writeFileAtomic = async (
     throw withoutTempName(e, temp, target)
   }
 }
+
+/** The path with the first of these extensions added, unless it already has one of them. */
+export const withExtension = (path: string, extensions: readonly [string, ...string[]]): string =>
+  extensions.includes(extname(path).slice(1).toLowerCase()) ? path : `${path}.${extensions[0]}`
 
 // Characters Windows forbids in file names; macOS and Linux forbid a subset.
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f]/g

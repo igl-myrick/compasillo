@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -88,6 +88,39 @@ test('slice smoke: save, reopen, the unsaved prompt and opening a non-project', 
       .poll(async () => (await messageBoxes(app)).at(-1))
       .toBe(`This file isn't a ${APP_NAME} project.`)
     await expect(newButton).toBeVisible()
+  } finally {
+    await closeApp(app, userData)
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
+// Linux dialogs return the name as typed; Windows and macOS add the extension themselves.
+test('Linux: saving a name typed without an extension adds it, and asks before replacing', async () => {
+  test.skip(process.platform !== 'linux', 'Only Linux needs it')
+  const folder = mkdtempSync(join(tmpdir(), 'files-e2e-'))
+  const { app, userData } = await launchApp()
+  try {
+    const page = await app.firstWindow()
+    const dot = page.getByTestId('unsaved-dot')
+    await createArrangement(page, 'Typed')
+    await answerSaveDialog(app, join(folder, 'Typed'))
+    writeFileSync(join(folder, 'Typed.cmps'), 'already here')
+
+    // Cancel leaves the file and the unsaved mark alone.
+    await answerMessageBoxes(app, 1)
+    await pressAccelerator(app, 'S')
+    await expect
+      .poll(() => messageBoxes(app))
+      .toEqual(['“Typed.cmps” already exists. Do you want to replace it?'])
+    await expect(dot).toBeVisible()
+    expect(readFileSync(join(folder, 'Typed.cmps'), 'utf8')).toBe('already here')
+
+    // Replace saves, and only under the full name.
+    await answerMessageBoxes(app, 0)
+    await pressAccelerator(app, 'S')
+    await expect(dot).toBeHidden()
+    expect(readFileSync(join(folder, 'Typed.cmps'), 'utf8')).toContain('"title": "Typed"')
+    expect(existsSync(join(folder, 'Typed'))).toBe(false)
   } finally {
     await closeApp(app, userData)
     rmSync(folder, { recursive: true, force: true })

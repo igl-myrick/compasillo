@@ -17,7 +17,10 @@ export interface SettingsStore {
   /** The recent list as the start screen shows it. */
   view(): SettingsView
   update(patch: SettingsPatch): Promise<void>
-  /** Moves the path to the top of the recent list, keeping the newest ten. */
+  /**
+   * Puts the path at the top of the recent list, in place of any entry for the same
+   * file, keeping the newest ten.
+   */
   addRecent(path: string, title: string): Promise<void>
   removeRecent(path: string): Promise<void>
 }
@@ -25,6 +28,8 @@ export interface SettingsStore {
 export type SettingsDeps = {
   now(): Date
   exists(path: string): boolean
+  /** The file a path leads to, through any links; the path itself when it can't be read. */
+  realPath(path: string): string
   home: string
 }
 
@@ -116,9 +121,12 @@ export const createSettingsStore = async (
     update: (patch) => change((s) => ({ ...s, ...patch })),
     addRecent: (path, title) => {
       const entry = { path, title: shortTitle(title), openedAt: deps.now().toISOString() }
+      const file = deps.realPath(path)
+      const isOther = (e: { path: string }): boolean =>
+        e.path !== path && deps.realPath(e.path) !== file
       return change((s) => ({
         ...s,
-        recent: [entry, ...s.recent.filter((e) => e.path !== path)].slice(0, RECENT_LIMIT),
+        recent: [entry, ...s.recent.filter(isOther)].slice(0, RECENT_LIMIT),
       }))
     },
     removeRecent: (path) =>
