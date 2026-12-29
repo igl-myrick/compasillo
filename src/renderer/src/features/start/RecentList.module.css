@@ -109,3 +109,23 @@
 .side {
   flex: none;
 }
+
+.remove {
+  flex: none;
+  display: inline-flex;
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.remove:hover {
+  color: var(--text-primary);
+  background: var(--surface-2);
+}
+
+.remove:focus-visible {
+  outline: 2px solid var(--accent);
+}

@@ -54,8 +54,15 @@ function Thumbnail({ path }: { path: string }): React.JSX.Element {
   )
 }
 
-// UI_SPEC §5. Each row opens its file; the side button is Showcase or, for a
-// file that has gone missing, Remove.
+/** Takes the file off the list. The file itself stays. */
+const remove = (path: string): void => {
+  void window.api.removeRecent(path).then((view) => {
+    useSettingsStore.setState({ recent: view.recent })
+  })
+}
+
+// UI_SPEC §5. Each row opens its file; beside it are Showcase and a quiet ×, or
+// Remove for a file that has gone missing.
 export function RecentList(): React.JSX.Element | null {
   const recent = useSettingsStore((s) => s.recent)
   // Fixed while the start screen is shown, so dates don't change under the pointer.
@@ -90,21 +97,34 @@ export function RecentList(): React.JSX.Element | null {
               )}
             </button>
             {entry.exists ? (
-              <Button
-                className={styles.side}
-                onClick={() => {
-                  void fileActions.openInShowcase(entry.path)
-                }}
-              >
-                Showcase ▶
-              </Button>
+              <>
+                <Button
+                  className={styles.side}
+                  onClick={() => {
+                    void fileActions.openInShowcase(entry.path)
+                  }}
+                >
+                  Showcase ▶
+                </Button>
+                <button
+                  type="button"
+                  className={styles.remove}
+                  aria-label={`Remove “${entry.title}” from recent files`}
+                  title="Remove from recent files"
+                  onClick={() => {
+                    remove(entry.path)
+                  }}
+                >
+                  <svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12">
+                    <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" />
+                  </svg>
+                </button>
+              </>
             ) : (
               <Button
                 className={styles.side}
                 onClick={() => {
-                  void window.api.removeRecent(entry.path).then((view) => {
-                    useSettingsStore.setState({ recent: view.recent })
-                  })
+                  remove(entry.path)
                 }}
               >
                 Remove

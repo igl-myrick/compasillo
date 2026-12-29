@@ -148,8 +148,8 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
    [ + New arrangement ] [ Open… ] [ Import MIDI… ]
 
    Recent
-   ▢ River Flows in You   ~/Music/river.cmps    2 days ago  [Showcase ▶]
-   ▢ Etude in C           ~/Music/etude.cmps    last week   [Showcase ▶]
+   ▢ River Flows in You   ~/Music/river.cmps    2 days ago  [Showcase ▶] ×
+   ▢ Etude in C           ~/Music/etude.cmps    last week   [Showcase ▶] ×
    ▢ Old idea (missing)   ~/Desktop/old.cmps                [Remove]
 
    Settings · Credits · v0.1.0
@@ -158,7 +158,8 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
 - Centered wordmark. The wordmark styling is a **placeholder** for the maintainer to replace. The name comes from the single name constant.
 - No tagline. One may be added later, only once the maintainer has chosen and approved it (`ARCHITECTURE_SPEC.md` §9).
 - Three large actions. Recent list rows: thumbnail, title, path, date, and **Showcase ▶**. Clicking the row opens the Editor.
-- Missing files (D21) are dimmed and show **Remove** instead of Showcase.
+- Each row ends in a quiet **×**, "Remove from recent files". It only takes the file off the list; opening the file again brings it back.
+- Missing files (D21) are dimmed and show **Remove** instead of Showcase and the ×.
 - Footer: Settings · Credits · version.
 - The thumbnail is a small render of the arrangement's opening in falling-notes style **(call: generated when a file is saved or opened, and stored in the app's cache folder, not in the project file)**.
 - A file with no thumbnail yet shows a plain placeholder icon.
