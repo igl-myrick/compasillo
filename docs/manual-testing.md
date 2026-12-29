@@ -128,6 +128,14 @@ No Mac has run the app by hand yet. macOS builds are ad-hoc signed and not notar
 - [ ] Exporting doesn't clear the unsaved mark, and doesn't change the title bar.
 - [ ] The exported file opens in another program, such as MuseScore, with the two hands apart and the right key, meter and tempo.
 
+## Slice 7: Soundfonts and Credits
+
+- [ ] Settings › Sound › Choose… shows a native dialog that offers .sf2 and .sf3 files. A real soundfont of 100 MB or more loads, plays, and is still in use after quitting and starting the app again.
+- [ ] Choosing a soundfont while the music plays stops it cleanly. Play goes on from the same place with the new sound.
+- [ ] After moving that soundfont to another folder and starting the app again, a notice says it wasn't found and the built-in piano plays. Choose… in the notice picks it again.
+- [ ] Choosing a file that isn't a soundfont shows a message, and the sound doesn't change.
+- [ ] About in the app menu and Help › Credits & Licenses open the same dialog, also with the window closed and the app still in the dock. Each entry opens to its license.
+
 ## Showcase frame rate
 
 Run by hand, since CI machines have no real GPU. It plays a dense piece (40 notes a second) full screen for 20 seconds at the display's own size, then at 4K-equivalent, and fails if more than 1% of the frames at the display's own size take over 20 ms:

@@ -6,7 +6,7 @@ import type { Rect } from '../render/transform'
 export type Screen = 'start' | 'editor' | 'showcase'
 /** The screen Showcase was opened from, and goes back to. */
 export type ShowcaseFrom = 'editor' | 'start'
-export type DialogId = 'newArrangement' | 'settings' | 'goToMeasure'
+export type DialogId = 'newArrangement' | 'settings' | 'goToMeasure' | 'credits'
 export type DrawerId = 'project' | 'look' | 'shortcuts'
 
 /**

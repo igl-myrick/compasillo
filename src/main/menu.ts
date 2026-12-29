@@ -29,6 +29,8 @@ export const WINDOWLESS_COMMANDS: readonly CommandId[] = [
   'file.open',
   'file.import',
   'app.settings',
+  'help.credits',
+  'help.about',
 ]
 
 // Characters Electron accepts as an accelerator key, besides A–Z and 0–9.

@@ -47,6 +47,10 @@ it('Import MIDI… works on macOS with no window open', () => {
   expect(item.enabled).toBe(true)
 })
 
+it.each(['help.about', 'help.credits'] as const)('%s works on macOS with no window', (id) => {
+  expect(find(build('darwin', [...WINDOWLESS_COMMANDS]), id).enabled).toBe(true)
+})
+
 describe('View › Full Screen', () => {
   it.each(['win32', 'linux', 'darwin'] as const)('works on %s with no page state', (platform) => {
     // Electron's role does the work, so no page command has to turn it on.

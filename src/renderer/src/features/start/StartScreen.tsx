@@ -7,7 +7,7 @@ import { ImportMenu } from './ImportMenu'
 import { RecentList } from './RecentList'
 import styles from './StartScreen.module.css'
 
-// UI_SPEC §5. Credits joins the footer later in slice 7.
+// UI_SPEC §5.
 export function StartScreen(): React.JSX.Element {
   const version = useUiStore((s) => s.version)
   const newTooltip = useTooltip('New arrangement', 'file.new')
@@ -49,6 +49,16 @@ export function StartScreen(): React.JSX.Element {
           }}
         >
           Settings
+        </button>
+        <span> · </span>
+        <button
+          type="button"
+          className={styles.link}
+          onClick={() => {
+            runCommand('help.credits')
+          }}
+        >
+          Credits
         </button>
         {version && <span> · v{version}</span>}
       </footer>

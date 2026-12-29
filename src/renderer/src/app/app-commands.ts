@@ -149,6 +149,11 @@ export const registerAppCommands = (): void => {
   registerCommand('app.settings', () => {
     useUiStore.getState().openDialog('settings')
   })
+  for (const id of ['help.credits', 'help.about'] as const) {
+    registerCommand(id, () => {
+      useUiStore.getState().openDialog('credits')
+    })
+  }
   registerCommand('file.open', () => {
     void fileActions.openFromDialog()
   })
