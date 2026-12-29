@@ -11,6 +11,8 @@ interface SettingsStore {
   handSideBars: boolean
   showcaseAutoplay: boolean
   recent: SettingsView['recent']
+  /** The user's own soundfont; null for the built-in one. */
+  soundfont: SettingsView['soundfont']
   setHandSideBars(on: boolean): void
   setShowcaseAutoplay(on: boolean): void
   applyView(view: SettingsView): void
@@ -20,6 +22,7 @@ export const useSettingsStore = create<SettingsStore>()((set) => ({
   handSideBars: false,
   showcaseAutoplay: false,
   recent: [],
+  soundfont: null,
   setHandSideBars: (handSideBars) => {
     set({ handSideBars })
   },
@@ -31,6 +34,7 @@ export const useSettingsStore = create<SettingsStore>()((set) => ({
       handSideBars: view.handSideBars,
       showcaseAutoplay: view.showcaseAutoplay,
       recent: view.recent,
+      soundfont: view.soundfont,
     })
   },
 }))

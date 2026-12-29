@@ -64,8 +64,8 @@ export const MAX_MIDI_BYTES = 64 * 1024 * 1024
 /** Soundfont file extensions, without the leading dot. */
 export const SOUNDFONT_EXTENSIONS = ['sf2', 'sf3'] as const
 
-/** More than the large piano soundfonts people share; it's all kept in memory. */
-export const MAX_SOUNDFONT_BYTES = 1024 * 1024 * 1024
+/** Loading takes up to six times this in memory. */
+export const MAX_SOUNDFONT_BYTES = 512 * 1024 * 1024
 
 /** The grid values (D7), coarsest first. The grid model and the settings file share them. */
 export const GRID_IDS = [

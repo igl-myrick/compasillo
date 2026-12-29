@@ -6,6 +6,7 @@ import { MeterChangeDialog } from '../markers/MeterChangeDialog'
 import { TabPopup } from '../markers/TabPopup'
 import { TempoEditor } from '../markers/TempoEditor'
 import { ProjectDrawer } from '../project/ProjectDrawer'
+import { SoundfontNotice } from '../settings/SoundfontNotice'
 import { ShortcutsDrawer } from '../shortcuts/ShortcutsDrawer'
 import { Banner } from './Banner'
 import { BottomBar } from './BottomBar'
@@ -21,6 +22,8 @@ import styles from './EditorScreen.module.css'
 export function EditorScreen(): React.JSX.Element {
   const drawer = useUiStore(openDrawerOf)
   const markerPopover = useUiStore(markerPopoverOf)
+  // They share one place, and what was just opened or imported comes first.
+  const hasBanner = useUiStore((s) => s.banner !== null || s.importReport !== null)
   useEffect(() => registerEditCommands(), [])
   return (
     <main className={styles.screen}>
@@ -29,6 +32,7 @@ export function EditorScreen(): React.JSX.Element {
         <div className={styles.stage}>
           <EditorCanvas />
           <EmptyHint />
+          {!hasBanner && <SoundfontNotice />}
           <Banner />
           <ImportBanner />
           <SelectionStrip />

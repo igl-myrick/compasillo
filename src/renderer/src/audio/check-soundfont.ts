@@ -10,8 +10,11 @@ const MB = 1024 * 1024
 // 240 MB, a longest sample of 21 seconds, and a few layers on a key.
 /** The library copies each sample, also when several share the same audio. */
 const copyLimit = (fileSize: number): number => Math.max(256 * MB, 2 * fileSize)
-/** Compressed samples are unpacked as they're first played, and kept. */
-const unpackLimit = (fileSize: number): number => Math.max(512 * MB, 100 * fileSize)
+/**
+ * What one key press may unpack, over all velocities. The synth keeps a budget of its
+ * own (`UNPACKED_BUDGET`), but can't release what is sounding.
+ */
+const MAX_UNPACKED_PER_KEY = 256 * MB
 /** About 7 minutes at 48 kHz. */
 const MAX_SAMPLE_FRAMES = 20_000_000
 const BYTES_PER_FRAME = 4
@@ -146,24 +149,33 @@ const zonesOf = (
   return owners
 }
 
-/** How many sample zones one key press could start. */
-const checkLayers = (presets: Zone[][], instruments: Zone[][]): void => {
+/** How many sample zones one key press could start, and how much they'd unpack to. */
+const checkLayers = (presets: Zone[][], instruments: Zone[][], unpacked: number[]): void => {
   const perInstrument = instruments.map((zones) => {
     const counts = new Uint32Array(KEYS)
-    for (const { low, high } of zones) {
-      for (let key = low; key <= high; key++) counts[key] = (counts[key] ?? 0) + 1
+    const sizes = new Float64Array(KEYS)
+    for (const { low, high, target } of zones) {
+      const size = target === null ? 0 : (unpacked[target] ?? 0)
+      for (let key = low; key <= high; key++) {
+        counts[key] = (counts[key] ?? 0) + 1
+        sizes[key] = (sizes[key] ?? 0) + size
+      }
     }
-    return counts
+    return { counts, sizes }
   })
   for (const zones of presets) {
     const layers = new Uint32Array(KEYS)
+    const total = new Float64Array(KEYS)
     for (const { low, high, target } of zones) {
-      const counts = target === null ? undefined : perInstrument[target]
-      if (!counts) continue
+      const instrument = target === null ? undefined : perInstrument[target]
+      if (!instrument) continue
       for (let key = low; key <= high; key++) {
-        const sum = (layers[key] ?? 0) + (counts[key] ?? 0)
+        const sum = (layers[key] ?? 0) + (instrument.counts[key] ?? 0)
         if (sum > MAX_LAYERS) refuse('A key has too many layers.')
         layers[key] = sum
+        const size = (total[key] ?? 0) + (instrument.sizes[key] ?? 0)
+        if (size > MAX_UNPACKED_PER_KEY) refuse('A key unpacks into too much audio.')
+        total[key] = size
       }
     }
   }
@@ -206,11 +218,14 @@ const mostFrames = (stream: DataView): number => {
   return (packets * channels * blockSize) / 2
 }
 
-/** `audio` runs from the start of the sample data to the end of the file. */
-const checkSamples = (headers: DataView, audio: DataView, fileSize: number): void => {
+/**
+ * Returns how many bytes each sample unpacks to, 0 for one that isn't compressed.
+ * `audio` runs from the start of the sample data to the end of the file.
+ */
+const checkSamples = (headers: DataView, audio: DataView, fileSize: number): number[] => {
   const count = Math.floor(headers.byteLength / SAMPLE) - 1
   let copied = 0
-  let unpacked = 0
+  const unpacked = new Array<number>(Math.max(0, count)).fill(0)
   for (let i = 0; i < count; i++) {
     const at = i * SAMPLE
     const compressed = (headers.getUint16(at + 44, true) & COMPRESSED) !== 0
@@ -227,9 +242,9 @@ const checkSamples = (headers: DataView, audio: DataView, fileSize: number): voi
     if (headers.getUint32(at + 32, true) > MAX_SAMPLE_FRAMES) refuse('A loop is too long.')
     const frames = mostFrames(new DataView(audio.buffer, audio.byteOffset + start, size))
     if (frames > MAX_SAMPLE_FRAMES) refuse('A compressed sample is too long.')
-    unpacked += frames * BYTES_PER_FRAME
-    if (unpacked > unpackLimit(fileSize)) refuse('The samples unpack into too much audio.')
+    unpacked[i] = frames * BYTES_PER_FRAME
   }
+  return unpacked
 }
 
 const PRESET_TABLES = [
@@ -290,9 +305,9 @@ const check = (bytes: ArrayBuffer): void => {
     22,
     GEN_SAMPLE_ID,
   )
-  checkLayers(presets, instruments)
   // The library cuts samples at the end of the file, not of the sample data.
-  checkSamples(table('shdr'), new DataView(bytes, smpl.view.byteOffset), file.byteLength)
+  const audio = new DataView(bytes, smpl.view.byteOffset)
+  checkLayers(presets, instruments, checkSamples(table('shdr'), audio, file.byteLength))
 }
 
 /** Why the file is refused, for the log, or null when it's safe to load. Never throws. */

@@ -2,6 +2,7 @@ import { APP_NAME } from '@shared/constants'
 import { runCommand } from '../../app/app-commands'
 import { useTooltip } from '../../components/Button'
 import { useUiStore } from '../../state/ui-store'
+import { SoundfontNotice } from '../settings/SoundfontNotice'
 import { ImportMenu } from './ImportMenu'
 import { RecentList } from './RecentList'
 import styles from './StartScreen.module.css'
@@ -13,6 +14,7 @@ export function StartScreen(): React.JSX.Element {
   const openTooltip = useTooltip('Open', 'file.open')
   return (
     <main className={styles.screen}>
+      <SoundfontNotice />
       <h1 className={styles.wordmark}>{APP_NAME}</h1>
       <div className={styles.actions}>
         <button

@@ -95,14 +95,22 @@ describe('checkSoundfont', () => {
       expect(checkSoundfont(compressed(ogg(12_000, { blockExponent: 13 })))).toMatch(/long/)
     })
 
-    it('refuses many compressed samples that unpack into too much together', () => {
+    it('refuses a key that unpacks too much at once, but not the same spread over keys', () => {
+      // 60 MB each.
       const data = ogg(15_000)
       const samples = Array.from({ length: 20 }, () => ({
         start: 0,
         end: data.length,
         compressed: true,
       }))
-      expect(checkSoundfont(build({ smpl: data, samples }))).toMatch(/unpack/)
+      const spread = (keyOf: (i: number) => number): ArrayBuffer =>
+        soundfont(
+          PIANO,
+          [{ zones: samples.map((_, i) => [keys(keyOf(i), keyOf(i)), sample(i)]) }],
+          { smpl: data, samples },
+        )
+      expect(checkSoundfont(spread(() => 60))).toMatch(/unpack/)
+      expect(checkSoundfont(spread((i) => 40 + i))).toBeNull()
     })
 
     it('refuses a second stream hidden behind junk', () => {

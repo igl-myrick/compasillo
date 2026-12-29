@@ -19,6 +19,12 @@ const BANK_ID = 'main'
 const CHANNEL_VOLUME = 7
 const DEFAULT_VOLUME = 100
 
+/**
+ * The most unpacked audio the synth keeps, in bytes; past it, what was played longest ago
+ * is unpacked again when needed. The bundled piano takes 240 MB in all.
+ */
+const UNPACKED_BUDGET = 1024 * 1024 * 1024
+
 const asError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(String(error))
 
@@ -91,7 +97,7 @@ export const createSpessasynthEngine = (): AudioEngine => {
         if (!context) {
           context = new AudioContext()
           await context.audioWorklet.addModule(processorUrl)
-          synth = new WorkletSynthesizer(context)
+          synth = new WorkletSynthesizer(context, { decodedSampleBudget: UNPACKED_BUDGET })
           synth.connect(context.destination)
         }
         if (!synth) throw new Error('The synthesizer was not created.')
