@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import type { AudioEngine, PlaybackSource } from '../audio/engine'
 import { lastNoteEnd } from '../model/last-note-end'
 import type { Project } from '../model/types'
-import { playbackEngine } from './audio'
+import { onEngineSwitch, playbackEngine } from './audio'
 import { useProjectStore } from './project-store'
 import { useSelectionStore } from './selection-store'
 
@@ -45,6 +45,7 @@ const editorRange = (project: Project): PlaybackRange => ({
 
 export const createPlaybackController = (deps: {
   playbackEngine: () => Promise<AudioEngine>
+  onEngineSwitch?: (cb: () => void) => () => void
 }): PlaybackController => {
   let engine: AudioEngine | null = null
   let offEnded: (() => void) | null = null
@@ -123,6 +124,14 @@ export const createPlaybackController = (deps: {
     settle(status())
   }
 
+  // The old engine is about to be released.
+  const offSwitch = deps.onEngineSwitch?.(() => {
+    pause()
+    offEnded?.()
+    offEnded = null
+    engine = null
+  })
+
   const offProject = useProjectStore.subscribe((s, prev) => {
     if (s.project === prev.project || status() !== 'playing') return
     if (s.project) engine?.setSource(sourceOf(s.project))
@@ -159,9 +168,10 @@ export const createPlaybackController = (deps: {
       stopAt(0)
       offEnded?.()
       offProject()
+      offSwitch?.()
       listeners.clear()
     },
   }
 }
 
-export const playback = createPlaybackController({ playbackEngine })
+export const playback = createPlaybackController({ playbackEngine, onEngineSwitch })

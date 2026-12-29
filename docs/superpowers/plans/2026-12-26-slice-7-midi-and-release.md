@@ -19,7 +19,7 @@
 **Maintainer approval needed.** Approving this plan approves:
 - **Dependency:** remove `@tonejs/midi` 2.0.28, add `midi-file` 1.2.4 (MIT). Decided 2026-12-26.
 - **IPC channels:** `midi:import-dialog`, `midi:export` (Tasks 4 and 6), `soundfont:choose`, `soundfont:keep`, `soundfont:use-built-in`, and a request field and extra response fields on `audio:read-soundfont` (Task 8).
-- **`SettingsView`** shows the soundfont's name and its problem, if any, not its path. The settings file gains `soundfontFailed`; the project schema doesn't change.
+- **`SettingsView`** shows the soundfont's name and whether it's missing, not its path. The settings file and the project schema don't change.
 - **The spec edits** in Task 1.
 
 **Needed from the maintainer**
@@ -82,7 +82,7 @@ So:
 - **The page checks the whole file before the library sees it** (`audio/check-soundfont.ts`). The check takes time in proportion to the file's tables. It accepts one strict layout, so the library can't read different tables from the ones checked, and refuses files that would need too much memory, too many layers per key, or tables that point backwards or outside themselves. SoundFont 2 and 3 only: DLS, SFe, sf2pack and extended (`xdta`) files are refused.
 - **Loading has a time limit** of 60 seconds. After it, the new engine is thrown away and the old one stays.
 - **A file is saved in the settings only after it has loaded,** so a file that crashes the page isn't loaded again at the next start.
-- **If the page crashes within a minute of being given the user's soundfont,** main marks it as unreadable. The built-in piano is used from then on, with the notice, until a soundfont is chosen again.
+- **If the page crashes within a minute of being given the user's soundfont,** main goes back to the built-in piano in the settings, so the app doesn't crash again at the next start. The user can choose a soundfont again.
 
 *Credits*
 - About and Credits & Licenses open the same dialog.
@@ -456,13 +456,13 @@ So:
   /** Shows the dialog and reads the file. Main remembers it but saves nothing yet. */
   'soundfont:choose': {
     request: undefined
-    response: { ok: true; bytes: ArrayBuffer; name: string } | { ok: false; reason: 'canceled' | 'unreadable' | 'too-large' }
+    response: { ok: true; bytes: ArrayBuffer; name: string } | { ok: false; reason: 'canceled' | 'unreadable' }
   }
   /** Saves the file just chosen, once the renderer has loaded it. */
   'soundfont:keep': { request: undefined; response: SettingsView }
   'soundfont:use-built-in': { request: undefined; response: SettingsView }
   ```
-- `SettingsView` drops `soundfontPath` and gains `soundfont: { name: string; problem: 'missing' | 'unreadable' | null } | null`, where `null` is the built-in one.
+- `SettingsView` drops `soundfontPath` and gains `soundfont: { name: string; missing: boolean } | null`, where `null` is the built-in one.
 - `SettingsStore` gains `setSoundfont(path: string | null): Promise<void>`.
 - `AudioController` gains:
   ```ts
@@ -476,7 +476,7 @@ So:
   - `soundfont.test.ts`: a user file that's there → it, `builtIn: false`. A missing one → the built-in, `fellBack: 'missing'`. `{ builtIn: true }` → always the built-in.
   - `soundfont.test.ts`, bad files: a folder, a file over the limit, a text file and an empty file are refused without being read whole.
   - `check-soundfont.test.ts`: the bundled soundfont passes. Each of the three measured attacks is refused in under a second, and so are tables that point outside themselves, a second hidden `pdta`, an unsupported format, and the bundled file cut off at many places or with bytes changed (it's refused or passes, but never throws or hangs).
-  - `settings.test.ts`: a missing soundfont stays in the settings file, and the view says `problem: 'missing'`. A failed one says `'unreadable'` until another is chosen.
+  - `settings.test.ts`: a missing soundfont stays in the settings file, and the view says `missing: true`.
   - `audio.test.ts`: a user file the engine rejects at startup → the built-in is loaded, `soundfontProblem` is `'unreadable'`, status is `ready`. `switchSoundfont` with a good file → the old engine is disposed, `keyRange` is the new one, and `soundfontProblem` clears. With a bad file → `false`, the old engine still plays, and the new one is disposed. A second switch while one is loading → the last chosen wins.
   - `playback.test.ts`: switching while playing stops at the current position, and Play then uses the new engine.
 - [ ] **Step 2: Run them to verify they fail**, implement, and run again. Playback pauses before the old engine is disposed. A key held on the on-screen keyboard is let go.
@@ -495,7 +495,7 @@ So:
 Text:
 - Settings, a **Sound** section above Editing: "Soundfont" with the file's name, or "YDP Grand Piano (built-in)". Buttons **Choose…** and **Use built-in** (disabled when it's already in use). While loading, the name reads "Loading…". When missing: "{name} (not found)".
 - Notice: "Your soundfont wasn't found. Using the built-in piano." or "Your soundfont couldn't be read. Using the built-in piano.", with **Choose…** and ✕.
-- A chosen file that can't be used: "This soundfont couldn't be loaded." (native dialog). Over the size limit, with the detail "The file is larger than 1 GB."
+- A chosen file that can't be used: "This soundfont couldn't be loaded." (native dialog).
 - Dialog filters: "Soundfonts" (`sf2`, `sf3`) and "All files".
 
 - [ ] **Step 1: Write the failing tests.**

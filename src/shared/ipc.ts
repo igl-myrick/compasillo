@@ -47,13 +47,33 @@ export type SaveRequest = { text: string; saveAs: boolean }
 /** Request/response channels (`invoke`/`handle`). */
 export interface IpcChannels {
   'app:get-info': { request: undefined; response: AppInfo }
-  /** The path is decided in main; the renderer never sends one. */
+  /**
+   * The soundfont in the settings, or the built-in one. The path is decided in main; the
+   * renderer never sends one.
+   */
   'audio:read-soundfont': {
+    request: { builtIn: boolean }
+    response:
+      | {
+          ok: true
+          bytes: ArrayBuffer
+          name: string
+          builtIn: boolean
+          /** Why the user's own soundfont wasn't the one read. */
+          fellBack: 'missing' | 'unreadable' | null
+        }
+      | { ok: false; reason: 'missing' | 'unreadable' }
+  }
+  /** Shows the dialog and reads the file. Main remembers it but saves nothing yet. */
+  'soundfont:choose': {
     request: undefined
     response:
       | { ok: true; bytes: ArrayBuffer; name: string }
-      | { ok: false; reason: 'missing' | 'unreadable' }
+      | { ok: false; reason: 'canceled' | 'unreadable' }
   }
+  /** Saves the file just chosen, once the renderer has loaded it. */
+  'soundfont:keep': { request: undefined; response: SettingsView }
+  'soundfont:use-built-in': { request: undefined; response: SettingsView }
   /** Shows the Open dialog; the chosen file is read and returned. */
   'file:open-dialog': { request: undefined; response: OpenResult }
   /** Shows the Import dialog; the chosen MIDI file is read and returned. */
@@ -113,6 +133,9 @@ export interface IpcEvents {
 export const IPC_CHANNELS = {
   appGetInfo: 'app:get-info',
   audioReadSoundfont: 'audio:read-soundfont',
+  soundfontChoose: 'soundfont:choose',
+  soundfontKeep: 'soundfont:keep',
+  soundfontUseBuiltIn: 'soundfont:use-built-in',
   menuCommand: 'menu:command',
   menuSetState: 'menu:set-state',
   menuSetTextFocus: 'menu:set-text-focus',
@@ -143,7 +166,10 @@ export const IPC_CHANNELS = {
 /** The API the preload script exposes to the renderer as `window.api`. */
 export interface PreloadApi {
   getAppInfo(): Promise<IpcChannels['app:get-info']['response']>
-  readSoundfont(): Promise<IpcChannels['audio:read-soundfont']['response']>
+  readSoundfont(builtIn: boolean): Promise<IpcChannels['audio:read-soundfont']['response']>
+  chooseSoundfont(): Promise<IpcChannels['soundfont:choose']['response']>
+  keepSoundfont(): Promise<SettingsView>
+  useBuiltInSoundfont(): Promise<SettingsView>
   /** Returns a function that stops listening. */
   onMenuCommand(cb: (id: CommandId) => void): () => void
   setMenuState(state: MenuState): void

@@ -13,7 +13,13 @@ import {
 } from 'electron'
 import { existsSync, realpathSync } from 'fs'
 import { basename, dirname, join } from 'path'
-import { APP_ID, APP_NAME, MIDI_EXTENSIONS, PROJECT_EXTENSION } from '@shared/constants'
+import {
+  APP_ID,
+  APP_NAME,
+  MIDI_EXTENSIONS,
+  PROJECT_EXTENSION,
+  SOUNDFONT_EXTENSIONS,
+} from '@shared/constants'
 import {
   IPC_CHANNELS,
   type AppInfo,
@@ -22,6 +28,7 @@ import {
   type ExportResult,
   type ImportDialogResult,
   type MenuState,
+  type IpcChannels,
   type OpenResult,
   type SaveResult,
   type UnsavedChoice,
@@ -35,6 +42,7 @@ import {
   menuStateSchema,
   noPayloadSchema,
   readFileSchema,
+  readSoundfontSchema,
   readThumbnailSchema,
   removeRecentSchema,
   saveFileSchema,
@@ -57,7 +65,7 @@ import { projectPathsFromArgv } from './launch-paths'
 import { createLeaving } from './leaving'
 import { readMidiFile } from './midi-files'
 import { createSettingsStore, type SettingsStore } from './settings'
-import { readSoundfont, soundfontPath } from './soundfont'
+import { createCrashWatch, readChosenSoundfont, readSoundfont, soundfontPath } from './soundfont'
 import { isOwnAppUrl } from './navigation'
 import { createThumbnailStore, type ThumbnailStore } from './thumbnails'
 import { createWindowMode } from './window-mode'
@@ -139,6 +147,13 @@ const PROJECT_FILTERS: FileFilter[] = [
 const MIDI_FILTER: FileFilter = { name: 'MIDI files', extensions: [...MIDI_EXTENSIONS] }
 
 const MIDI_FILTERS: FileFilter[] = [MIDI_FILTER, { name: 'All files', extensions: ['*'] }]
+
+const SOUNDFONT_FILTERS: FileFilter[] = [
+  { name: 'Soundfonts', extensions: [...SOUNDFONT_EXTENSIONS] },
+  { name: 'All files', extensions: ['*'] },
+]
+
+const crashWatch = createCrashWatch(() => performance.now())
 
 const leaving = createLeaving({
   closeWindow: () => {
@@ -237,8 +252,13 @@ function createWindow(): void {
       if (!mainWindow.isDestroyed()) reportFullScreen(false)
     })
   })
-  mainWindow.webContents.on('render-process-gone', () => {
+  mainWindow.webContents.on('render-process-gone', (_event, { reason }) => {
     windowMode.reset()
+    if (reason === 'clean-exit') return
+    // Else it would crash again at the next start, before the user could choose another.
+    void settings().then(async (store) => {
+      if (crashWatch.blames(store.get().soundfontPath)) await store.setSoundfont(null)
+    })
   })
   mainWindow.on('closed', () => {
     windowMode.reset()
@@ -540,11 +560,46 @@ function registerIpcHandlers(): void {
   const soundfontDir = app.commandLine.hasSwitch('soundfont-dir')
     ? app.commandLine.getSwitchValue('soundfont-dir')
     : undefined
-  ipcMain.handle(IPC_CHANNELS.audioReadSoundfont, () =>
-    readSoundfont(
+  ipcMain.handle(IPC_CHANNELS.audioReadSoundfont, async (event, payload: unknown) => {
+    const { builtIn } = checked(event, readSoundfontSchema, payload)
+    const own = (await settings()).get().soundfontPath
+    const file = await readChosenSoundfont(
+      own,
       soundfontPath(app.isPackaged, process.resourcesPath, app.getAppPath(), soundfontDir),
-    ),
+      builtIn,
+    )
+    if (file.ok && !file.builtIn && own !== null) crashWatch.given(own)
+    return file
+  })
+  /** The file last chosen, until the renderer says it loaded. */
+  let chosenSoundfont: string | null = null
+  ipcMain.handle(
+    IPC_CHANNELS.soundfontChoose,
+    async (event, payload: unknown): Promise<IpcChannels['soundfont:choose']['response']> => {
+      checked(event, noPayloadSchema, payload)
+      chosenSoundfont = null
+      const path = await chooseFile(event, SOUNDFONT_FILTERS)
+      if (!path) return { ok: false, reason: 'canceled' }
+      const file = await readSoundfont(path)
+      if (!file.ok) return { ok: false, reason: 'unreadable' }
+      chosenSoundfont = path
+      crashWatch.given(path)
+      return file
+    },
   )
+  ipcMain.handle(IPC_CHANNELS.soundfontKeep, async (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    const store = await settings()
+    if (chosenSoundfont !== null) await store.setSoundfont(chosenSoundfont)
+    chosenSoundfont = null
+    return store.view()
+  })
+  ipcMain.handle(IPC_CHANNELS.soundfontUseBuiltIn, async (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    const store = await settings()
+    await store.setSoundfont(null)
+    return store.view()
+  })
 
   ipcMain.handle(IPC_CHANNELS.appGetInfo, (): AppInfo => ({
     appName: APP_NAME,

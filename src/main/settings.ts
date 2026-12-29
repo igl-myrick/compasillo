@@ -1,7 +1,7 @@
 // The settings file. Main is its only reader and writer; the renderer sees it through
 // the settings IPC channels.
 import { readFile } from 'fs/promises'
-import { sep } from 'path'
+import { basename, sep } from 'path'
 import {
   MAX_RECENT_TITLE,
   RECENT_LIMIT,
@@ -23,6 +23,8 @@ export interface SettingsStore {
    */
   addRecent(path: string, title: string): Promise<void>
   removeRecent(path: string): Promise<void>
+  /** null goes back to the built-in one. */
+  setSoundfont(path: string | null): Promise<void>
 }
 
 export type SettingsDeps = {
@@ -110,14 +112,21 @@ export const createSettingsStore = async (
 
   return {
     get: () => settings,
-    view: () => ({
-      ...settings,
-      recent: settings.recent.map((entry) => ({
-        ...entry,
-        exists: deps.exists(entry.path),
-        displayPath: displayPath(entry.path, deps.home),
-      })),
-    }),
+    view: () => {
+      const { soundfontPath, ...shown } = settings
+      return {
+        ...shown,
+        soundfont:
+          soundfontPath === null
+            ? null
+            : { name: basename(soundfontPath), missing: !deps.exists(soundfontPath) },
+        recent: settings.recent.map((entry) => ({
+          ...entry,
+          exists: deps.exists(entry.path),
+          displayPath: displayPath(entry.path, deps.home),
+        })),
+      }
+    },
     update: (patch) => change((s) => ({ ...s, ...patch })),
     addRecent: (path, title) => {
       const entry = { path, title: shortTitle(title), openedAt: deps.now().toISOString() }
@@ -131,5 +140,6 @@ export const createSettingsStore = async (
     },
     removeRecent: (path) =>
       change((s) => ({ ...s, recent: s.recent.filter((entry) => entry.path !== path) })),
+    setSoundfont: (path) => change((s) => ({ ...s, soundfontPath: path })),
   }
 }

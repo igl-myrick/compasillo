@@ -128,6 +128,19 @@ describe('createSettingsStore', () => {
     expect(store.get().recent.map((r) => r.path)).toEqual(['/a.cmps', '/b.cmps'])
   })
 
+  it('keeps a missing soundfont in the file, and shows its name', async () => {
+    const store = await createSettingsStore(file, deps)
+    expect(store.view().soundfont).toBeNull()
+    await store.setSoundfont('/sf/Grand.sf2')
+    expect(store.view().soundfont).toEqual({ name: 'Grand.sf2', missing: true })
+    expect(await onDisk()).toMatchObject({ soundfontPath: '/sf/Grand.sf2' })
+    existing.add('/sf/Grand.sf2')
+    expect(store.view().soundfont).toEqual({ name: 'Grand.sf2', missing: false })
+    expect(store.view()).not.toHaveProperty('soundfontPath')
+    await store.setSoundfont(null)
+    expect(store.view().soundfont).toBeNull()
+  })
+
   it('keeps the ten newest paths', async () => {
     const store = await createSettingsStore(file, deps)
     for (let i = 0; i < 11; i++) await store.addRecent(`/song-${i}.cmps`, `Song ${i}`)

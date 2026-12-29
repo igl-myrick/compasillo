@@ -11,7 +11,7 @@ export type RecentEntry = { path: string; title: string; openedAt: string }
 
 export type Settings = {
   recent: RecentEntry[]
-  /** Slice 7: a user soundfont. Unused until then. */
+  /** The user's own soundfont; null for the built-in one. */
   soundfontPath: string | null
   grid: GridId
   snap: boolean
@@ -100,6 +100,8 @@ export const settingsPatchSchema = z
       ) as SettingsPatch,
   )
 
-export type SettingsView = Omit<Settings, 'recent'> & {
+export type SettingsView = Omit<Settings, 'recent' | 'soundfontPath'> & {
+  /** The user's own soundfont, by name only; null for the built-in one. */
+  soundfont: { name: string; missing: boolean } | null
   recent: (RecentEntry & { exists: boolean; displayPath: string })[]
 }

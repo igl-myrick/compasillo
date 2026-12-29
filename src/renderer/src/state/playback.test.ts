@@ -57,6 +57,32 @@ describe('playback', () => {
     expect(player.positionTick()).toBe(at)
   })
 
+  it('stops where it is when the sound is switched, and plays on with the new one', async () => {
+    const next = createFakeEngine()
+    let current = engine
+    let switching = (): void => undefined
+    const own = createPlaybackController({
+      playbackEngine: () => Promise.resolve(current),
+      onEngineSwitch: (cb) => {
+        switching = cb
+        return () => undefined
+      },
+    })
+    placeNote(0)
+    placeNote(960, 62)
+    await own.play()
+    engine.time.advance(0.52)
+    switching()
+    current = next
+    expect(status()).toBe('stopped')
+    expect(own.positionTick()).toBeCloseTo(480, -1)
+    await own.play()
+    next.time.advance(1)
+    expect(next.played).toContain(62)
+    expect(engine.played).not.toContain(62)
+    own.dispose()
+  })
+
   it('plays from the start when the playhead is at or past the end', async () => {
     placeNote(0)
     player.seek(480)

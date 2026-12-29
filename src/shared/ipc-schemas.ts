@@ -75,6 +75,8 @@ export const showErrorSchema = z.strictObject({
   detail: z.string().max(MAX_MESSAGE).optional(),
 })
 
+export const readSoundfontSchema = z.strictObject({ builtIn: z.boolean() })
+
 export const readThumbnailSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH_LENGTH) })
 
 const MAX_THUMBNAIL_BYTES = 256 * 1024

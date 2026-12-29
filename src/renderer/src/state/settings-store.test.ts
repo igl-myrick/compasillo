@@ -6,7 +6,7 @@ import { useViewStore } from './view-store'
 
 const baseView: SettingsView = {
   recent: [],
-  soundfontPath: null,
+  soundfont: null,
   grid: 'eighth',
   snap: true,
   auditionNotes: true,

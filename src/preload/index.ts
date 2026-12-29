@@ -17,10 +17,17 @@ import { isCommandId } from '@shared/shortcuts'
 
 const api: PreloadApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC_CHANNELS.appGetInfo) as Promise<AppInfo>,
-  readSoundfont: () =>
-    ipcRenderer.invoke(IPC_CHANNELS.audioReadSoundfont) as Promise<
+  readSoundfont: (builtIn) =>
+    ipcRenderer.invoke(IPC_CHANNELS.audioReadSoundfont, { builtIn }) as Promise<
       IpcChannels['audio:read-soundfont']['response']
     >,
+  chooseSoundfont: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.soundfontChoose) as Promise<
+      IpcChannels['soundfont:choose']['response']
+    >,
+  keepSoundfont: () => ipcRenderer.invoke(IPC_CHANNELS.soundfontKeep) as Promise<SettingsView>,
+  useBuiltInSoundfont: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.soundfontUseBuiltIn) as Promise<SettingsView>,
   onMenuCommand: (cb) => {
     const listener = (_event: IpcRendererEvent, id: unknown): void => {
       if (isCommandId(id)) cb(id)
