@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Rect } from '../render/transform'
 import styles from './Popover.module.css'
 
@@ -18,6 +18,8 @@ type Props = {
   trigger?: HTMLElement | null
   /** Focus the panel on open, so its keys reach it before the editor's. */
   autoFocus?: boolean
+  /** With autoFocus, the element inside to focus instead of the panel. */
+  focusRef?: RefObject<HTMLElement | null>
   className?: string
   onPointerEnter?: () => void
   onPointerLeave?: () => void
@@ -36,6 +38,7 @@ export function Popover({
   children,
   trigger = null,
   autoFocus = false,
+  focusRef,
   className,
   onPointerEnter,
   onPointerLeave,
@@ -68,8 +71,8 @@ export function Popover({
   // Not before it is placed: until then it's hidden, and a hidden element can't take focus.
   const placed = place !== null
   useLayoutEffect(() => {
-    if (autoFocus && placed) ref.current?.focus()
-  }, [autoFocus, placed])
+    if (autoFocus && placed) (focusRef?.current ?? ref.current)?.focus()
+  }, [autoFocus, focusRef, placed])
 
   useLayoutEffect(() => {
     // Capture phase: these run before the editor's own key handling and before the

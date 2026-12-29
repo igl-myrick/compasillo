@@ -58,8 +58,6 @@ export function ColorPicker({
   })
 
   useEffect(() => {
-    // The arrow keys work on the color at once, not on the selected notes.
-    square.current?.focus()
     // Closing in the middle of a drag keeps the color the project has.
     return () => {
       onPreviewRef.current(null)
@@ -86,6 +84,9 @@ export function ColorPicker({
       label={`${label} color`}
       title={label}
       trigger={trigger}
+      // The arrow keys work on the color at once, not on the selected notes.
+      autoFocus
+      focusRef={square}
       onClose={() => {
         // Closing moves the focus, which would otherwise commit an unfinished drag.
         cancel()

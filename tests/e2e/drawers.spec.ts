@@ -119,6 +119,8 @@ test('the Look drawer sets hand colors, one undo step each', async () => {
     // A preset.
     await left.click()
     const picker = page.getByRole('dialog', { name: 'Left hand color' })
+    // The arrow keys belong to the color at once, not to the selected notes.
+    await expect(picker.getByRole('slider', { name: 'Saturation and brightness' })).toBeFocused()
     await picker.getByRole('button', { name: '#5b8cff' }).click()
     await expect(left).toHaveCSS('background-color', 'rgb(91, 140, 255)')
     await pressAccelerator(app, 'Z')
