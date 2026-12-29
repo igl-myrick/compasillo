@@ -19,7 +19,7 @@
 **Maintainer approval needed.** Approving this plan approves:
 - **Dependency:** remove `@tonejs/midi` 2.0.28, add `midi-file` 1.2.4 (MIT). Decided 2026-12-26.
 - **IPC channels:** `midi:import-dialog`, `midi:export` (Tasks 4 and 6), `soundfont:choose`, `soundfont:keep`, `soundfont:use-built-in`, and a request field and extra response fields on `audio:read-soundfont` (Task 8).
-- **`SettingsView`** shows the soundfont's name and whether it's missing, not its path. The settings file and the project schema don't change.
+- **`SettingsView`** shows the soundfont's name and its problem, if any, not its path. The settings file gains `soundfontFailed`; the project schema doesn't change.
 - **The spec edits** in Task 1.
 
 **Needed from the maintainer**
@@ -70,6 +70,20 @@
 - A missing soundfont stays in the settings, so it's used again once its drive is back. The notice returns at each start until then.
 - A file that can't be used is refused when chosen, and the current sound stays.
 
+*Broken and malicious soundfonts* (added 2026-12-29, at the maintainer's request)
+
+A soundfont is a file from a stranger. It's parsed only in the sandboxed page, by JavaScript and WebAssembly, so it can't run code or reach files. What it can do is exhaust memory or time, which crashes the page and loses unsaved work. Measured on spessasynth_core 4.4.15:
+- A 1 MB file whose 1,000 samples all cover the same audio takes 1 GB, since each sample is copied. The format allows 65,000 samples.
+- A 0.5 MB file whose zones run backwards takes 26 seconds.
+- A 111 KB Ogg Vorbis sample decodes to 209 MB. The bundled piano expands about 24 times.
+
+So:
+- **Main** opens only a regular file of at most 1 GB whose first bytes say it's a soundfont. It never reads more than the size it checked. A device, pipe or folder is refused.
+- **The page checks the whole file before the library sees it** (`audio/check-soundfont.ts`). The check takes time in proportion to the file's tables. It accepts one strict layout, so the library can't read different tables from the ones checked, and refuses files that would need too much memory, too many layers per key, or tables that point backwards or outside themselves. SoundFont 2 and 3 only: DLS, SFe, sf2pack and extended (`xdta`) files are refused.
+- **Loading has a time limit** of 60 seconds. After it, the new engine is thrown away and the old one stays.
+- **A file is saved in the settings only after it has loaded,** so a file that crashes the page isn't loaded again at the next start.
+- **If the page crashes within a minute of being given the user's soundfont,** main marks it as unreadable. The built-in piano is used from then on, with the notice, until a soundfont is chosen again.
+
 *Credits*
 - About and Credits & Licenses open the same dialog.
 - Electron's own license is listed. Chromium's is about 20 MB, so it ships as a file and the dialog says where.
@@ -97,7 +111,7 @@
 1. **Damaged or odd files.** A cut-off file, a text file renamed `.mid`, an empty file and a file with only drums must each give a message and leave the open arrangement alone. Pinned in Tasks 1 and 4.
 2. **Large files.** 50,000 notes with constant pedal must import in a few seconds, not freeze the window. Pinned in Task 2.
 3. **A piece whose title contains "left" or "right".** It must not land entirely in one hand. Pinned in Task 3.
-4. **Choosing a soundfont while music plays, or a broken one.** Playback stops cleanly, and a broken file leaves the old sound working. Pinned in Task 8.
+4. **Choosing a soundfont while music plays, or a broken or malicious one.** Playback stops cleanly, and a bad file leaves the old sound working without freezing or crashing the app. Pinned in Task 8.
 5. **Titles outside English.** "Für Elise" and "月光" must survive export, both as the file name and inside the file. Pinned in Task 6.
 
 ## File Structure
@@ -119,6 +133,7 @@
 | `features/credits/credits.ts`, `CreditsDialog.tsx` | Third-party list; the dialog |
 | `src/main/midi-files.ts` | Import and export dialogs, reading and writing |
 | `src/main/soundfont.ts` | Choosing and reading a soundfont, with the fallback |
+| `audio/check-soundfont.ts` | Refuses a soundfont that is broken or would use too much memory or time |
 | `tests/packaged/` | A smoke test of the packaged app |
 
 ---
@@ -441,13 +456,13 @@
   /** Shows the dialog and reads the file. Main remembers it but saves nothing yet. */
   'soundfont:choose': {
     request: undefined
-    response: { ok: true; bytes: ArrayBuffer; name: string } | { ok: false; reason: 'canceled' | 'unreadable' }
+    response: { ok: true; bytes: ArrayBuffer; name: string } | { ok: false; reason: 'canceled' | 'unreadable' | 'too-large' }
   }
   /** Saves the file just chosen, once the renderer has loaded it. */
   'soundfont:keep': { request: undefined; response: SettingsView }
   'soundfont:use-built-in': { request: undefined; response: SettingsView }
   ```
-- `SettingsView` drops `soundfontPath` and gains `soundfont: { name: string; missing: boolean } | null`, where `null` is the built-in one.
+- `SettingsView` drops `soundfontPath` and gains `soundfont: { name: string; problem: 'missing' | 'unreadable' | null } | null`, where `null` is the built-in one.
 - `SettingsStore` gains `setSoundfont(path: string | null): Promise<void>`.
 - `AudioController` gains:
   ```ts
@@ -455,10 +470,13 @@
   switchSoundfont(bytes: ArrayBuffer): Promise<boolean>
   ```
 - `useAudioStore` gains `soundfontProblem: 'missing' | 'unreadable' | null`.
+- `checkSoundfont(bytes: ArrayBuffer): string | null` in `audio/check-soundfont.ts`: why the file is refused, for the log, or null.
 
 - [ ] **Step 1: Write the failing tests.**
   - `soundfont.test.ts`: a user file that's there → it, `builtIn: false`. A missing one → the built-in, `fellBack: 'missing'`. `{ builtIn: true }` → always the built-in.
-  - `settings.test.ts`: a missing soundfont stays in the settings file, and the view says `missing: true`.
+  - `soundfont.test.ts`, bad files: a folder, a file over the limit, a text file and an empty file are refused without being read whole.
+  - `check-soundfont.test.ts`: the bundled soundfont passes. Each of the three measured attacks is refused in under a second, and so are tables that point outside themselves, a second hidden `pdta`, an unsupported format, and the bundled file cut off at many places or with bytes changed (it's refused or passes, but never throws or hangs).
+  - `settings.test.ts`: a missing soundfont stays in the settings file, and the view says `problem: 'missing'`. A failed one says `'unreadable'` until another is chosen.
   - `audio.test.ts`: a user file the engine rejects at startup → the built-in is loaded, `soundfontProblem` is `'unreadable'`, status is `ready`. `switchSoundfont` with a good file → the old engine is disposed, `keyRange` is the new one, and `soundfontProblem` clears. With a bad file → `false`, the old engine still plays, and the new one is disposed. A second switch while one is loading → the last chosen wins.
   - `playback.test.ts`: switching while playing stops at the current position, and Play then uses the new engine.
 - [ ] **Step 2: Run them to verify they fail**, implement, and run again. Playback pauses before the old engine is disposed. A key held on the on-screen keyboard is let go.
@@ -477,7 +495,7 @@
 Text:
 - Settings, a **Sound** section above Editing: "Soundfont" with the file's name, or "YDP Grand Piano (built-in)". Buttons **Choose…** and **Use built-in** (disabled when it's already in use). While loading, the name reads "Loading…". When missing: "{name} (not found)".
 - Notice: "Your soundfont wasn't found. Using the built-in piano." or "Your soundfont couldn't be read. Using the built-in piano.", with **Choose…** and ✕.
-- A chosen file that can't be used: "This soundfont couldn't be loaded." (native dialog).
+- A chosen file that can't be used: "This soundfont couldn't be loaded." (native dialog). Over the size limit, with the detail "The file is larger than 1 GB."
 - Dialog filters: "Soundfonts" (`sf2`, `sf3`) and "All files".
 
 - [ ] **Step 1: Write the failing tests.**
