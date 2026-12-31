@@ -11,6 +11,7 @@ import {
   sample,
   soundfont,
   type Parts,
+  type Zone,
 } from './testing/build-soundfont'
 
 const PIANO = [{ program: 0, bank: 0, zones: [[instrument(0)]] }]
@@ -111,6 +112,34 @@ describe('checkSoundfont', () => {
         )
       expect(checkSoundfont(spread(() => 60))).toMatch(/unpack/)
       expect(checkSoundfont(spread((i) => 40 + i))).toBeNull()
+    })
+
+    it('counts uncompressed audio too, but only what one velocity plays', () => {
+      // Shared audio: 8 MB in the file, 16 MB once unpacked, 320 MB for all twenty.
+      const smpl = new Uint8Array(8 << 20)
+      const samples = Array.from({ length: 20 }, () => ({ start: 0, end: 4 << 20 }))
+      const layered = (velocities: (i: number) => [number, number]): ArrayBuffer =>
+        soundfont(PIANO, [{ zones: samples.map((_, i) => [[44, ...velocities(i)], sample(i)]) }], {
+          smpl,
+          samples,
+        })
+      expect(checkSoundfont(layered(() => [0, 127]))).toMatch(/unpack/)
+      expect(checkSoundfont(layered((i) => [i * 6, i * 6 + 5]))).toBeNull()
+    })
+
+    it('stays quick when every key of every preset needs a closer look', () => {
+      const smpl = new Uint8Array(8 << 20)
+      const samples = Array.from({ length: 900 }, () => ({ start: 0, end: 128 << 10 }))
+      const zones = samples.map((_, i): Zone => [[44, i % 128, i % 128], sample(i)])
+      const presets = Array.from({ length: 20_000 }, () => ({
+        program: 0,
+        bank: 0,
+        zones: [[instrument(0)]],
+      }))
+      const file = soundfont(presets, [{ zones }], { smpl, samples })
+      const start = performance.now()
+      expect(checkSoundfont(file)).toMatch(/complicated/)
+      expect(performance.now() - start).toBeLessThan(2000)
     })
 
     it('refuses a second stream hidden behind junk', () => {

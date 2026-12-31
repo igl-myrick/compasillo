@@ -86,6 +86,17 @@ describe('choosing a soundfont', () => {
     }
   })
 
+  it('says why when the file is too large for the app or the computer', async () => {
+    for (const [reason, message] of [
+      ['too-large', 'This soundfont is too large. It must be under 2 GB.'],
+      ['no-memory', "This computer doesn't have enough memory for this soundfont."],
+    ] as const) {
+      const t = setup({ chooseSoundfont: () => Promise.resolve({ ok: false, reason }) })
+      await t.actions.choose()
+      expect(t.showError.mock.calls).toEqual([[message]])
+    }
+  })
+
   it('does nothing when canceled', async () => {
     const t = setup({ chooseSoundfont: () => Promise.resolve({ ok: false, reason: 'canceled' }) })
     await t.actions.choose()

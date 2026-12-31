@@ -51,4 +51,5 @@ These are built into the app. Their full license texts are in the app under Help
 | midi-file        | 1.2.4   | MIT        | Copyright © 2016 Carter Thaxton                                          | https://github.com/carter-thaxton/midi-file   |
 
 - Electron includes Chromium and other open source software. Their licenses are in `LICENSES.chromium.html`, installed with the app.
+- spessasynth_lib is changed in one place: its audio processor reads samples from the loaded file instead of copying them, so large soundfonts take less memory. The change is made at build time by [`synth-processor.ts`](synth-processor.ts).
 - stb-vorbis includes stb_vorbis by Sean Barrett (public domain or MIT), https://github.com/nothings/stb

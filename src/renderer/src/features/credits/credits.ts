@@ -109,7 +109,9 @@ export const CREDITS: readonly Credit[] = [
   packageCredit('SpessaSynth', 'spessasynth_lib', {
     author: 'spessasus',
     license: 'Apache-2.0',
-    notes: 'https://github.com/spessasus/spessasynth_lib',
+    // The change is in synth-processor.ts.
+    notes:
+      'https://github.com/spessasus/spessasynth_lib\nChanges: its audio processor reads samples from the loaded file instead of copying them.',
   }),
   packageCredit('SpessaSynth core', 'spessasynth_core', {
     author: 'spessasus',

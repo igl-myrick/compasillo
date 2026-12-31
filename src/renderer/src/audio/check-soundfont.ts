@@ -8,13 +8,15 @@ const MB = 1024 * 1024
 
 // Real files stay far below these. The bundled piano: 10 MB of sound that unpacks to
 // 240 MB, a longest sample of 21 seconds, and a few layers on a key.
-/** The library copies each sample, also when several share the same audio. */
+/** Samples may share the same audio. This bounds what is read here and unpacked later. */
 const copyLimit = (fileSize: number): number => Math.max(256 * MB, 2 * fileSize)
 /**
- * What one key press may unpack, over all velocities. The synth keeps a budget of its
+ * What one key press may unpack. The synth keeps a budget of its
  * own (`UNPACKED_BUDGET`), but can't release what is sounding.
  */
 const MAX_UNPACKED_PER_KEY = 256 * MB
+/** Zones looked at to tell velocities apart, at some 100 million a second. */
+const MAX_ZONE_VISITS = 50_000_000
 /** About 7 minutes at 48 kHz. */
 const MAX_SAMPLE_FRAMES = 20_000_000
 const BYTES_PER_FRAME = 4
@@ -27,6 +29,7 @@ const MAX_INFO_BYTES = MB
 const KEYS = 128
 const GEN_INSTRUMENT = 41
 const GEN_KEY_RANGE = 43
+const GEN_VELOCITY_RANGE = 44
 const GEN_SAMPLE_ID = 53
 const COMPRESSED = 0x10
 
@@ -87,7 +90,13 @@ const checkInfo = (info: Chunk): void => {
   }
 }
 
-type Zone = { low: number; high: number; target: number | null }
+type Zone = {
+  low: number
+  high: number
+  softest: number
+  loudest: number
+  target: number | null
+}
 type Tables = { headers: DataView; bags: DataView; generators: DataView; modulators: DataView }
 
 /** The zones of each preset or instrument, once its indexes are known to be in order. */
@@ -126,7 +135,7 @@ const zonesOf = (
     if (end < first) refuse('A table is out of order.')
     if (end >= bagCount) refuse('A table points outside the file.')
     const zones: Zone[] = []
-    let shared = { low: 0, high: KEYS - 1 }
+    let shared = { low: 0, high: KEYS - 1, softest: 0, loudest: KEYS - 1 }
     for (let bag = first; bag < end; bag++) {
       const zone: Zone = { ...shared, target: null }
       const last = bags.getUint16((bag + 1) * BAG, true)
@@ -136,17 +145,60 @@ const zonesOf = (
         if (type === GEN_KEY_RANGE) {
           zone.low = generators.getUint8(at + 2)
           zone.high = Math.min(KEYS - 1, generators.getUint8(at + 3))
+        } else if (type === GEN_VELOCITY_RANGE) {
+          zone.softest = generators.getUint8(at + 2)
+          zone.loudest = Math.min(KEYS - 1, generators.getUint8(at + 3))
         } else if (type === targetGenerator) {
           zone.target = generators.getUint16(at + 2, true)
         }
       }
       // A first zone without a target holds what the others fall back on.
-      if (bag === first && zone.target === null) shared = { low: zone.low, high: zone.high }
+      if (bag === first && zone.target === null) {
+        const { low, high, softest, loudest } = zone
+        shared = { low, high, softest, loudest }
+      }
       if (zone.target !== null) zones.push(zone)
     }
     owners.push(zones)
   }
   return owners
+}
+
+/**
+ * The most one velocity of a key unpacks to. Loud and soft notes usually have samples of
+ * their own, which never play together.
+ */
+const mostAtOnce = (
+  key: number,
+  zones: Zone[],
+  instruments: Zone[][],
+  unpacked: number[],
+  visit: (count: number) => void,
+): number => {
+  // What each velocity adds to the one below it.
+  const steps = new Float64Array(KEYS + 1)
+  visit(zones.length)
+  for (const outer of zones) {
+    if (outer.target === null || key < outer.low || key > outer.high) continue
+    const inner = instruments[outer.target] ?? []
+    visit(inner.length)
+    for (const zone of inner) {
+      if (zone.target === null || key < zone.low || key > zone.high) continue
+      const from = Math.max(outer.softest, zone.softest)
+      const to = Math.min(outer.loudest, zone.loudest)
+      if (from > to) continue
+      const size = unpacked[zone.target] ?? 0
+      steps[from] = (steps[from] ?? 0) + size
+      steps[to + 1] = (steps[to + 1] ?? 0) - size
+    }
+  }
+  let most = 0
+  let now = 0
+  for (const step of steps) {
+    now += step
+    most = Math.max(most, now)
+  }
+  return most
 }
 
 /** How many sample zones one key press could start, and how much they'd unpack to. */
@@ -163,6 +215,11 @@ const checkLayers = (presets: Zone[][], instruments: Zone[][], unpacked: number[
     }
     return { counts, sizes }
   })
+  let visits = 0
+  const visit = (count: number): void => {
+    visits += count
+    if (visits > MAX_ZONE_VISITS) refuse('The zones are too complicated.')
+  }
   for (const zones of presets) {
     const layers = new Uint32Array(KEYS)
     const total = new Float64Array(KEYS)
@@ -173,9 +230,14 @@ const checkLayers = (presets: Zone[][], instruments: Zone[][], unpacked: number[
         const sum = (layers[key] ?? 0) + (instrument.counts[key] ?? 0)
         if (sum > MAX_LAYERS) refuse('A key has too many layers.')
         layers[key] = sum
-        const size = (total[key] ?? 0) + (instrument.sizes[key] ?? 0)
-        if (size > MAX_UNPACKED_PER_KEY) refuse('A key unpacks into too much audio.')
-        total[key] = size
+        total[key] = (total[key] ?? 0) + (instrument.sizes[key] ?? 0)
+      }
+    }
+    // The total covers every velocity, so most files are done here.
+    for (let key = 0; key < KEYS; key++) {
+      if ((total[key] ?? 0) <= MAX_UNPACKED_PER_KEY) continue
+      if (mostAtOnce(key, zones, instruments, unpacked, visit) > MAX_UNPACKED_PER_KEY) {
+        refuse('A key unpacks into too much audio.')
       }
     }
   }
@@ -219,7 +281,7 @@ const mostFrames = (stream: DataView): number => {
 }
 
 /**
- * Returns how many bytes each sample unpacks to, 0 for one that isn't compressed.
+ * Returns how many bytes each sample takes once it's ready to play.
  * `audio` runs from the start of the sample data to the end of the file.
  */
 const checkSamples = (headers: DataView, audio: DataView, fileSize: number): number[] => {
@@ -237,7 +299,10 @@ const checkSamples = (headers: DataView, audio: DataView, fileSize: number): num
     copied += size
     // This also bounds how much is read below, when samples share a stream.
     if (copied > copyLimit(fileSize)) refuse('The samples need too much audio.')
-    if (!compressed) continue
+    if (!compressed) {
+      unpacked[i] = (size / unit) * BYTES_PER_FRAME
+      continue
+    }
 
     if (headers.getUint32(at + 32, true) > MAX_SAMPLE_FRAMES) refuse('A loop is too long.')
     const frames = mostFrames(new DataView(audio.buffer, audio.byteOffset + start, size))

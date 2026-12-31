@@ -2,6 +2,11 @@ import { create } from 'zustand'
 import type { PreloadApi } from '@shared/ipc'
 import type { SettingsView } from '@shared/settings-schema'
 import { switchSoundfont, type AudioStatus } from '../../state/audio'
+import {
+  soundfontReceiver,
+  type ChosenSoundfont,
+  type ReceivedSoundfont,
+} from '../../state/receive-soundfont'
 import { useSettingsStore } from '../../state/settings-store'
 
 /** For this run only; neither is remembered. */
@@ -11,29 +16,36 @@ export const useSoundfontUiStore = create<{ busy: boolean; noticeDismissed: bool
 }))
 
 export type SoundfontDeps = {
-  api: Pick<
-    PreloadApi,
-    'chooseSoundfont' | 'keepSoundfont' | 'useBuiltInSoundfont' | 'readSoundfont' | 'showError'
-  >
+  api: Pick<PreloadApi, 'keepSoundfont' | 'useBuiltInSoundfont' | 'showError'> & {
+    chooseSoundfont(): Promise<ChosenSoundfont>
+    readSoundfont(builtIn: boolean): Promise<ReceivedSoundfont>
+  }
   switchSoundfont: (bytes: ArrayBuffer) => Promise<boolean>
 }
 
 type Saved = SettingsView['soundfont']
 
+const UNUSABLE = "This soundfont couldn't be loaded."
+const REFUSALS = {
+  unreadable: UNUSABLE,
+  'too-large': 'This soundfont is too large. It must be under 2 GB.',
+  'no-memory': "This computer doesn't have enough memory for this soundfont.",
+} as const
+
 export const createSoundfontActions = ({ api, switchSoundfont }: SoundfontDeps) => {
-  /** One at a time, and any failure ends in the same message. */
-  const attempt = async (work: () => Promise<boolean>): Promise<void> => {
+  /** One at a time. The work gives what to tell the user, or null when there's nothing. */
+  const attempt = async (work: () => Promise<string | null>): Promise<void> => {
     if (useSoundfontUiStore.getState().busy) return
     useSoundfontUiStore.setState({ busy: true })
-    let ok = false
+    let message: string | null = UNUSABLE
     try {
-      ok = await work()
+      message = await work()
     } catch (error) {
       console.error('Changing the soundfont failed.', error)
     } finally {
       useSoundfontUiStore.setState({ busy: false })
     }
-    if (!ok) await api.showError("This soundfont couldn't be loaded.")
+    if (message !== null) await api.showError(message)
   }
 
   /** `otherwise` stands in when the settings can't be saved: the sound did change. */
@@ -51,18 +63,18 @@ export const createSoundfontActions = ({ api, switchSoundfont }: SoundfontDeps) 
     choose: () =>
       attempt(async () => {
         const file = await api.chooseSoundfont()
-        if (!file.ok) return file.reason === 'canceled'
+        if (!file.ok) return file.reason === 'canceled' ? null : REFUSALS[file.reason]
         // Saved only once it has loaded, so a file that breaks the app isn't tried again.
-        if (!(await switchSoundfont(file.bytes))) return false
+        if (!(await switchSoundfont(file.bytes))) return UNUSABLE
         await save(() => api.keepSoundfont(), { name: file.name, missing: false })
-        return true
+        return null
       }),
     useBuiltIn: () =>
       attempt(async () => {
         const file = await api.readSoundfont(true)
-        if (!file.ok || !(await switchSoundfont(file.bytes))) return false
+        if (!file.ok || !(await switchSoundfont(file.bytes))) return UNUSABLE
         await save(() => api.useBuiltInSoundfont(), null)
-        return true
+        return null
       }),
   }
 }
@@ -86,10 +98,10 @@ export const soundfontNotice = (
 // window.api is looked up at call time, so tests can import this file without it.
 const actions = createSoundfontActions({
   api: {
-    chooseSoundfont: () => window.api.chooseSoundfont(),
+    chooseSoundfont: () => soundfontReceiver.choose(),
     keepSoundfont: () => window.api.keepSoundfont(),
     useBuiltInSoundfont: () => window.api.useBuiltInSoundfont(),
-    readSoundfont: (builtIn) => window.api.readSoundfont(builtIn),
+    readSoundfont: (builtIn) => soundfontReceiver.read(builtIn),
     showError: (message) => window.api.showError(message),
   },
   switchSoundfont,

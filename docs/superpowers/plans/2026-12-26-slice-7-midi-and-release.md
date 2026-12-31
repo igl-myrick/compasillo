@@ -78,8 +78,10 @@ A soundfont is a file from a stranger. It's parsed only in the sandboxed page, b
 - A 111 KB Ogg Vorbis sample decodes to 209 MB. The bundled piano expands about 24 times.
 
 So:
-- **Main** opens only a regular file of at most 512 MB (loading takes up to six times the size in memory) whose first bytes say it's a soundfont. It never reads more than the size it checked. A device, pipe or folder is refused.
-- **The page checks the whole file before the library sees it** (`audio/check-soundfont.ts`). The check takes time in proportion to the file's tables. It accepts one strict layout, so the library can't read different tables from the ones checked, and refuses files that would need too much memory, too many layers per key, or tables that point backwards or outside themselves. SoundFont 2 and 3 only: DLS, SFe, sf2pack and extended (`xdta`) files are refused.
+- **Main** opens only a regular file of under 2 GB, and at most a quarter of the computer's memory, whose first bytes say it's a soundfont. It never reads more than the size it checked. A device, pipe or folder is refused.
+- **The page fetches the file in pieces of 16 MB** (`soundfont:read-chunk`), into one buffer that is handed to the synth without copying. Passing it whole took 2.8 GB of memory for a 500 MB file; this takes about 1 GB. (Added 2026-12-31, so that the 1.3 GB Salamander Grand loads. SF2 can't go past 4 GB, and Electron allows no buffer of 2 GB.)
+- **The synth doesn't copy the samples.** The library has the option (`copySampleData`) but doesn't pass it on, so the build changes that one default in its processor file and fails if it can't.
+- **The page checks the whole file before the library sees it** (`audio/check-soundfont.ts`). The check takes time in proportion to the file's tables. It accepts one strict layout, so the library can't read different tables from the ones checked, and refuses files that would need too much memory at one key and velocity, too many layers per key, or tables that point backwards or outside themselves. SoundFont 2 and 3 only: DLS, SFe, sf2pack and extended (`xdta`) files are refused.
 - **The synth keeps at most 1 GB of unpacked audio** and releases what was played longest ago.
 - **Loading has a time limit** of 60 seconds. After it, the new engine is thrown away and the old one stays.
 - **A file is saved in the settings only after it has loaded,** so a file that crashes the page isn't loaded again at the next start.

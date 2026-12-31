@@ -12,12 +12,14 @@ import {
   type MessageBoxOptions,
 } from 'electron'
 import { existsSync, realpathSync } from 'fs'
+import { totalmem } from 'os'
 import { basename, dirname, join } from 'path'
 import {
   APP_ID,
   APP_NAME,
   MIDI_EXTENSIONS,
   PROJECT_EXTENSION,
+  SOUNDFONT_CHUNK_BYTES,
   SOUNDFONT_EXTENSIONS,
 } from '@shared/constants'
 import {
@@ -42,6 +44,7 @@ import {
   menuStateSchema,
   noPayloadSchema,
   readFileSchema,
+  readSoundfontChunkSchema,
   readSoundfontSchema,
   readThumbnailSchema,
   removeRecentSchema,
@@ -65,7 +68,13 @@ import { projectPathsFromArgv } from './launch-paths'
 import { createLeaving } from './leaving'
 import { readMidiFile } from './midi-files'
 import { createSettingsStore, type SettingsStore } from './settings'
-import { createCrashWatch, readChosenSoundfont, readSoundfont, soundfontPath } from './soundfont'
+import {
+  createCrashWatch,
+  createTransfers,
+  openChosenSoundfont,
+  openSoundfont,
+  soundfontPath,
+} from './soundfont'
 import { isOwnAppUrl } from './navigation'
 import { createThumbnailStore, type ThumbnailStore } from './thumbnails'
 import { createWindowMode } from './window-mode'
@@ -154,6 +163,13 @@ const SOUNDFONT_FILTERS: FileFilter[] = [
 ]
 
 const crashWatch = createCrashWatch(() => performance.now())
+const transfers = createTransfers(SOUNDFONT_CHUNK_BYTES)
+/** The user's soundfont the page was last given. */
+let watchedTransfer: { id: number; path: string } | null = null
+const watchTransfer = (id: number, path: string): void => {
+  watchedTransfer = { id, path }
+  crashWatch.given(path)
+}
 
 const leaving = createLeaving({
   closeWindow: () => {
@@ -254,6 +270,7 @@ function createWindow(): void {
   })
   mainWindow.webContents.on('render-process-gone', (_event, { reason }) => {
     windowMode.reset()
+    void transfers.closeAll()
     if (reason === 'clean-exit') return
     // Else it would crash again at the next start, before the user could choose another.
     void settings().then(async (store) => {
@@ -563,13 +580,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.audioReadSoundfont, async (event, payload: unknown) => {
     const { builtIn } = checked(event, readSoundfontSchema, payload)
     const own = (await settings()).get().soundfontPath
-    const file = await readChosenSoundfont(
+    const opened = await openChosenSoundfont(
       own,
       soundfontPath(app.isPackaged, process.resourcesPath, app.getAppPath(), soundfontDir),
       builtIn,
+      totalmem(),
     )
-    if (file.ok && !file.builtIn && own !== null) crashWatch.given(own)
-    return file
+    if (!opened.ok) return opened
+    const { file, ...shown } = opened
+    const transfer = transfers.start(file, opened.size)
+    if (!opened.builtIn && own !== null) watchTransfer(transfer, own)
+    return { ...shown, transfer }
   })
   /** The file last chosen, until the renderer says it loaded. */
   let chosenSoundfont: string | null = null
@@ -580,13 +601,24 @@ function registerIpcHandlers(): void {
       chosenSoundfont = null
       const path = await chooseFile(event, SOUNDFONT_FILTERS)
       if (!path) return { ok: false, reason: 'canceled' }
-      const file = await readSoundfont(path)
-      if (!file.ok) return { ok: false, reason: 'unreadable' }
+      const opened = await openSoundfont(path, totalmem())
+      if (!opened.ok) {
+        return { ok: false, reason: opened.reason === 'missing' ? 'unreadable' : opened.reason }
+      }
       chosenSoundfont = path
-      crashWatch.given(path)
-      return file
+      const { file, size, name } = opened
+      const transfer = transfers.start(file, size)
+      watchTransfer(transfer, path)
+      return { ok: true, transfer, size, name }
     },
   )
+  ipcMain.handle(IPC_CHANNELS.soundfontReadChunk, (event, payload: unknown) => {
+    const { transfer } = checked(event, readSoundfontChunkSchema, payload)
+    // A large file can take longer to read than the watch lasts.
+    const path = watchedTransfer?.id === transfer ? watchedTransfer.path : null
+    if (path !== null) crashWatch.given(path)
+    return transfers.next(transfer)
+  })
   ipcMain.handle(IPC_CHANNELS.soundfontKeep, async (event, payload: unknown) => {
     checked(event, noPayloadSchema, payload)
     const store = await settings()

@@ -25,6 +25,8 @@ const api: PreloadApi = {
     ipcRenderer.invoke(IPC_CHANNELS.soundfontChoose) as Promise<
       IpcChannels['soundfont:choose']['response']
     >,
+  readSoundfontChunk: (transfer) =>
+    ipcRenderer.invoke(IPC_CHANNELS.soundfontReadChunk, { transfer }) as Promise<Uint8Array | null>,
   keepSoundfont: () => ipcRenderer.invoke(IPC_CHANNELS.soundfontKeep) as Promise<SettingsView>,
   useBuiltInSoundfont: () =>
     ipcRenderer.invoke(IPC_CHANNELS.soundfontUseBuiltIn) as Promise<SettingsView>,

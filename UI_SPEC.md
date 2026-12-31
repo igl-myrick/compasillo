@@ -491,6 +491,8 @@ These are listed without a warning, since nothing was lost:
 - "This MIDI file couldn't be read."
 - "This MIDI file has no notes to import."
 - "This soundfont couldn't be loaded."
+- "This soundfont is too large. It must be under 2 GB."
+- "This computer doesn't have enough memory for this soundfont." (over a quarter of its memory)
 - "This project was made with a newer version of [app]."
 - "This file couldn't be opened." plus the system reason, for I/O errors.
 

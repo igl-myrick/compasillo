@@ -56,7 +56,9 @@ export interface IpcChannels {
     response:
       | {
           ok: true
-          bytes: ArrayBuffer
+          /** What to ask `soundfont:read-chunk` for. */
+          transfer: number
+          size: number
           name: string
           builtIn: boolean
           /** Why the user's own soundfont wasn't the one read. */
@@ -64,13 +66,15 @@ export interface IpcChannels {
         }
       | { ok: false; reason: 'missing' | 'unreadable' }
   }
-  /** Shows the dialog and reads the file. Main remembers it but saves nothing yet. */
+  /** Shows the dialog and opens the file. Main remembers it but saves nothing yet. */
   'soundfont:choose': {
     request: undefined
     response:
-      | { ok: true; bytes: ArrayBuffer; name: string }
-      | { ok: false; reason: 'canceled' | 'unreadable' }
+      | { ok: true; transfer: number; size: number; name: string }
+      | { ok: false; reason: 'canceled' | 'unreadable' | 'too-large' | 'no-memory' }
   }
+  /** The next piece, in order; null when there is no more or the file can't be read. */
+  'soundfont:read-chunk': { request: { transfer: number }; response: Uint8Array | null }
   /** Saves the file just chosen, once the renderer has loaded it. */
   'soundfont:keep': { request: undefined; response: SettingsView }
   'soundfont:use-built-in': { request: undefined; response: SettingsView }
@@ -134,6 +138,7 @@ export const IPC_CHANNELS = {
   appGetInfo: 'app:get-info',
   audioReadSoundfont: 'audio:read-soundfont',
   soundfontChoose: 'soundfont:choose',
+  soundfontReadChunk: 'soundfont:read-chunk',
   soundfontKeep: 'soundfont:keep',
   soundfontUseBuiltIn: 'soundfont:use-built-in',
   menuCommand: 'menu:command',
@@ -168,6 +173,7 @@ export interface PreloadApi {
   getAppInfo(): Promise<IpcChannels['app:get-info']['response']>
   readSoundfont(builtIn: boolean): Promise<IpcChannels['audio:read-soundfont']['response']>
   chooseSoundfont(): Promise<IpcChannels['soundfont:choose']['response']>
+  readSoundfontChunk(transfer: number): Promise<Uint8Array | null>
   keepSoundfont(): Promise<SettingsView>
   useBuiltInSoundfont(): Promise<SettingsView>
   /** Returns a function that stops listening. */

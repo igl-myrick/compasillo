@@ -2,12 +2,12 @@
 // switching to another, and auditioning notes. Sound is a nicety here, so nothing in this file may block or
 // break editing: every engine error is caught, logged once and then ignored.
 import { create } from 'zustand'
-import type { IpcChannels } from '@shared/ipc'
 import { createAuditioner } from '../audio/audition'
 import type { AudioEngine, SoundfontInfo } from '../audio/engine'
 import type { NoteInput } from '../audio/note-input'
 import { createSilentEngine } from '../audio/silent-engine'
 import { useProjectStore } from './project-store'
+import { soundfontReceiver, type ReceivedSoundfont } from './receive-soundfont'
 
 export type AudioStatus = 'idle' | 'loading' | 'ready' | 'missing' | 'failed'
 
@@ -33,7 +33,7 @@ export const useAudioStore = create<AudioStore>()((set) => ({
 
 export type AudioDeps = {
   createEngine(): Promise<AudioEngine>
-  readSoundfont(builtIn: boolean): Promise<IpcChannels['audio:read-soundfont']['response']>
+  readSoundfont(builtIn: boolean): Promise<ReceivedSoundfont>
 }
 
 /** A damaged file could keep the synth busy forever. The largest take a few seconds. */
@@ -266,7 +266,7 @@ export const createAudioController = (deps: AudioDeps): AudioController => {
 const controller = createAudioController({
   // Loaded on demand so the synth library stays out of the startup bundle.
   createEngine: async () => (await import('../audio/spessasynth-engine')).createSpessasynthEngine(),
-  readSoundfont: (builtIn) => window.api.readSoundfont(builtIn),
+  readSoundfont: (builtIn) => soundfontReceiver.read(builtIn),
 })
 
 /** Loads the soundfont; call it from a user gesture. Later calls reuse the first. */

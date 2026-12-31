@@ -64,8 +64,11 @@ export const MAX_MIDI_BYTES = 64 * 1024 * 1024
 /** Soundfont file extensions, without the leading dot. */
 export const SOUNDFONT_EXTENSIONS = ['sf2', 'sf3'] as const
 
-/** Loading takes up to six times this in memory. */
-export const MAX_SOUNDFONT_BYTES = 512 * 1024 * 1024
+/** Electron allows no buffer of 2 GB, only a little less; the synth needs the file in one. */
+export const MAX_SOUNDFONT_BYTES = (2048 - 16) * 1024 * 1024
+
+/** Soundfonts go to the page in pieces of this size, so there's never a second full copy. */
+export const SOUNDFONT_CHUNK_BYTES = 16 * 1024 * 1024
 
 /** The grid values (D7), coarsest first. The grid model and the settings file share them. */
 export const GRID_IDS = [

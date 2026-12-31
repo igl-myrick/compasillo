@@ -10,6 +10,11 @@ describe('CREDITS', () => {
     expect(APP_LICENSE_TEXT).toContain('GNU GENERAL PUBLIC LICENSE')
   })
 
+  it('says that SpessaSynth was changed, as Apache-2.0 asks', () => {
+    const synth = CREDITS.find((c) => c.package === 'spessasynth_lib')
+    expect(synth?.notes).toMatch(/^Changes: /m)
+  })
+
   it('attributes the soundfont as CC BY 3.0 asks', () => {
     const piano = CREDITS.find((c) => c.name === 'YDP Grand Piano')
     expect(piano?.license).toBe('CC BY 3.0')
