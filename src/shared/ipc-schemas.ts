@@ -1,7 +1,7 @@
 // Zod schemas for renderer → main payloads. Kept apart from ipc.ts so the sandboxed
 // preload, which imports ipc.ts, doesn't bundle Zod.
 import { z } from 'zod'
-import { MAX_PATH_LENGTH } from './constants'
+import { MAX_MIDI_BYTES, MAX_PATH_LENGTH } from './constants'
 import { COMMAND_IDS, US_LABELS } from './shortcuts'
 
 const commandId = z.enum(COMMAND_IDS)
@@ -48,6 +48,18 @@ export const saveFileSchema = z.strictObject({
   saveAs: z.boolean(),
 })
 
+const startsWith = (bytes: Uint8Array, signature: readonly number[]): boolean =>
+  signature.every((b, i) => bytes[i] === b)
+
+/** "MThd", as every MIDI file starts. */
+const MIDI_SIGNATURE = [0x4d, 0x54, 0x68, 0x64]
+
+export const exportMidiSchema = z.strictObject({
+  bytes: z
+    .instanceof(Uint8Array)
+    .refine((bytes) => bytes.length <= MAX_MIDI_BYTES && startsWith(bytes, MIDI_SIGNATURE)),
+})
+
 export const documentInfoSchema = z
   .strictObject({
     path: z.string().min(1).max(MAX_PATH_LENGTH).nullable(),
@@ -63,6 +75,10 @@ export const showErrorSchema = z.strictObject({
   detail: z.string().max(MAX_MESSAGE).optional(),
 })
 
+export const readSoundfontSchema = z.strictObject({ builtIn: z.boolean() })
+
+export const readSoundfontChunkSchema = z.strictObject({ transfer: z.int().positive() })
+
 export const readThumbnailSchema = z.strictObject({ path: z.string().min(1).max(MAX_PATH_LENGTH) })
 
 const MAX_THUMBNAIL_BYTES = 256 * 1024
@@ -72,10 +88,7 @@ export const thumbnailSaveSchema = z.strictObject({
   path: z.string().min(1).max(MAX_PATH_LENGTH),
   png: z
     .instanceof(Uint8Array)
-    .refine(
-      (bytes) =>
-        bytes.length <= MAX_THUMBNAIL_BYTES && PNG_SIGNATURE.every((b, i) => bytes[i] === b),
-    ),
+    .refine((bytes) => bytes.length <= MAX_THUMBNAIL_BYTES && startsWith(bytes, PNG_SIGNATURE)),
 })
 
 export { settingsPatchSchema } from './settings-schema'

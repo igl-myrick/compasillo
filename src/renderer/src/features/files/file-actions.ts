@@ -3,6 +3,8 @@
 // side parses and serializes.
 import { APP_NAME } from '@shared/constants'
 import type { OpenedFile, OpenResult, PreloadApi } from '@shared/ipc'
+import { exportMidi } from '../../midi/export-midi'
+import { importMidi } from '../../midi/import-midi'
 import { loadProject, serializeProject } from '../../model/persistence'
 import type { Project } from '../../model/types'
 import {
@@ -11,15 +13,24 @@ import {
   startArrangement,
   useDocumentStore,
 } from '../../state/document-store'
+import { startAudio } from '../../state/audio'
+import { randomId } from '../../state/ids'
 import { playback } from '../../state/playback'
 import { useProjectStore } from '../../state/project-store'
 import { useThumbnailStore } from '../../state/thumbnail-store'
 import { useUiStore } from '../../state/ui-store'
-import { IO_OPEN_MESSAGE, SAVE_FAILED_MESSAGE, loadErrorMessage } from './load-messages'
+import {
+  IO_OPEN_MESSAGE,
+  SAVE_FAILED_MESSAGE,
+  importErrorMessage,
+  loadErrorMessage,
+} from './load-messages'
 
 export type FileApi = Pick<
   PreloadApi,
   | 'openFileDialog'
+  | 'importMidiDialog'
+  | 'exportMidi'
   | 'readFile'
   | 'saveFile'
   | 'confirmUnsaved'
@@ -37,6 +48,10 @@ export interface FileActions {
   openPath(path: string): Promise<void>
   /** Straight into Showcase, except a repaired file, whose notice is only in the Editor. */
   openInShowcase(path: string): Promise<void>
+  /** Opens a MIDI file as a new, unsaved arrangement; on failure changes nothing. */
+  importMidi(target: 'editor' | 'showcase'): Promise<void>
+  /** Writes a MIDI copy; the arrangement stays as unsaved as it was. */
+  exportMidi(): Promise<void>
   /** Parses and opens; on failure shows the message and changes nothing. */
   openText(file: OpenedFile): Promise<boolean>
   close(): Promise<void>
@@ -130,6 +145,34 @@ export const createFileActions = (
     else if (result.reason === 'not-allowed') await api.showError(IO_OPEN_MESSAGE)
   }
 
+  const importMidiNow = async (target: 'editor' | 'showcase'): Promise<void> => {
+    const file = await api.importMidiDialog()
+    if (!file.ok) {
+      if (file.reason === 'io') await api.showError(IO_OPEN_MESSAGE, file.message)
+      return
+    }
+    const result = importMidi(file.bytes, file.name, randomId)
+    if (!result.ok) {
+      await api.showError(importErrorMessage(result.error))
+      return
+    }
+    startArrangement(result.project)
+    // The summary warns about notes outside the soundfont's range, once that is known.
+    void startAudio()
+    useUiStore.getState().showImportReport(result.report)
+    if (target === 'showcase') showShowcase()
+  }
+
+  const exportMidiNow = async (): Promise<void> => {
+    commitTyping()
+    const { project } = useProjectStore.getState()
+    if (!project) return
+    const result = await api.exportMidi(exportMidi(project))
+    if (!result.ok && result.reason === 'io') {
+      await api.showError(SAVE_FAILED_MESSAGE, result.message)
+    }
+  }
+
   return {
     confirmLeave: () => queued(confirmLeaveNow),
     save: (saveAs) => queued(() => saveNow(saveAs)),
@@ -149,6 +192,11 @@ export const createFileActions = (
         if (!(await confirmLeaveNow())) return
         await openResult(await api.readFile(path), true)
       }),
+    importMidi: (target) =>
+      queued(async () => {
+        if (await confirmLeaveNow()) await importMidiNow(target)
+      }),
+    exportMidi: () => queued(exportMidiNow),
     thumbnailStored: () => thumbnail,
     close: () =>
       queued(async () => {

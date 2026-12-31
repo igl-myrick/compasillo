@@ -1,3 +1,4 @@
+import { CreditsDialog } from '../features/credits/CreditsDialog'
 import { EditorScreen } from '../features/editor/EditorScreen'
 import { GoToMeasureDialog } from '../features/go-to-measure/GoToMeasureDialog'
 import { NewArrangementDialog } from '../features/new-arrangement/NewArrangementDialog'
@@ -17,6 +18,7 @@ export function App(): React.JSX.Element {
       {dialog === 'newArrangement' && <NewArrangementDialog />}
       {dialog === 'goToMeasure' && <GoToMeasureDialog />}
       {dialog === 'settings' && <SettingsDialog />}
+      {dialog === 'credits' && <CreditsDialog />}
     </>
   )
 }

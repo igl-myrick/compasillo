@@ -4,6 +4,7 @@ import { WorkletSynthesizer } from 'spessasynth_lib'
 // Emitted into the build's assets and loaded from 'self', never inlined or fetched.
 import processorUrl from 'spessasynth_lib/dist/spessasynth_processor.min.js?url'
 import type { AudioEngine, SoundfontInfo } from './engine'
+import { checkSoundfont } from './check-soundfont'
 import { readKeyRange } from './key-range'
 import { createTransport } from './transport'
 
@@ -17,6 +18,12 @@ const BANK_ID = 'main'
 /** MIDI's channel volume. The synth fades to a new value, so changing it never clicks. */
 const CHANNEL_VOLUME = 7
 const DEFAULT_VOLUME = 100
+
+/**
+ * The most unpacked audio the synth keeps, in bytes; past it, what was played longest ago
+ * is unpacked again when needed. The bundled piano takes 240 MB in all.
+ */
+const UNPACKED_BUDGET = 1024 * 1024 * 1024
 
 const asError = (error: unknown): Error =>
   error instanceof Error ? error : new Error(String(error))
@@ -81,6 +88,8 @@ export const createSpessasynthEngine = (): AudioEngine => {
     setMuted: transport.setMuted,
     holdAt: transport.holdAt,
     async loadSoundfont(bytes: ArrayBuffer): Promise<SoundfontInfo> {
+      const refusal = checkSoundfont(bytes)
+      if (refusal !== null) throw new Error(refusal)
       // Read before the synth takes the buffer: addSoundBank transfers (detaches) it.
       const keyRange = readKeyRange(bytes)
       if (!keyRange) throw new Error('The soundfont has no playable piano preset.')
@@ -88,7 +97,7 @@ export const createSpessasynthEngine = (): AudioEngine => {
         if (!context) {
           context = new AudioContext()
           await context.audioWorklet.addModule(processorUrl)
-          synth = new WorkletSynthesizer(context)
+          synth = new WorkletSynthesizer(context, { decodedSampleBudget: UNPACKED_BUDGET })
           synth.connect(context.destination)
         }
         if (!synth) throw new Error('The synthesizer was not created.')

@@ -11,15 +11,26 @@ import {
   type IpcMainInvokeEvent,
   type MessageBoxOptions,
 } from 'electron'
-import { existsSync } from 'fs'
-import { dirname, join } from 'path'
-import { APP_ID, APP_NAME, PROJECT_EXTENSION } from '@shared/constants'
+import { existsSync, realpathSync } from 'fs'
+import { totalmem } from 'os'
+import { basename, dirname, join } from 'path'
+import {
+  APP_ID,
+  APP_NAME,
+  MIDI_EXTENSIONS,
+  PROJECT_EXTENSION,
+  SOUNDFONT_CHUNK_BYTES,
+  SOUNDFONT_EXTENSIONS,
+} from '@shared/constants'
 import {
   IPC_CHANNELS,
   type AppInfo,
   type AppPlatform,
   type DocumentInfo,
+  type ExportResult,
+  type ImportDialogResult,
   type MenuState,
+  type IpcChannels,
   type OpenResult,
   type SaveResult,
   type UnsavedChoice,
@@ -27,11 +38,14 @@ import {
 import {
   confirmUnsavedSchema,
   documentInfoSchema,
+  exportMidiSchema,
   fullScreenSchema,
   keyLabelsSchema,
   menuStateSchema,
   noPayloadSchema,
   readFileSchema,
+  readSoundfontChunkSchema,
+  readSoundfontSchema,
   readThumbnailSchema,
   removeRecentSchema,
   saveFileSchema,
@@ -41,13 +55,26 @@ import {
   textFocusSchema,
   thumbnailSaveSchema,
 } from '@shared/ipc-schemas'
-import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
+import {
+  createPathRegistry,
+  defaultFileName,
+  readProjectFile,
+  withExtension,
+  writeFileAtomic,
+} from './files'
 import type { CommandId } from '@shared/shortcuts'
 import { TEXT_COMMANDS, WINDOWLESS_COMMANDS, buildMenuTemplate } from './menu'
 import { projectPathsFromArgv } from './launch-paths'
 import { createLeaving } from './leaving'
+import { readMidiFile } from './midi-files'
 import { createSettingsStore, type SettingsStore } from './settings'
-import { readSoundfont, soundfontPath } from './soundfont'
+import {
+  createCrashWatch,
+  createTransfers,
+  openChosenSoundfont,
+  openSoundfont,
+  soundfontPath,
+} from './soundfont'
 import { isOwnAppUrl } from './navigation'
 import { createThumbnailStore, type ThumbnailStore } from './thumbnails'
 import { createWindowMode } from './window-mode'
@@ -125,6 +152,24 @@ const PROJECT_FILTERS: FileFilter[] = [
   // Files are identified by content, so any file may be opened.
   { name: 'All files', extensions: ['*'] },
 ]
+
+const MIDI_FILTER: FileFilter = { name: 'MIDI files', extensions: [...MIDI_EXTENSIONS] }
+
+const MIDI_FILTERS: FileFilter[] = [MIDI_FILTER, { name: 'All files', extensions: ['*'] }]
+
+const SOUNDFONT_FILTERS: FileFilter[] = [
+  { name: 'Soundfonts', extensions: [...SOUNDFONT_EXTENSIONS] },
+  { name: 'All files', extensions: ['*'] },
+]
+
+const crashWatch = createCrashWatch(() => performance.now())
+const transfers = createTransfers(SOUNDFONT_CHUNK_BYTES)
+/** The user's soundfont the page was last given. */
+let watchedTransfer: { id: number; path: string } | null = null
+const watchTransfer = (id: number, path: string): void => {
+  watchedTransfer = { id, path }
+  crashWatch.given(path)
+}
 
 const leaving = createLeaving({
   closeWindow: () => {
@@ -223,8 +268,14 @@ function createWindow(): void {
       if (!mainWindow.isDestroyed()) reportFullScreen(false)
     })
   })
-  mainWindow.webContents.on('render-process-gone', () => {
+  mainWindow.webContents.on('render-process-gone', (_event, { reason }) => {
     windowMode.reset()
+    void transfers.closeAll()
+    if (reason === 'clean-exit') return
+    // Else it would crash again at the next start, before the user could choose another.
+    void settings().then(async (store) => {
+      if (crashWatch.blames(store.get().soundfontPath)) await store.setSoundfont(null)
+    })
   })
   mainWindow.on('closed', () => {
     windowMode.reset()
@@ -286,16 +337,76 @@ async function showMessageBox(
   return result.response
 }
 
-async function openFromDialog(event: IpcMainInvokeEvent): Promise<OpenResult> {
+/** The one file chosen, or null when canceled. */
+async function chooseFile(
+  event: IpcMainInvokeEvent,
+  filters: FileFilter[],
+): Promise<string | null> {
   const window = BrowserWindow.fromWebContents(event.sender)
-  const options = { properties: ['openFile' as const], filters: PROJECT_FILTERS }
+  const options = { properties: ['openFile' as const], filters }
   const result = await (window
     ? dialog.showOpenDialog(window, options)
     : dialog.showOpenDialog(options))
-  const path = result.filePaths[0]
-  if (result.canceled || !path) return { ok: false, reason: 'canceled' }
+  return result.canceled ? null : (result.filePaths[0] ?? null)
+}
+
+async function openFromDialog(event: IpcMainInvokeEvent): Promise<OpenResult> {
+  const path = await chooseFile(event, PROJECT_FILTERS)
+  if (!path) return { ok: false, reason: 'canceled' }
   paths.allow(path)
   return readProjectFile(path)
+}
+
+async function importFromDialog(event: IpcMainInvokeEvent): Promise<ImportDialogResult> {
+  const path = await chooseFile(event, MIDI_FILTERS)
+  return path ? readMidiFile(path) : { ok: false, reason: 'canceled' }
+}
+
+/** Where to save, starting in the arrangement's folder; null when canceled. */
+async function chooseTarget(
+  event: IpcMainInvokeEvent,
+  extensions: readonly [string, ...string[]],
+  filters: FileFilter[],
+): Promise<string | null> {
+  const folder = documentInfo?.path ? dirname(documentInfo.path) : app.getPath('documents')
+  const options = {
+    defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '', extensions[0])),
+    filters,
+    // Linux replaces an existing file unasked without this; the others always ask.
+    properties: ['showOverwriteConfirmation' as const],
+  }
+  const window = BrowserWindow.fromWebContents(event.sender)
+  const result = await (window
+    ? dialog.showSaveDialog(window, options)
+    : dialog.showSaveDialog(options))
+  if (result.canceled || !result.filePath) return null
+  // The dialogs on Windows and macOS add a missing extension themselves.
+  if (process.platform !== 'linux') return result.filePath
+  const target = withExtension(result.filePath, extensions)
+  // The dialog only asked about the name as typed.
+  if (target !== result.filePath && existsSync(target)) {
+    const response = await showMessageBox(event, {
+      type: 'warning',
+      message: `“${basename(target)}” already exists. Do you want to replace it?`,
+      buttons: ['Replace', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    })
+    if (response !== 0) return null
+  }
+  return target
+}
+
+async function exportMidi(event: IpcMainInvokeEvent, bytes: Uint8Array): Promise<ExportResult> {
+  const target = await chooseTarget(event, MIDI_EXTENSIONS, [MIDI_FILTER])
+  if (!target) return { ok: false, reason: 'canceled' }
+  try {
+    await writeFileAtomic(target, bytes)
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, reason: 'io', message: e instanceof Error ? e.message : String(e) }
+  }
 }
 
 async function saveDocument(
@@ -305,19 +416,8 @@ async function saveDocument(
 ): Promise<SaveResult> {
   let target = !saveAs && documentInfo?.path ? documentInfo.path : null
   if (!target) {
-    const folder = documentInfo?.path ? dirname(documentInfo.path) : app.getPath('documents')
-    const options = {
-      defaultPath: join(folder, defaultFileName(documentInfo?.title ?? '')),
-      filters: PROJECT_FILTERS,
-      // Linux replaces an existing file unasked without this; the others always ask.
-      properties: ['showOverwriteConfirmation' as const],
-    }
-    const window = BrowserWindow.fromWebContents(event.sender)
-    const result = await (window
-      ? dialog.showSaveDialog(window, options)
-      : dialog.showSaveDialog(options))
-    if (result.canceled || !result.filePath) return { ok: false, reason: 'canceled' }
-    target = result.filePath
+    target = await chooseTarget(event, [PROJECT_EXTENSION], PROJECT_FILTERS)
+    if (!target) return { ok: false, reason: 'canceled' }
     paths.allow(target)
   }
   try {
@@ -334,6 +434,14 @@ function registerFileHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.fileOpenDialog, (event, payload: unknown) => {
     checked(event, noPayloadSchema, payload)
     return openFromDialog(event)
+  })
+  ipcMain.handle(IPC_CHANNELS.midiImportDialog, (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    return importFromDialog(event)
+  })
+  ipcMain.handle(IPC_CHANNELS.midiExport, (event, payload: unknown) => {
+    const { bytes } = checked(event, exportMidiSchema, payload)
+    return exportMidi(event, bytes)
   })
   ipcMain.handle(IPC_CHANNELS.fileRead, async (event, payload: unknown): Promise<OpenResult> => {
     const { path } = checked(event, readFileSchema, payload)
@@ -469,11 +577,61 @@ function registerIpcHandlers(): void {
   const soundfontDir = app.commandLine.hasSwitch('soundfont-dir')
     ? app.commandLine.getSwitchValue('soundfont-dir')
     : undefined
-  ipcMain.handle(IPC_CHANNELS.audioReadSoundfont, () =>
-    readSoundfont(
+  ipcMain.handle(IPC_CHANNELS.audioReadSoundfont, async (event, payload: unknown) => {
+    const { builtIn } = checked(event, readSoundfontSchema, payload)
+    const own = (await settings()).get().soundfontPath
+    const opened = await openChosenSoundfont(
+      own,
       soundfontPath(app.isPackaged, process.resourcesPath, app.getAppPath(), soundfontDir),
-    ),
+      builtIn,
+      totalmem(),
+    )
+    if (!opened.ok) return opened
+    const { file, ...shown } = opened
+    const transfer = transfers.start(file, opened.size)
+    if (!opened.builtIn && own !== null) watchTransfer(transfer, own)
+    return { ...shown, transfer }
+  })
+  /** The file last chosen, until the renderer says it loaded. */
+  let chosenSoundfont: string | null = null
+  ipcMain.handle(
+    IPC_CHANNELS.soundfontChoose,
+    async (event, payload: unknown): Promise<IpcChannels['soundfont:choose']['response']> => {
+      checked(event, noPayloadSchema, payload)
+      chosenSoundfont = null
+      const path = await chooseFile(event, SOUNDFONT_FILTERS)
+      if (!path) return { ok: false, reason: 'canceled' }
+      const opened = await openSoundfont(path, totalmem())
+      if (!opened.ok) {
+        return { ok: false, reason: opened.reason === 'missing' ? 'unreadable' : opened.reason }
+      }
+      chosenSoundfont = path
+      const { file, size, name } = opened
+      const transfer = transfers.start(file, size)
+      watchTransfer(transfer, path)
+      return { ok: true, transfer, size, name }
+    },
   )
+  ipcMain.handle(IPC_CHANNELS.soundfontReadChunk, (event, payload: unknown) => {
+    const { transfer } = checked(event, readSoundfontChunkSchema, payload)
+    // A large file can take longer to read than the watch lasts.
+    const path = watchedTransfer?.id === transfer ? watchedTransfer.path : null
+    if (path !== null) crashWatch.given(path)
+    return transfers.next(transfer)
+  })
+  ipcMain.handle(IPC_CHANNELS.soundfontKeep, async (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    const store = await settings()
+    if (chosenSoundfont !== null) await store.setSoundfont(chosenSoundfont)
+    chosenSoundfont = null
+    return store.view()
+  })
+  ipcMain.handle(IPC_CHANNELS.soundfontUseBuiltIn, async (event, payload: unknown) => {
+    checked(event, noPayloadSchema, payload)
+    const store = await settings()
+    await store.setSoundfont(null)
+    return store.view()
+  })
 
   ipcMain.handle(IPC_CHANNELS.appGetInfo, (): AppInfo => ({
     appName: APP_NAME,
@@ -580,9 +738,19 @@ function settings(): Promise<SettingsStore> {
   settingsStore ??= createSettingsStore(join(app.getPath('userData'), 'settings.json'), {
     now: () => new Date(),
     exists: (path) => existsSync(path),
+    realPath,
     home: app.getPath('home'),
   })
   return settingsStore
+}
+
+/** Links followed, and on Windows the name's real capitals. */
+function realPath(path: string): string {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return path
+  }
 }
 
 let thumbnailStore: ThumbnailStore | null = null

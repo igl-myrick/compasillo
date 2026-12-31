@@ -11,9 +11,9 @@ const ban = {
     group: ['spessasynth_lib', 'spessasynth_lib/*'],
     message: 'Only renderer/src/audio/ may use spessasynth_lib.',
   },
-  tonejsMidi: {
-    group: ['@tonejs/midi', '@tonejs/midi/*'],
-    message: 'Only renderer/src/midi/ may use @tonejs/midi.',
+  midiFile: {
+    group: ['midi-file', 'midi-file/*'],
+    message: 'Only renderer/src/midi/ may use midi-file.',
   },
   // Bare module names go in `paths` (exact match): as gitignore-style patterns they
   // would also match local files such as '@shared/constants'.
@@ -137,7 +137,7 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    rules: restrict(ban.spessasynth, ban.tonejsMidi),
+    rules: restrict(ban.spessasynth, ban.midiFile),
   },
   {
     files: ['src/preload/**/*.ts'],
@@ -145,11 +145,11 @@ export default tseslint.config(
   },
   {
     files: ['src/shared/**/*.ts', 'src/renderer/**/*.{ts,tsx}'],
-    rules: restrict(ban.spessasynth, ban.tonejsMidi, ban.nodeAndElectron, ban.mainAndPreload),
+    rules: restrict(ban.spessasynth, ban.midiFile, ban.nodeAndElectron, ban.mainAndPreload),
   },
   {
     files: ['src/renderer/src/audio/**/*.{ts,tsx}'],
-    rules: restrict(ban.tonejsMidi, ban.nodeAndElectron, ban.mainAndPreload),
+    rules: restrict(ban.midiFile, ban.nodeAndElectron, ban.mainAndPreload),
   },
   {
     files: ['src/renderer/src/midi/**/*.{ts,tsx}'],
@@ -159,7 +159,7 @@ export default tseslint.config(
     files: ['src/renderer/src/model/**/*.{ts,tsx}'],
     rules: restrict(
       ban.spessasynth,
-      ban.tonejsMidi,
+      ban.midiFile,
       ban.nodeAndElectron,
       ban.mainAndPreload,
       ban.modelOnly,

@@ -16,6 +16,7 @@ module.exports = {
     // The font itself is a hashed renderer asset; OFL 1.1 requires its license to
     // travel with it.
     { from: 'src/renderer/src/assets/fonts/OFL.txt', to: 'licenses/Manrope-OFL.txt' },
+    { from: 'resources/licenses/CC-BY-3.0.txt', to: 'licenses/CC-BY-3.0.txt' },
   ],
   fileAssociations: [
     {
@@ -31,6 +32,13 @@ module.exports = {
   mac: {
     target: [{ target: 'dmg', arch: ['arm64', 'x64'] }],
     category: 'public.app-category.music',
+    // On Windows and Linux Electron already puts it beside the app.
+    extraResources: [
+      {
+        from: 'node_modules/electron/dist/LICENSES.chromium.html',
+        to: 'licenses/LICENSES.chromium.html',
+      },
+    ],
     // Ad-hoc signed, not notarized (ARCHITECTURE_SPEC.md D26).
     identity: '-',
     hardenedRuntime: false,

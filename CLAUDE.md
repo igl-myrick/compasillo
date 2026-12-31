@@ -47,7 +47,7 @@ This stack is fixed. **Do not add, remove, upgrade, downgrade, or replace any de
 | Styling | CSS Modules + CSS custom properties for theming |
 | Note rendering | Canvas 2D, behind a `Renderer` interface |
 | Audio | spessasynth_lib (Apache-2.0), behind an `AudioEngine` interface |
-| MIDI import/export | @tonejs/midi (MIT), isolated in the `midi/` module |
+| MIDI import/export | midi-file (MIT), isolated in the `midi/` module |
 | Project file validation | Zod |
 | Package manager | pnpm (`node-linker=hoisted` in `.npmrc` for electron-builder) |
 | Lint / format | ESLint (flat config, typescript-eslint) + Prettier |
@@ -69,7 +69,7 @@ pnpm is configured to save exact versions (`save-exact=true` in `.npmrc`) and `p
 | zustand | 5.1.0 |
 | immer | 11.2.14 |
 | spessasynth_lib | 4.4.12 |
-| @tonejs/midi | 2.0.28 |
+| midi-file | 1.2.4 |
 | zod | 4.6.7 |
 
 Node 24 (`.nvmrc`), matching the Node bundled in Electron 44. pnpm 12.25.1 (`packageManager`).
@@ -123,7 +123,7 @@ src/
       render/      Renderer interface, coordinate transform,
                    Canvas 2D implementation
       audio/       AudioEngine interface + spessasynth implementation
-      midi/        MIDI import/export (the only place @tonejs/midi is used)
+      midi/        MIDI import/export (the only place midi-file is used)
       state/       Zustand stores
 resources/
   soundfonts/      Bundled default soundfont + its LICENSE file
@@ -136,7 +136,7 @@ tests/
 These are enforced with ESLint `no-restricted-imports` rules; do not disable them.
 
 - Only `renderer/src/audio/` may import `spessasynth_lib`.
-- Only `renderer/src/midi/` may import `@tonejs/midi`.
+- Only `renderer/src/midi/` may import `midi-file`.
 - `renderer/src/model/` imports nothing from React, the DOM, `audio/`, `midi/`, or `render/`.
 - The renderer never imports Node or Electron modules; it talks to main only through the preload API.
 

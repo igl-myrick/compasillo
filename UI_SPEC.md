@@ -148,8 +148,8 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
    [ + New arrangement ] [ Open… ] [ Import MIDI… ]
 
    Recent
-   ▢ River Flows in You   ~/Music/river.cmps    2 days ago  [Showcase ▶]
-   ▢ Etude in C           ~/Music/etude.cmps    last week   [Showcase ▶]
+   ▢ River Flows in You   ~/Music/river.cmps    2 days ago  [Showcase ▶] ×
+   ▢ Etude in C           ~/Music/etude.cmps    last week   [Showcase ▶] ×
    ▢ Old idea (missing)   ~/Desktop/old.cmps                [Remove]
 
    Settings · Credits · v0.1.0
@@ -158,7 +158,8 @@ Mockup: [`start-and-new-project.html`](docs/ui-mockups/start-and-new-project.htm
 - Centered wordmark. The wordmark styling is a **placeholder** for the maintainer to replace. The name comes from the single name constant.
 - No tagline. One may be added later, only once the maintainer has chosen and approved it (`ARCHITECTURE_SPEC.md` §9).
 - Three large actions. Recent list rows: thumbnail, title, path, date, and **Showcase ▶**. Clicking the row opens the Editor.
-- Missing files (D21) are dimmed and show **Remove** instead of Showcase.
+- Each row ends in a quiet **×**, "Remove from recent files". It only takes the file off the list; opening the file again brings it back.
+- Missing files (D21) are dimmed and show **Remove** instead of Showcase and the ×.
 - Footer: Settings · Credits · version.
 - The thumbnail is a small render of the arrangement's opening in falling-notes style **(call: generated when a file is saved or opened, and stored in the app's cache folder, not in the project file)**.
 - A file with no thumbnail yet shows a plain placeholder icon.
@@ -416,6 +417,7 @@ Mockup: [`showcase.html`](docs/ui-mockups/showcase.html). Full window; native fu
 - **Controls:** hidden while playing. Moving the mouse shows a floating bottom bar (restart, play/pause, current time, scrubber, total time), **‹ Editor** (or ‹ Start) top-left and **Full screen** top-right. They fade after 2 s without movement, playing or not, and as soon as playback resumes; keyboard focus on a control keeps them up. Dragging the scrubber pauses the sound while the picture follows, then carries on if it was playing. The cursor hides with them. Space, Home and Esc work with nothing showing (Esc leaves full screen first, then Showcase).
 - **Ending:** after the last note, 2 s of empty screen with unlit keys, then playback stops and the controls appear.
 - Opening Showcase never dirties the project (D14).
+- An arrangement imported straight into Showcase shows both **‹ Start** and **‹ Editor**, until it has been opened in the Editor. Esc is ‹ Start.
 
 ---
 
@@ -462,8 +464,23 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 
 **Review:** all in-app text needs the maintainer's approval before a slice is done (`ARCHITECTURE_SPEC.md` §9). That includes the wording in this file, which is a starting point.
 
-**Import banner** (slim, top of Editor, after a MIDI import; only lines that apply; **Details** expands, ✕ dismisses):
-"Imported 1,204 notes · 3 overlaps trimmed · pedal folded into note lengths · 5/4 converted to … · hands split at middle C"
+**Import banner** (slim, top of Editor, after a MIDI import; ✕ dismisses): "Imported 1,204 notes", or "Imported 1,204 notes with warnings". **View summary** opens the list below it, and shows only when the list has something in it.
+
+**Import summary**, warnings first. These are warnings, for music that was lost or may sound different:
+- "3 notes overlapped another note of the same pitch and were trimmed or removed."
+- "Measure 5: tempo 480 BPM changed to 400 BPM."
+- "Measure 9: meter 255/8 isn't supported and was left out."
+- "2 meter or key changes were moved to the next measure start."
+- "42 drum notes were left out."
+- "4 notes past the length limit were cut short or left out."
+- "Some notes are outside the soundfont's range and may be silent."
+
+These are listed without a warning, since nothing was lost:
+- "The pedal was folded into note lengths."
+- "Tempo changed from 480 to 240, with note lengths halved to match."
+- "Measure 9: meter 5/1 converted to 10/2."
+- "Hands were split at middle C."
+- "The higher part was set as the right hand."
 
 **Repaired on open** (same banner style): "There was a problem while loading (overlapping notes), and some notes were trimmed. Save to overwrite."
 
@@ -472,6 +489,10 @@ The note-length keys 1–7 match MuseScore's duration keys, and Ctrl+3 matches i
 **Can't open** (native dialog, one line plus OK):
 - "This file isn't a [app] project."
 - "This MIDI file couldn't be read."
+- "This MIDI file has no notes to import."
+- "This soundfont couldn't be loaded."
+- "This soundfont is too large. It must be under 2 GB."
+- "This computer doesn't have enough memory for this soundfont." (over a quarter of its memory)
 - "This project was made with a newer version of [app]."
 - "This file couldn't be opened." plus the system reason, for I/O errors.
 

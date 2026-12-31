@@ -4,6 +4,8 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   IPC_CHANNELS,
   type AppInfo,
+  type ExportResult,
+  type ImportDialogResult,
   type IpcChannels,
   type OpenResult,
   type PreloadApi,
@@ -15,10 +17,19 @@ import { isCommandId } from '@shared/shortcuts'
 
 const api: PreloadApi = {
   getAppInfo: () => ipcRenderer.invoke(IPC_CHANNELS.appGetInfo) as Promise<AppInfo>,
-  readSoundfont: () =>
-    ipcRenderer.invoke(IPC_CHANNELS.audioReadSoundfont) as Promise<
+  readSoundfont: (builtIn) =>
+    ipcRenderer.invoke(IPC_CHANNELS.audioReadSoundfont, { builtIn }) as Promise<
       IpcChannels['audio:read-soundfont']['response']
     >,
+  chooseSoundfont: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.soundfontChoose) as Promise<
+      IpcChannels['soundfont:choose']['response']
+    >,
+  readSoundfontChunk: (transfer) =>
+    ipcRenderer.invoke(IPC_CHANNELS.soundfontReadChunk, { transfer }) as Promise<Uint8Array | null>,
+  keepSoundfont: () => ipcRenderer.invoke(IPC_CHANNELS.soundfontKeep) as Promise<SettingsView>,
+  useBuiltInSoundfont: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.soundfontUseBuiltIn) as Promise<SettingsView>,
   onMenuCommand: (cb) => {
     const listener = (_event: IpcRendererEvent, id: unknown): void => {
       if (isCommandId(id)) cb(id)
@@ -38,6 +49,10 @@ const api: PreloadApi = {
     ipcRenderer.send(IPC_CHANNELS.menuSetKeyLabels, labels)
   },
   openFileDialog: () => ipcRenderer.invoke(IPC_CHANNELS.fileOpenDialog) as Promise<OpenResult>,
+  importMidiDialog: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.midiImportDialog) as Promise<ImportDialogResult>,
+  exportMidi: (bytes) =>
+    ipcRenderer.invoke(IPC_CHANNELS.midiExport, { bytes }) as Promise<ExportResult>,
   readFile: (path) => ipcRenderer.invoke(IPC_CHANNELS.fileRead, { path }) as Promise<OpenResult>,
   saveFile: (request) => ipcRenderer.invoke(IPC_CHANNELS.fileSave, request) as Promise<SaveResult>,
   confirmUnsaved: (title) =>

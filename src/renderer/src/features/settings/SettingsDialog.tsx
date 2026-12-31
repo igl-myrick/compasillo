@@ -4,9 +4,9 @@ import { useAudioStore } from '../../state/audio'
 import { useSettingsStore } from '../../state/settings-store'
 import { useUiStore } from '../../state/ui-store'
 import styles from './SettingsDialog.module.css'
+import { SoundSection } from './SoundSection'
 
-// UI_SPEC §12. The Sound section arrives with user soundfonts in slice 7. Grid and snap
-// are remembered without a control here (D21).
+// UI_SPEC §12. Grid and snap are remembered without a control here (D21).
 export function SettingsDialog(): React.JSX.Element {
   const previewNotes = useAudioStore((s) => s.previewNotes)
   const handSideBars = useSettingsStore((s) => s.handSideBars)
@@ -19,6 +19,7 @@ export function SettingsDialog(): React.JSX.Element {
       }}
       width={420}
     >
+      <SoundSection />
       <section className={styles.section} aria-labelledby="settings-editing">
         <h3 id="settings-editing" className={styles.heading}>
           Editing

@@ -37,6 +37,13 @@ export const leaveShowcase = (): void => {
   playback.seek(editorTick)
 }
 
+/** From an import that went straight into Showcase: on to the Editor, at the beginning. */
+export const continueInEditor = (): void => {
+  playback.pause()
+  useUiStore.getState().setScreen('editor')
+  playback.seek(0)
+}
+
 // Another arrangement can open over Showcase too (a double-clicked file, File › New), so
 // what Showcase borrowed goes back however it ends.
 useUiStore.subscribe((ui, prev) => {

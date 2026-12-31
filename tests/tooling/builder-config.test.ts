@@ -11,7 +11,13 @@ interface BuilderConfig {
   files: string[]
   publish: null
   win: { target: string[] }
-  mac: { target: unknown[]; identity: string; hardenedRuntime: boolean; notarize: boolean }
+  mac: {
+    target: unknown[]
+    identity: string
+    hardenedRuntime: boolean
+    notarize: boolean
+    extraResources: unknown[]
+  }
   linux: { target: string[] }
 }
 
@@ -36,6 +42,19 @@ describe('electron-builder config', () => {
       from: 'src/renderer/src/assets/fonts/OFL.txt',
       to: 'licenses/Manrope-OFL.txt',
     })
+  })
+  it('ships the soundfont’s license text, and Chromium’s where Electron doesn’t', () => {
+    expect(config.extraResources).toContainEqual({
+      from: 'resources/licenses/CC-BY-3.0.txt',
+      to: 'licenses/CC-BY-3.0.txt',
+    })
+    // On Windows and Linux Electron already puts it beside the app.
+    expect(config.mac.extraResources).toEqual([
+      {
+        from: 'node_modules/electron/dist/LICENSES.chromium.html',
+        to: 'licenses/LICENSES.chromium.html',
+      },
+    ])
   })
   it('packages only the build output', () => {
     expect(config.files).toEqual(['out/**'])

@@ -4,6 +4,7 @@ import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { APP_NAME } from './src/shared/constants'
 import { cspFor } from './src/shared/csp'
+import { synthProcessorPlugin } from './synth-processor'
 
 const sharedAlias = { '@shared': resolve('src/shared') }
 
@@ -39,7 +40,7 @@ export default defineConfig({
   },
   renderer: {
     resolve: { alias: sharedAlias },
-    plugins: [react(), documentHeadPlugin()],
+    plugins: [react(), documentHeadPlugin(), synthProcessorPlugin()],
     // Never inline assets: the bundled font must stay a separate file (OFL, and the
     // CSP has no data: for fonts).
     build: { assetsInlineLimit: 0 },

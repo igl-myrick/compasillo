@@ -13,8 +13,19 @@ import {
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { confirmUnsavedSchema, documentInfoSchema, saveFileSchema } from '@shared/ipc-schemas'
-import { createPathRegistry, defaultFileName, readProjectFile, writeFileAtomic } from './files'
+import {
+  confirmUnsavedSchema,
+  documentInfoSchema,
+  exportMidiSchema,
+  saveFileSchema,
+} from '@shared/ipc-schemas'
+import {
+  createPathRegistry,
+  defaultFileName,
+  readProjectFile,
+  withExtension,
+  writeFileAtomic,
+} from './files'
 
 let dir = ''
 
@@ -133,6 +144,29 @@ describe('defaultFileName', () => {
   it('drops control characters and trims dots and spaces', () => {
     expect(defaultFileName(' My\tsong. ')).toBe('Mysong.cmps')
   })
+  it('takes another extension', () => {
+    expect(defaultFileName('Für Elise', 'mid')).toBe('Für Elise.mid')
+    expect(defaultFileName('月光', 'mid')).toBe('月光.mid')
+  })
+})
+
+describe('withExtension', () => {
+  it('adds a missing extension', () => {
+    expect(withExtension('/music/Song', ['cmps'])).toBe('/music/Song.cmps')
+  })
+  it('keeps one that is there, whatever its case', () => {
+    expect(withExtension('/music/Song.cmps', ['cmps'])).toBe('/music/Song.cmps')
+    expect(withExtension('/music/Song.CMPS', ['cmps'])).toBe('/music/Song.CMPS')
+    expect(withExtension('/music/Song.midi', ['mid', 'midi'])).toBe('/music/Song.midi')
+  })
+  it('a dot inside a title is not an extension', () => {
+    expect(withExtension('/music/Nocturne Op. 9 No. 2', ['mid', 'midi'])).toBe(
+      '/music/Nocturne Op. 9 No. 2.mid',
+    )
+  })
+  it('a name that only ends in the letters still gets it', () => {
+    expect(withExtension('/music/pyramid', ['mid'])).toBe('/music/pyramid.mid')
+  })
 })
 
 describe('file IPC schemas', () => {
@@ -146,6 +180,13 @@ describe('file IPC schemas', () => {
     expect(parsed?.title).toBe(`${'a'.repeat(500)}…`)
     expect(confirmUnsavedSchema.parse({ title: long }).title).toBe(`${'a'.repeat(500)}…`)
     expect(confirmUnsavedSchema.parse({ title: 'a'.repeat(500) }).title).toBe('a'.repeat(500))
+  })
+  it('exportMidiSchema takes only MIDI bytes', () => {
+    const midi = new TextEncoder().encode('MThd…')
+    expect(exportMidiSchema.safeParse({ bytes: midi }).success).toBe(true)
+    expect(exportMidiSchema.safeParse({ bytes: midi.slice(1) }).success).toBe(false)
+    expect(exportMidiSchema.safeParse({ bytes: new Uint8Array() }).success).toBe(false)
+    expect(exportMidiSchema.safeParse({ bytes: 'MThd' }).success).toBe(false)
   })
   it('documentInfoSchema accepts null', () => {
     expect(documentInfoSchema.safeParse(null).success).toBe(true)

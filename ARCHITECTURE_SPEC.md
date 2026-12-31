@@ -397,9 +397,12 @@ Loading rejects files that break invariants 1, 3 or 4 with a clear error. For in
    - from track names (left/right, LH/RH, case-insensitive). A track named "Unassigned", as written by our own export, imports with no hand, so unassigned notes survive a round-trip.
    - otherwise two note-bearing tracks → the one with the higher average pitch is right
    - otherwise split by pitch at middle C (60), per D16
-6. Keep tempo changes at their exact ticks.
+   - Hands are assigned per part: one channel within one MIDI track, so a one-track file with a channel per hand still works.
+   - A name counts only as a whole word, and one naming both hands gives neither. In a format 0 file the only name is the song's, so names are ignored.
+   - If some parts are named by hand and others aren't, the others are split at middle C.
+6. Keep tempo changes at their exact ticks. If the main tempo (in force for the most ticks) is outside 10–400 BPM, the whole piece is rescaled by a power of two, up to 16 times either way, so it sounds the same: tempos, note times and meter denominators change together. Any other tempo outside the range moves to the nearest limit. The import summary lists both.
 7. Read key-signature events into key changes (C major if there are none). Key events that don't fall on measure starts move to the next measure start.
-8. Convert meters the app doesn't allow to an allowed meter of the same measure length: a /1 or /32 denominator is rescaled, and a numerator over 31 is split into beat groups of at most 31. Meter events that don't fall on measure starts move to the next measure start.
+8. Convert meters the app doesn't allow to an allowed meter of the same measure length: a /1, /32 or smaller denominator is rescaled, and a numerator over 31 is split into beat groups of at most 31, as equal as possible (33 becomes 17+16). A meter with no exact match (3/32, 5/64) merges two or four measures into one, so 3/32 becomes 3/16. One that still doesn't fit is skipped, and the summary says so. Meter events that don't fall on measure starts move to the next measure start.
 9. Pick the smallest layout that fits (D2). Title = file name.
 10. Show a short import summary listing anything that was changed.
 
@@ -529,6 +532,7 @@ Each slice adds one end-to-end smoke test. All slices finish with `pnpm typechec
 - Credits screen. `THIRD_PARTY_NOTICES.md` completed.
 - Installers: Windows NSIS, macOS DMG (ad-hoc signed, not notarized; see D26), Linux AppImage, deb and rpm.
 - Menu bar review on each OS. On Windows in dark mode, a thin light line shows under the native menu bar. Windows draws it in the window frame, which the page can't paint over. Check Linux menu bars too, then decide whether the native menus stay as they are.
+- Hand testing on Linux and macOS comes after the installers and before the release.
 - **Smoke test:** export MIDI.
 - **Done:** a shippable MVP.
 

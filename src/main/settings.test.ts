@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join, sep } from 'path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@shared/settings-schema'
 import { createSettingsStore } from './settings'
 
@@ -10,9 +10,12 @@ let file = ''
 let clock = 0
 const home = join(tmpdir(), 'home-of-test')
 const existing = new Set<string>()
+/** Links, and the file each leads to. */
+const links = new Map<string, string>()
 const deps = {
   now: () => new Date(Date.UTC(2026, 0, 1) + clock++ * 1000),
   exists: (path: string) => existing.has(path),
+  realPath: (path: string) => links.get(path) ?? path,
   home,
 }
 
@@ -21,9 +24,11 @@ beforeEach(async () => {
   file = join(dir, 'settings.json')
   clock = 0
   existing.clear()
+  links.clear()
 })
 
 afterEach(async () => {
+  vi.useRealTimers()
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -71,10 +76,15 @@ describe('createSettingsStore', () => {
   })
 
   it('waits out a short lock at startup', async () => {
+    // Holding the retry timer keeps a read from landing while the file is being
+    // swapped, when it would rightly find no settings at all.
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
     await mkdir(file)
     const opening = createSettingsStore(file, deps)
+    while (vi.getTimerCount() === 0) await new Promise((done) => setImmediate(done))
     await rm(file, { recursive: true })
     await writeFile(file, JSON.stringify({ grid: 'half' }))
+    vi.runAllTimers()
     expect((await opening).get().grid).toBe('half')
   })
 
@@ -105,6 +115,30 @@ describe('createSettingsStore', () => {
     expect(recent.map((r) => r.path)).toEqual(['/a.cmps', '/b.cmps'])
     expect(recent[0]?.title).toBe('A again')
     expect(recent[0]?.openedAt).toBe(new Date(Date.UTC(2026, 0, 1) + 2000).toISOString())
+  })
+
+  it('a file opened through a link replaces its own entry, and the other way around', async () => {
+    links.set('/link.cmps', '/a.cmps')
+    const store = await createSettingsStore(file, deps)
+    await store.addRecent('/a.cmps', 'A')
+    await store.addRecent('/b.cmps', 'B')
+    await store.addRecent('/link.cmps', 'A')
+    expect(store.get().recent.map((r) => r.path)).toEqual(['/link.cmps', '/b.cmps'])
+    await store.addRecent('/a.cmps', 'A')
+    expect(store.get().recent.map((r) => r.path)).toEqual(['/a.cmps', '/b.cmps'])
+  })
+
+  it('keeps a missing soundfont in the file, and shows its name', async () => {
+    const store = await createSettingsStore(file, deps)
+    expect(store.view().soundfont).toBeNull()
+    await store.setSoundfont('/sf/Grand.sf2')
+    expect(store.view().soundfont).toEqual({ name: 'Grand.sf2', missing: true })
+    expect(await onDisk()).toMatchObject({ soundfontPath: '/sf/Grand.sf2' })
+    existing.add('/sf/Grand.sf2')
+    expect(store.view().soundfont).toEqual({ name: 'Grand.sf2', missing: false })
+    expect(store.view()).not.toHaveProperty('soundfontPath')
+    await store.setSoundfont(null)
+    expect(store.view().soundfont).toBeNull()
   })
 
   it('keeps the ten newest paths', async () => {

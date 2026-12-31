@@ -1,5 +1,5 @@
 // Same-pitch overlap detection (D10) and the repair used only for damaged files
-// and, later, MIDI import. Edits never repair: they are refused.
+// and MIDI import. Edits never repair: they are refused.
 import { produce } from 'immer'
 import type { NewNote, Note, Project } from './types'
 
@@ -11,7 +11,7 @@ const end = (n: Span): number => n.startTick + n.durationTicks
  * Notes grouped by pitch, each group sorted so that the note to trim comes first:
  * by start, then the shorter one, then the later one in array order.
  */
-const sortedByPitch = <T extends Span>(notes: readonly T[]): T[][] => {
+const sortedByPitch = <T extends Span>(notes: readonly T[]): { note: T; index: number }[][] => {
   const groups = new Map<number, { note: T; index: number }[]>()
   notes.forEach((note, index) => {
     const group = groups.get(note.pitch) ?? []
@@ -19,14 +19,12 @@ const sortedByPitch = <T extends Span>(notes: readonly T[]): T[][] => {
     groups.set(note.pitch, group)
   })
   return [...groups.values()].map((group) =>
-    group
-      .sort(
-        (a, b) =>
-          a.note.startTick - b.note.startTick ||
-          a.note.durationTicks - b.note.durationTicks ||
-          b.index - a.index,
-      )
-      .map((g) => g.note),
+    group.sort(
+      (a, b) =>
+        a.note.startTick - b.note.startTick ||
+        a.note.durationTicks - b.note.durationTicks ||
+        b.index - a.index,
+    ),
   )
 }
 
@@ -54,7 +52,7 @@ export const overlapsWith = (
   const hitIndexes = new Set<number>()
   for (const group of sortedByPitch(items)) {
     const active: Item[] = []
-    for (const item of group) {
+    for (const { note: item } of group) {
       for (let k = active.length - 1; k >= 0; k--) {
         const other = active[k]
         if (!other) continue
@@ -77,6 +75,20 @@ export const overlapsWith = (
   }
 }
 
+/** The trims a list needs, by index: the new duration, or null when nothing would be left. */
+export const overlapTrims = (notes: readonly Span[]): Map<number, number | null> => {
+  const trims = new Map<number, number | null>()
+  for (const group of sortedByPitch(notes)) {
+    group.forEach(({ note, index }, i) => {
+      const next = group[i + 1]?.note
+      if (!next || next.startTick >= end(note)) return
+      const newDuration = next.startTick - note.startTick
+      trims.set(index, newDuration > 0 ? newDuration : null)
+    })
+  }
+  return trims
+}
+
 export type OverlapRepair = {
   trackId: string
   noteId: string
@@ -93,33 +105,32 @@ export const repairOverlaps = (
   project: Project,
 ): { project: Project; repairs: OverlapRepair[] } => {
   const repairs: OverlapRepair[] = []
-  for (const track of project.tracks) {
-    for (const group of sortedByPitch(track.notes)) {
-      group.forEach((note, i) => {
-        const next = group[i + 1]
-        if (!next || next.startTick >= end(note)) return
-        const newDuration = next.startTick - note.startTick
-        repairs.push({
-          trackId: track.id,
-          noteId: note.id,
-          kind: newDuration > 0 ? 'trimmed' : 'removed',
-          oldDurationTicks: note.durationTicks,
-          newDurationTicks: newDuration > 0 ? newDuration : null,
-        })
-      })
-    }
-  }
-  if (repairs.length === 0) return { project, repairs }
-  const repaired = produce(project, (draft) => {
-    for (const r of repairs) {
-      const track = draft.tracks.find((t) => t.id === r.trackId)
-      if (!track) continue
-      const index = track.notes.findIndex((n) => n.id === r.noteId)
+  const trimsByTrack = project.tracks.map((track) => {
+    const trims = overlapTrims(track.notes)
+    for (const [index, newDurationTicks] of trims) {
       const note = track.notes[index]
       if (!note) continue
-      if (r.newDurationTicks === null) track.notes.splice(index, 1)
-      else note.durationTicks = r.newDurationTicks
+      repairs.push({
+        trackId: track.id,
+        noteId: note.id,
+        kind: newDurationTicks === null ? 'removed' : 'trimmed',
+        oldDurationTicks: note.durationTicks,
+        newDurationTicks,
+      })
     }
+    return trims
+  })
+  if (repairs.length === 0) return { project, repairs }
+  const repaired = produce(project, (draft) => {
+    draft.tracks.forEach((track, t) => {
+      const trims = trimsByTrack[t]
+      if (!trims || trims.size === 0) return
+      track.notes = (project.tracks[t]?.notes ?? []).flatMap((note, index) => {
+        const durationTicks = trims.get(index)
+        if (durationTicks === undefined) return [note]
+        return durationTicks === null ? [] : [{ ...note, durationTicks }]
+      })
+    })
   })
   return { project: repaired, repairs }
 }
